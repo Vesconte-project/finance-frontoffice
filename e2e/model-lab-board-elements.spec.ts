@@ -112,7 +112,7 @@ for (const viewport of Object.keys(BOARD_VIEWPORTS) as BoardViewport[]) {
   test(`Runs at ${BOARD_VIEWPORTS[viewport]} px draws its board's elements, each at its board size`, async ({ page }) => {
     await preview(page, 'scale=heavy')
     await page.setViewportSize({ width: BOARD_VIEWPORTS[viewport], height: 900 })
-    await page.goto('/lab/runs')
+    await page.goto('/lab/runs?kind=money')
     await expect(page.getByRole('heading', { name: 'Runs', level: 1 })).toBeVisible()
     // The h1 is drawn outside the body's Suspense boundary: wait for the rows, and for the
     // loading state to be gone, never a timer.
@@ -180,7 +180,7 @@ for (const viewport of Object.keys(BOARD_VIEWPORTS) as BoardViewport[]) for (con
     await preview(page, `qa=${qa}`)
     await page.setViewportSize({ width: BOARD_VIEWPORTS[viewport], height: 900 })
     for (const step of qa === 'closed' ? COMPOSER_STEPS : ['review'] as const) {
-      await page.goto(`/lab/new?step=${step}`)
+      await page.goto(`/lab/new/money?step=${step}`)
       await streamed(page)
       await expect(page.locator(`[data-composer-step="${step}"]`)).toBeVisible()
       // A phone folds a step's board blocks behind "Show N more" (FV-35 length): open them, then every element must be there.
@@ -217,7 +217,7 @@ test('New thesis Features at 1440 px draws the full catalogue when it is served 
   const origin = new URL(test.info().project.use.baseURL ?? 'http://localhost:3100').origin
   await page.context().addCookies([{ name: 'model_lab_preview', value: encodeURIComponent('catalogue=on'), url: origin }])
   await page.setViewportSize({ width: 1440, height: 900 })
-  await page.goto('/lab/new?step=features')
+  await page.goto('/lab/new/money?step=features')
   await streamed(page)
   await expect(page.locator('[data-composer-step="features"]')).toBeVisible()
   const audit = await expectComposerBoard(page, 'features', 'desktop')

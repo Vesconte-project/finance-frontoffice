@@ -1,0 +1,58 @@
+{
+ "id": "20e9196c-1533-5d97-9d8b-3acd2044f724",
+ "title": "Do health shares move with the price of coffee?",
+ "said": "Do health shares move with the price of coffee?",
+ "short_name": "Health shares and coffee",
+ "created_at": "2022-12-28T10:12:41Z",
+ "shared_at": null,
+ "kept_at": null,
+ "can": [
+  "rename",
+  "delete"
+ ],
+ "tries": {
+  "columns": [
+   "Coffee’s month"
+  ],
+  "rows": [
+   {
+    "number": 1,
+    "test_id": "c8ecc22c-9bba-5e8f-b946-8a59de91b87a",
+    "run_id": "f6b1fe7c-0807-568f-8973-927fd509b690",
+    "version": 1,
+    "state": "finished",
+    "at": "2022-12-28T10:12:41Z",
+    "values": [
+     "The same month"
+    ],
+    "shown": {
+     "value": 0.021045,
+     "unit": "link"
+    },
+    "luck": {
+     "alone_in_100": 73.0,
+     "counted_in_100": 92.2
+    }
+   },
+   {
+    "number": 2,
+    "test_id": "ce6be8e1-2547-5bcc-95e5-1c1d610f41b9",
+    "run_id": "f609ef29-4bfc-5986-949c-46c746094c4d",
+    "version": 1,
+    "state": "finished",
+    "at": "2022-12-28T10:31:41Z",
+    "values": [
+     "The month before"
+    ],
+    "shown": {
+     "value": 0.0372595,
+     "unit": "link"
+    },
+    "luck": {
+     "alone_in_100": 47.5,
+     "counted_in_100": 72.1
+    }
+   }
+  ]
+ }
+}

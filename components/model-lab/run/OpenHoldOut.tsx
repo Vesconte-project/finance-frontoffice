@@ -8,7 +8,7 @@ import PromptPanel from '@/components/ui/PromptPanel'
 import StatePrompt from '@/components/ui/StatePrompt'
 import { labFetch } from '@/lib/model-lab/client'
 import type { HoldOutOutcome } from '@/lib/model-lab/contract'
-import { holdOutRefusedText, onlyOpening } from '@/lib/model-lab/holdout'
+import { holdOutRefusedText } from '@/lib/model-lab/holdout'
 import { pollStop } from '@/lib/model-lab/run-poll'
 import { stateCopy } from '@/lib/state-copy'
 import { cn } from '@/lib/utils'
@@ -21,9 +21,9 @@ type Refusal = Extract<HoldOutOutcome, { outcome: 'refused' }>
  * "Open hold-out" (B3.1), on the kept variant only, for numbers its run already has. It asks
  * first, in a PromptPanel dialog, because they cannot be unseen; opened, the page reloads with
  * them. A refusal is an answer, not a fault: an inline warning with its closed reason, linking
- * to the log. `set`: the run has other variants, which the opening also stops (`onlyOpening`).
+ * to the log. `looked`: how often these months were opened (`looksLine`), read before opening.
  */
-export default function OpenHoldOut({ testId, variantId, logId, set }: { testId: string; variantId: string; logId: string; set: boolean }) {
+export default function OpenHoldOut({ testId, variantId, logId, looked }: { testId: string; variantId: string; logId: string; looked: string | null }) {
   const router = useRouter()
   const id = useId()
   const [asking, setAsking] = useState(false)
@@ -74,7 +74,7 @@ export default function OpenHoldOut({ testId, variantId, logId, set }: { testId:
             descriptionId={`${id}-description`}
             actions={
               <div className="w-full space-y-3">
-                <p className="text-body-sm text-content-primary" data-holdout-only-one="">{onlyOpening(set)}</p>
+                {looked ? <p className="text-body-sm text-content-primary" data-holdout-looks="">{looked}</p> : null}
                 <div className="flex flex-wrap gap-2">
                 <button
                   ref={openRef}

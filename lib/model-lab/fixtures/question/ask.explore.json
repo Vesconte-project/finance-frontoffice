@@ -1,0 +1,63 @@
+{
+ "data": {
+  "name": "c25a6eb97e590e7686368b284ac289e6b075f665ec6225ebad0014ee4a2e05bb",
+  "to": "2022-12-28"
+ },
+ "concept": "government_bond_yield",
+ "measure": "government_bond_yield:p1d-federal-reserve-board-4fa1b80c",
+ "thing": "country:us",
+ "detail": {
+  "tenor": "10y"
+ },
+ "name": "US 10-year rate",
+ "starters": [
+  {
+   "starter": "where_next",
+   "title": "Where will it be in three months?",
+   "kind": "forecast",
+   "moves": [
+    {
+     "do": "starter",
+     "starter": "where_next",
+     "concept": "government_bond_yield",
+     "thing": "country:us",
+     "detail": {
+      "tenor": "10y"
+     }
+    }
+   ]
+  },
+  {
+   "starter": "what_moves_with_it",
+   "title": "What moves with it?",
+   "kind": "together",
+   "moves": [
+    {
+     "do": "starter",
+     "starter": "what_moves_with_it",
+     "concept": "government_bond_yield",
+     "thing": "country:us",
+     "detail": {
+      "tenor": "10y"
+     }
+    }
+   ]
+  },
+  {
+   "starter": "after_it_rises",
+   "title": "What happens after it rises 1 point?",
+   "kind": "after",
+   "moves": [
+    {
+     "do": "starter",
+     "starter": "after_it_rises",
+     "concept": "government_bond_yield",
+     "thing": "country:us",
+     "detail": {
+      "tenor": "10y"
+     }
+    }
+   ]
+  }
+ ]
+}

@@ -193,10 +193,9 @@ test('only the owner of a model with a judged claim on its opened hold-out is of
   const card = parseModelCard(wire(cardWire()))
   assert.equal(proposalState(card), 'propose')
   assert.equal(proposalState({ ...card, mine: false }), 'not-owner')
-  // Opened by a run deleted since: the card says when, as it always did.
-  const { opened } = holdOutWire()
-  const nobody = parseModelCard(wire(cardWire({ hold_out: { value: { ...holdOutWire(), opened: { ...opened, test_id: null, variant_id: null, keep_index: null } }, source: 's', reason: null } })))
-  assert.equal(nobody.lines.holdOut.value?.opened?.openedAt, opened.opened_at)
+  // An older backend names the opening of another model of the same months: this one has not opened its own.
+  const older = parseModelCard(wire(cardWire({ hold_out: { value: { ...holdOutWire(), status: 'opened_by_another_model', results: null, claims: null }, source: 's', reason: null } })))
+  assert.deepEqual([older.lines.holdOut.value?.status, older.lines.holdOut.value?.opened, proposalState(older)], ['sealed', null, 'not-ready'])
   const sealed = parseModelCard(wire(cardWire({ hold_out: { value: { from: '2025-09-30', to: '2026-09-29', status: 'sealed', opened: null, results: null, claims: null }, source: 's', reason: null } })))
   assert.equal(proposalState(sealed), 'not-ready')
   const proposed = parseModelCard(wire(cardWire({ candidate: { value: candidateWire(), source: 'model_lab_candidates', reason: null } })))

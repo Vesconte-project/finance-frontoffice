@@ -18,6 +18,8 @@ type Props = Readonly<{
   /** How many runs, and how many kept models, go with it. */
   runs?: number
   models?: number
+  /** What the reader calls it, when it is not the kind's own name: a question. */
+  name?: string
   className?: string
 }>
 
@@ -27,10 +29,10 @@ type Props = Readonly<{
  * dialog. Closing the dialog does not stop what was asked: the action says so, and a refusal opens
  * it again. Drawn by `OfferDelete`.
  */
-export default function DeleteAction({ kind, id, after, runs = 0, models = 0, className }: Props) {
+export default function DeleteAction({ kind, id, after, runs = 0, models = 0, name, className }: Props) {
   const { remove } = useRemovals()
   const uid = useId()
-  const copy = stateCopy('lab.delete-confirm', { list: whatGoes(kind, runs, models) })
+  const copy = stateCopy('lab.delete-confirm', { list: whatGoes(kind, runs, models, name) })
   const [asking, setAsking] = useState(false)
   const [busy, setBusy] = useState(false)
   const [problem, setProblem] = useState<RemovalProblem | null>(null)
@@ -72,7 +74,7 @@ export default function DeleteAction({ kind, id, after, runs = 0, models = 0, cl
         aria-busy={busy || undefined}
         data-delete-open={kind}
       >
-        {busy ? 'Deleting…' : `Delete ${LAB_THINGS[kind].name.toLowerCase()}`}
+        {busy ? 'Deleting…' : `Delete ${name ?? LAB_THINGS[kind].name.toLowerCase()}`}
       </button>
       <Dialog open={asking} onClose={() => setAsking(false)} labelledBy={`${uid}-title`} describedBy={`${uid}-description`} initialFocusRef={stayRef} returnFocusRef={buttonRef}>
         <div data-delete-confirm={kind}>

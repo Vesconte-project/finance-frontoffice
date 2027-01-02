@@ -104,9 +104,8 @@ const STATES: readonly State[] = [
   { name: 'cancelled', path: SINGLE, state: 'holdoutStep=cancelled', line: 'Kept apart · not opened', said: 'Cancelled. You were not charged and saw no numbers.', next: UNTIL, button: 'Run it again · 1.3 coins' },
   { name: 'opened', path: SINGLE, state: 'holdoutStep=opened;engines=differ', line: 'Opened', said: GAVE, next: null, button: null },
   { name: 'opened-other', path: `${THREE}?variant=v001`, state: 'holdoutStep=opened', line: 'Opened', said: 'The hold-out of v2 gave its numbers. These months now count as seen.', next: null, button: null },
-  { name: 'overtaken', path: SINGLE, state: 'holdoutStep=overtaken', line: 'Running', said: 'Running. Another run has opened these months, so it will end without numbers and you are not charged.', next: null, button: null, cancel: true },
-  { name: 'opened-elsewhere', path: SINGLE, state: 'holdoutStep=elsewhere', line: 'Opened by another run', said: '', next: 'It was already opened for these stocks, rule and dates.', button: null },
-  { name: 'overtaken-ended', path: SINGLE, state: 'holdoutStep=overtaken-ended', line: 'Opened by another run', said: 'This run’s hold-out gave no numbers. Another run opened these months first. You were not charged.', next: 'It was already opened for these stocks, rule and dates.', button: null },
+  { name: 'looked', path: SINGLE, state: 'holdoutStep=looked', line: 'Kept apart · not opened', said: 'Kept apart.', next: /^These months were opened 2 times\. Each look makes a good number easier to get by luck\. It takes about 20 minutes\. You can ask until /, button: 'Run hold-out · 1.3 coins' },
+  { name: 'sibling', path: `${THREE}?variant=v002`, state: 'holdoutStep=sibling', line: 'Opened', said: '', next: /^These months were opened 1 time\. Each look /, button: 'Run hold-out · 1.3 coins' },
 ]
 
 for (const width of WIDTHS) {
@@ -127,9 +126,7 @@ for (const width of WIDTHS) {
         await expect(cancelButton(page), s.name).toHaveCount(s.cancel ? 1 : 0)
         // "Still charged" belongs to the runs whose receipt has the line, and to no other.
         await expect(block(page).getByText(/still charged/), s.name).toHaveCount(s.name === 'paid-before' ? 1 : 0)
-        // Whose opening it is: one of another run stands beside what this one's own hold-out came to.
-        if (s.line === 'Opened by another run') await expect(block(page).locator('[data-holdout-status="opened"]'), s.name).toHaveText(/^Opened by another run on [A-Z][a-z]{2} \d{1,2}, \d{4}$/)
-        else if (s.line === 'Opened') await expect(block(page).locator('[data-holdout-status="opened"]'), s.name).toHaveText(/ by you · 1\.3 coins$/)
+        if (s.line === 'Opened') await expect(block(page).locator('[data-holdout-status="opened"]'), s.name).toHaveText(s.name === 'sibling' ? / by you$/ : / by you · 1\.3 coins$/)
         await sound(page, s.name)
         await shot(page, s.name)
       })
@@ -147,7 +144,6 @@ for (const width of WIDTHS) {
     await expect(dialog.locator('[data-holdout-ask-facts] li')).toHaveText([
       /^Months kept apart: [A-Z][a-z]{2} \d{1,2}(, \d{4})? – [A-Z][a-z]{2} \d{1,2}, \d{4}\.$/,
       'The numbers show when it ends, and these months then count as seen.',
-      'After that, your other runs of these stocks, rule and dates can’t open theirs.',
       'It uses the newest version of the program, which may not be the one your test used.',
       'If it gives no numbers, you are not charged.',
       /^The data of this test is kept until [A-Z][a-z]{2} \d{1,2}, \d{4}, 09:00 UTC\. After that it can’t be asked for again\.$/,
@@ -189,6 +185,48 @@ for (const width of WIDTHS) {
     await shot(page, 'opened-numbers')
   })
 
+  test(`another variant opened the months: the kept one is warned, opens its own, and both numbers stay (${width} px)`, async ({ page }) => {
+    await page.setViewportSize({ width, height: 900 })
+    const LOOKS = 'These months were opened 1 time. Each look makes a good number easier to get by luck.'
+    const world = await open(page, `${THREE}?variant=v002`, `${INTERNAL};holdoutStep=sibling`)
+    await expect(block(page).locator('[data-holdout-other-variant]')).toHaveText('Its numbers are of v1, not of this variant. Open v1')
+    await askButton(page).click()
+    const dialog = page.locator('[data-holdout-ask]')
+    await expect(dialog.locator('[data-holdout-ask-facts] li').nth(1)).toHaveText(LOOKS)
+    await sound(page, 'looks')
+    await shot(page, 'dialog-looks', '[data-holdout-ask]')
+    await dialog.locator('[data-holdout-ask-run]').click()
+    await expect(said(page)).toHaveText(GAVE, { timeout: 20_000 })
+    await expect(askButton(page)).toHaveCount(0)
+    await expect(block(page).locator('[data-holdout-opening-mark]')).toHaveCount(2)
+    const log = block(page).locator('[data-holdout-opening]')
+    const unfoldLog = () => block(page).locator('[data-fold="never"] [data-fold-summary]').click()
+    await unfoldLog()
+    await expect(log).toHaveCount(2)
+    await expect(log.nth(0)).toContainText('variant v001')
+    await expect(log.nth(0).locator('[data-opening-figures]')).toHaveText(/^return after costs [+−]?\d+\.\d%, \d+\.\d points (ahead of|behind) the benchmark$/)
+    await expect(log.nth(1).locator('[data-opening-figures]')).toHaveCount(0)
+    await sound(page, 'both')
+    await shot(page, 'opened-both')
+    // The page of the first has its own numbers, though the kept one stands first.
+    await open(page, `${THREE}?variant=v001`, `${INTERNAL};holdoutStep=sibling`, world)
+    await expect(said(page)).toHaveText(/return after costs/)
+    await expect(block(page).locator('[data-holdout-other-variant]')).toHaveCount(0)
+    await unfoldLog()
+    await expect(block(page).locator('[data-holdout-sealed]')).toBeVisible()
+    await sound(page, 'first')
+  })
+
+  test(`stored numbers of months opened before: the dialog says how often (${width} px)`, async ({ page }) => {
+    await page.setViewportSize({ width, height: 900 })
+    const world = await open(page, SINGLE, `${INTERNAL};holdoutStep=looked`)
+    await open(page, SINGLE, `${INTERNAL};holdoutStep=stored`, world)
+    await block(page).locator('[data-open-holdout]').click()
+    await expect(page.locator('[data-holdout-confirm] [data-holdout-looks]')).toHaveText('These months were opened 2 times. Each look makes a good number easier to get by luck.')
+    await sound(page, 'stored looks')
+    await shot(page, 'open-looks', 'dialog[open] [data-prompt-panel]')
+  })
+
   test(`a price that changed is said before it is paid, and the new one is sent (${width} px)`, async ({ page }) => {
     await page.setViewportSize({ width, height: 900 })
     await open(page, SINGLE, `${INTERNAL};holdoutStep=price`)
@@ -227,43 +265,25 @@ for (const width of WIDTHS) {
     await sound(page, 'refused')
     await shot(page, 'dialog-refused', '[data-holdout-ask]')
 
-    // Another run opened the same months since the page was drawn: read again, the page has no button for this dialog.
-    await open(page, SINGLE, `${INTERNAL};holdoutStep=ask`)
-    await page.route('**/holdout/open', async (route) => {
-      await cookie(page, `${INTERNAL};holdoutStep=overtaken-ended;world=${ownWorld()}`)
-      await route.fulfill({ json: { outcome: 'refused', reason: 'holdout_already_opened', opened: null } })
-    })
+    // Another variant is kept since the page was drawn: read again, the page has no button for this dialog.
+    const world = await open(page, SINGLE, `${INTERNAL};holdoutStep=ask`)
     const reads: string[] = []
     // The page itself, read again: a link in view is fetched ahead too, for another address.
     page.on('request', (request) => { if (request.url().includes(`${SINGLE}?tab=checks&_rsc=`)) reads.push(request.url()) })
     await askButton(page).click()
+    await cookie(page, `${INTERNAL};holdout=other;holdoutStep=ask;world=${world}`)
     await dialog.locator('[data-holdout-ask-run]').click()
-    await expect(dialog.locator('[data-holdout-ask-said]')).toHaveText('It was already opened for these stocks, rule and dates. You were not charged.')
+    await expect(dialog.locator('[data-holdout-ask-said]')).toHaveText('Only the kept variant can open it. You were not charged.')
     await page.waitForTimeout(1500)
     await expect(dialog).toBeVisible()
     expect(reads).toEqual([])
     await dialog.getByRole('button', { name: 'Close', exact: true }).click()
     await expect(dialog).toBeHidden()
     await expect(stands(page)).toBeFocused()
-    await expect(block(page).locator('[data-holdout-status="opened"]')).toHaveText(/^Opened by another run on /)
+    await expect(next(page)).toHaveText('Keep this variant to run its hold-out.')
     expect(reads).toHaveLength(1)
     await expect(askButton(page)).toHaveCount(0)
     await sound(page, 'refused, closed')
-
-    // A run without a hold-out of its own: the first sentence goes, and the focus is on the reason, which is what is left.
-    await page.unroute('**/holdout/open')
-    const world = await open(page, SINGLE, `${INTERNAL};holdoutStep=ask`)
-    await askButton(page).click()
-    await cookie(page, `${INTERNAL};holdoutStep=elsewhere;world=${world}`)
-    await dialog.locator('[data-holdout-ask-run]').click()
-    await expect(dialog.locator('[data-holdout-ask-said]')).toHaveText('It was already opened for these stocks, rule and dates. You were not charged.')
-    await dialog.getByRole('button', { name: 'Close', exact: true }).click()
-    await expect(block(page).locator('[data-holdout-status="opened"]')).toHaveText(/^Opened by another run on /)
-    await expect(said(page)).toHaveCount(0)
-    await expect(stands(page)).toBeFocused()
-    await expect(stands(page)).toHaveText('It was already opened for these stocks, rule and dates.')
-    await sound(page, 'refused without a hold-out of its own')
-    await shot(page, 'refused-elsewhere')
 
     // The data of the test went while the dialog was open: the page read again has no hold-out, and the focus is on the state in its place.
     const gone = await open(page, SINGLE, `${INTERNAL};holdoutStep=ask`)
@@ -377,13 +397,14 @@ for (const width of WIDTHS) {
 
   // Stored numbers open with the backend of today and with the step: the same button, the same two dialogs.
   for (const [backend, state] of [['the step', ';holdoutStep=stored'], ['a backend of today', '']] as const) {
-    test(`stored numbers, ${backend}: what the opening stops is said first, and a session that ended is said as such (${width} px)`, async ({ page }) => {
+    test(`stored numbers, ${backend}: asked first, and a session that ended is said as such (${width} px)`, async ({ page }) => {
       await page.setViewportSize({ width, height: 900 })
       const button = block(page).locator('[data-open-holdout]')
       const confirm = page.locator('[data-holdout-confirm]')
       await open(page, `${THREE}?variant=v002`, `${INTERNAL}${state}`)
       await button.click()
-      await expect(confirm.locator('[data-holdout-only-one]')).toHaveText('After that, your other runs of these stocks, rule and dates can’t open theirs, nor can the other variants of this run.')
+      await expect(confirm).toContainText('once shown, these months count as seen')
+      await expect(confirm.locator('[data-holdout-looks]')).toHaveCount(0)
       await sound(page, 'open')
       await shot(page, `open-${state ? 'step' : 'today'}`, 'dialog[open] [data-prompt-panel]')
       await page.route('**/holdout/open', (route) => route.fulfill({ status: 401, json: { error: 'unauthenticated' } }))
@@ -485,7 +506,7 @@ for (const width of WIDTHS) {
     const lines = page.locator('[data-review-quote] [data-composer-holdout]')
     const review = async (state: string, later: boolean) => {
       await cookie(page, state)
-      await page.goto('/lab/new?step=stocks')
+      await page.goto('/lab/new/money?step=stocks')
       await streamed(page)
       for (const symbol of ['QAS', 'QAM', 'QAL', 'QAK', 'QANEW']) {
         await page.getByLabel('Add a stock').fill(symbol)

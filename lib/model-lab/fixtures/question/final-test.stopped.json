@@ -1,0 +1,55 @@
+{
+ "state": "stopped",
+ "length": "24 months",
+ "rows": 24,
+ "from": "2020-12-29",
+ "can_be_judged": 1,
+ "in_neither": 3,
+ "looks": 0,
+ "seen_before": {
+  "rows": 0,
+  "of": 21
+ },
+ "run_id": "356930e7-7135-51c3-930d-322bb8a9bb04",
+ "price": {
+  "amount": 0.9,
+  "each": 0.9,
+  "versions": 1,
+  "unit": {
+   "one": "coin",
+   "many": "coins"
+  },
+  "fixed": true,
+  "pricing_version": "2026-12-29",
+  "provisional": true,
+  "sum": null
+ },
+ "time": {
+  "at_most_seconds": 60,
+  "measured": false,
+  "over": null
+ },
+ "only_apart": null,
+ "all": null,
+ "change": null,
+ "at": null,
+ "looks_list": [],
+ "can_look_again": true,
+ "stop": {
+  "kind": "cannot_be_calculated",
+  "code": "too_few_cases",
+  "found_by": "run",
+  "line": null,
+  "text": "US 10-year rate",
+  "names": {},
+  "facts": {
+   "have": 1,
+   "need": 2
+  },
+  "source": null,
+  "asked_for": null,
+  "offers": []
+ },
+ "failure": null,
+ "counting": false
+}

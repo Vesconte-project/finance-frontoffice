@@ -1,0 +1,94 @@
+{
+ "question": null,
+ "name": null,
+ "title": "What if I held the 5 shares that rose most?",
+ "from": null,
+ "data": {
+  "name": "c25a6eb97e590e7686368b284ac289e6b075f665ec6225ebad0014ee4a2e05bb",
+  "to": "2022-12-28"
+ },
+ "kinds": [
+  {
+   "kind": "together",
+   "opens": "here"
+  },
+  {
+   "kind": "first",
+   "opens": "here"
+  },
+  {
+   "kind": "after",
+   "opens": "here"
+  },
+  {
+   "kind": "forecast",
+   "opens": "here"
+  },
+  {
+   "kind": "money",
+   "opens": "money_form"
+  }
+ ],
+ "kind": "money",
+ "answer_as": null,
+ "answers": [],
+ "parts": [],
+ "found": [],
+ "not_found": [],
+ "dropped": [],
+ "changes": [],
+ "says": [],
+ "choices": null,
+ "facts": null,
+ "tries": {
+  "this": 1,
+  "luck_counts": 1,
+  "columns": [],
+  "rows": []
+ },
+ "price": null,
+ "time": null,
+ "stop": null,
+ "refusal": null,
+ "hand_over": {
+  "opens": "money_form",
+  "title": "What if I held the 5 shares that rose most?",
+  "symbols": [
+   "AAPL",
+   "AMD",
+   "BAC",
+   "BBY",
+   "CVX",
+   "GE",
+   "HD",
+   "JNJ",
+   "JPM",
+   "KO",
+   "LLY",
+   "MRK",
+   "MSFT",
+   "PEP",
+   "PFE",
+   "PG",
+   "RRC",
+   "UNH",
+   "WMT",
+   "XOM"
+  ],
+  "first_day": "2010-01-01",
+  "last_day": null,
+  "left_behind": [
+   {
+    "line": "rose",
+    "name": "How much each one rose over 6 months",
+    "why": "chosen_on_the_form"
+   }
+  ]
+ },
+ "made": {
+  "definition": "dfbe351f6c8ba9c0e96558ebac9c45bec0ab76255c4769397cbf58cbbbd34c29",
+  "engine": "example",
+  "trust": "example"
+ },
+ "question_id": null
+}

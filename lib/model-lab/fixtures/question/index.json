@@ -1,0 +1,1964 @@
+{
+ "read_me": "Each file is the body of one answer, as the backend sends it. `route` and `request` say to what. `calculated` says what was calculated and by whom: engine = the calculation of finance-ml-lab, run on the frozen values of the trial; trust = app/trust.py of the backend, run on what the engine gave; trial = the programs of the drawing, a real calculation on the same values of what the engine or trust.py does not do yet; the frozen values = counted here. `written_by_hand` was typed in make_examples.py. The code example_not_calculated says that no program here calculates it yet; no route sends it. `engine_can_today` is false when the engine does not run that kind of question yet. Prices, times, marks and ids are examples. The values end on Dec 28, 2022. The stored questions and the fingerprint are those of the definition as it is today; they are made again when E5a2 moves `estimated_days` to each line.",
+ "different_from_the_pictures": [
+  {
+   "pictures": [
+    "10"
+   ],
+   "picture": "the range with both tries counted is -0.08 to +0.14",
+   "example": "-0.082 to +0.156",
+   "why": "app/trust.py makes both ends wider when it counts the tries, so the range and the luck agree. The trial moved only the end nearer to zero. The site draws -0.08 to +0.16."
+  },
+  {
+   "pictures": [
+    "06",
+    "19"
+   ],
+   "picture": "the range is -6 to +18 (-5.6 to +18.1) and p is 0.176",
+   "example": "-4.7 to +18.08",
+   "why": "All five numbers are against one simple answer, the usual share. The trial took the lowest end over the three."
+  },
+  {
+   "pictures": [
+    "15",
+    "16"
+   ],
+   "picture": "half way stands first in the list, 0.354",
+   "example": "no change stands first",
+   "why": "The list has the order of the same number that picks the hardest to beat: 85.4 for no change, 82.0 for half way."
+  },
+  {
+   "pictures": [
+    "04",
+    "07"
+   ],
+   "picture": "no change 0.365, then half way 0.366",
+   "example": "the same order",
+   "why": "By luck too: 90.6 and 90.3."
+  },
+  {
+   "pictures": [
+    "11"
+   ],
+   "picture": "growth of Brazil, as forecast: 132 values",
+   "example": "values 34, told 132",
+   "why": "34 years, told 132 times. The site says what was told."
+  },
+  {
+   "pictures": [
+    "02",
+    "04",
+    "07",
+    "14",
+    "15",
+    "16"
+   ],
+   "picture": "choice 8, you expect: up and down both count",
+   "example": "the same words, and no setting",
+   "why": "The luck of a forecast counts one direction, closer than the simple answer. The words have to say so: contract.md, open points."
+  },
+  {
+   "pictures": [
+    "02",
+    "03",
+    "04",
+    "06",
+    "07",
+    "09",
+    "10",
+    "14",
+    "15",
+    "16",
+    "18",
+    "19"
+   ],
+   "picture": "19 settings, 20 for the recession",
+   "example": "18, 12 and 18",
+   "why": "The drawing counted by hand. The number is now the count of the settings that the answer sends, so \"See all\" shows as many as it says. The measure, the months ahead and the months behind are not in it: the person chose them, and they open from their chip."
+  },
+  {
+   "pictures": [
+    "03"
+   ],
+   "picture": "move that day from 7 days earlier to 20 later and the link stays +0.02",
+   "example": "extras.says: this link reads coffee month by month, so that day does not change it",
+   "why": "A relation by period pairs month with month and never asks on which day a value came out (RAN: 0.021045 for -7, 0 and 20). Moving it earlier would be to read a value before it was out."
+  },
+  {
+   "pictures": [
+    "14",
+    "15",
+    "16"
+   ],
+   "picture": "the person had not seen the 24 months",
+   "example": "looks 0",
+   "why": "As if the run of picture 04, which shows all months, had not been made. final-test.before.seen has the other case."
+  },
+  {
+   "pictures": [
+    "03",
+    "09",
+    "10"
+   ],
+   "picture": "the coffee question",
+   "example": "names of measures such as consumer_price_index:p1m-bls-..., with letters of the digest",
+   "why": "That is how the frozen data names them. The letters here are of the facts of the trial, not the real ones."
+  },
+  {
+   "pictures": [
+    "02",
+    "09",
+    "14"
+   ],
+   "picture": "Price, an example",
+   "example": "a price with provisional: true",
+   "why": "No price is decided."
+  }
+ ],
+ "numbers_of_the_pictures_not_in_the_examples": {
+  "19 settings": "different: see above",
+  "See all 19": "different: see above",
+  "20 settings": "different: see above",
+  "1960198020002022": "the axis of the bar",
+  "to May 1999": "read as 199922: it is last_estimated and wait.working_days",
+  "−0.30": "the ends of the scale: the site picks them",
+  "−200": "the ends of the scale",
+  "folds and 17 more": "the site counts the lines that it draws",
+  "3.48% on Dec 16, 2022": "the number of the page of the instrument, not of the Lab",
+  "2421 can be judged": "read together: 24 and 21",
+  "None122436": "read together: suggested",
+  "−5.6 to +18.1": "different: see above",
+  "0.50 is chance alone": "fixed words",
+  "0.010Of that link": "luck of the second statement",
+  "Accuracy at 500.810": "read together: 0.8103",
+  "day estimatedDay known": "the axis of the bar"
+ },
+ "examples": {
+  "ask.empty": {
+   "route": "GET /v1/model-lab/ask",
+   "status": 200,
+   "state": "nothing asked yet",
+   "pictures": [
+    "01"
+   ],
+   "calculated": {
+    "the three small drawings": "engine and trial"
+   },
+   "written_by_hand": [
+    "sentences and names (words.py corrected, question_names.py and answer_words.py make them)",
+    "ids, moments of the run",
+    "the last two questions"
+   ],
+   "engine_can_today": true
+  },
+  "ask.explore": {
+   "route": "GET /v1/model-lab/ask",
+   "status": 200,
+   "request": {
+    "query": {
+     "concept": "government_bond_yield",
+     "thing": "country:us",
+     "detail": "tenor=10y"
+    }
+   },
+   "state": "opened from the page of a thing",
+   "pictures": [
+    "13"
+   ],
+   "calculated": {},
+   "written_by_hand": [
+    "sentences and names (words.py corrected, question_names.py and answer_words.py make them)"
+   ],
+   "engine_can_today": true
+  },
+  "ask.forecast": {
+   "route": "POST /v1/model-lab/ask",
+   "status": 200,
+   "request": {
+    "account_id": "3da3412b-3071-570c-b089-8f51ecf00d7c",
+    "from": null,
+    "question": null,
+    "dropped": [],
+    "typed": null,
+    "moves": [
+     {
+      "do": "starter",
+      "starter": "rate_in_three_months"
+     }
+    ]
+   },
+   "state": "ready to run, counted",
+   "pictures": [
+    "02"
+   ],
+   "calculated": {
+    "question, name": "engine (form.py)",
+    "months judged, months left without a measure": "trial",
+    "values and years of each measure": "the frozen values"
+   },
+   "written_by_hand": [
+    "sentences and names (words.py corrected, question_names.py and answer_words.py make them)",
+    "price and time",
+    "the days we use"
+   ],
+   "engine_can_today": false
+  },
+  "ask.forecast.counting": {
+   "route": "POST /v1/model-lab/ask",
+   "status": 200,
+   "request": {
+    "account_id": "3da3412b-3071-570c-b089-8f51ecf00d7c",
+    "from": null,
+    "question": null,
+    "dropped": [],
+    "typed": null,
+    "moves": [
+     {
+      "do": "starter",
+      "starter": "rate_in_three_months"
+     }
+    ]
+   },
+   "state": "ready to run, the count is on its way",
+   "pictures": [
+    "02"
+   ],
+   "calculated": {
+    "values and years of each measure": "the frozen values"
+   },
+   "written_by_hand": [
+    "sentences and names (words.py corrected, question_names.py and answer_words.py make them)",
+    "price and time"
+   ],
+   "engine_can_today": false
+  },
+  "ask.test-again.measure-changed": {
+   "route": "POST /v1/model-lab/ask",
+   "status": 200,
+   "request": {
+    "account_id": "3da3412b-3071-570c-b089-8f51ecf00d7c",
+    "from": {
+     "test_id": "d818efb4-64c0-5377-9b11-05ad0173f204",
+     "version": 1
+    },
+    "question": null,
+    "dropped": [],
+    "typed": null,
+    "moves": []
+   },
+   "state": "the facts of a measure changed since the run, and its name with them",
+   "pictures": [],
+   "calculated": {},
+   "written_by_hand": [
+    "the change"
+   ],
+   "engine_can_today": false
+  },
+  "ask.forecast.not-counted": {
+   "route": "POST /v1/model-lab/ask",
+   "status": 200,
+   "request": {
+    "account_id": "3da3412b-3071-570c-b089-8f51ecf00d7c",
+    "from": null,
+    "question": null,
+    "dropped": [],
+    "typed": null,
+    "moves": [
+     {
+      "do": "starter",
+      "starter": "rate_in_three_months"
+     }
+    ]
+   },
+   "state": "ready to run, nobody could count",
+   "pictures": [
+    "02"
+   ],
+   "calculated": {
+    "values and years of each measure": "the frozen values"
+   },
+   "written_by_hand": [
+    "sentences and names (words.py corrected, question_names.py and answer_words.py make them)",
+    "price and time"
+   ],
+   "engine_can_today": false
+  },
+  "ask.forecast.months-kept-apart": {
+   "route": "POST /v1/model-lab/ask",
+   "status": 200,
+   "request": {
+    "account_id": "3da3412b-3071-570c-b089-8f51ecf00d7c",
+    "from": null,
+    "question": {
+     "question": "vesconte.question.v1",
+     "said": "Where will the US 10-year rate be in three months?",
+     "estimated_days": "keep",
+     "corrected_values": "keep",
+     "undated": "keep",
+     "judge": "first",
+     "apart": null,
+     "expects": "nothing",
+     "lines": {
+      "long": {
+       "op": "take",
+       "measure": "government_bond_yield:p1d-federal-reserve-board-4fa1b80c",
+       "of": [
+        "country:us"
+       ],
+       "with": {
+        "tenor": "10y"
+       },
+       "speaks_of": "newest",
+       "in_currency": null
+      },
+      "short": {
+       "op": "take",
+       "measure": "government_bond_yield:p1d-federal-reserve-board-4fa1b80c",
+       "of": [
+        "country:us"
+       ],
+       "with": {
+        "tenor": "3m"
+       },
+       "speaks_of": "newest",
+       "in_currency": null
+      },
+      "slope": {
+       "op": "calc",
+       "do": "sub",
+       "in": [
+        "long",
+        "short"
+       ]
+      },
+      "prices": {
+       "op": "take",
+       "measure": "consumer_price_index:p1m-bls-91aaab13",
+       "of": [
+        "country:us"
+       ],
+       "speaks_of": "newest",
+       "in_currency": null
+      },
+      "inflation": {
+       "op": "over",
+       "in": "prices",
+       "from": "-12 months",
+       "to": "+0 days",
+       "do": "change",
+       "how": "own",
+       "holes": "allowed",
+       "anchor": "next"
+      },
+      "jobless": {
+       "op": "take",
+       "measure": "unemployment_rate:p1m-bls-c81522dc",
+       "of": [
+        "country:us"
+       ],
+       "speaks_of": "newest",
+       "in_currency": null
+      },
+      "jobless_move": {
+       "op": "over",
+       "in": "jobless",
+       "from": "-6 months",
+       "to": "+0 days",
+       "do": "change",
+       "how": "own",
+       "holes": "allowed",
+       "anchor": "next"
+      },
+      "rate_after": {
+       "op": "over",
+       "in": "long",
+       "from": "+0 days",
+       "to": "+3 months",
+       "do": "change",
+       "how": "own",
+       "holes": "allowed",
+       "anchor": "next"
+      },
+      "said": {
+       "op": "forecast",
+       "of": "rate_after",
+       "from": [
+        "slope",
+        "inflation",
+        "jobless_move"
+       ],
+       "as": "number",
+       "learner": "ridge",
+       "settings": {
+        "fit_intercept": "yes",
+        "alpha": 1
+       },
+       "cases": {
+        "each": "none",
+        "every": "1 months",
+        "of": "long",
+        "from": "1985-01-31",
+        "to": null
+       },
+       "learn": {
+        "length": "all",
+        "again": "1 years",
+        "wait": "+0 days",
+        "first": "10 years",
+        "search": null
+       },
+       "stands_for": null
+      }
+     },
+     "answer": {
+      "type": "forecast",
+      "line": "said",
+      "against": [
+       "again",
+       "halfway",
+       "no_change",
+       "usual"
+      ]
+     },
+     "tries": null
+    },
+    "dropped": [],
+    "typed": null,
+    "moves": [
+     {
+      "do": "set",
+      "path": "apart",
+      "value": "24 months"
+     }
+    ]
+   },
+   "state": "ready to run, 24 months kept apart",
+   "pictures": [
+    "14"
+   ],
+   "calculated": {
+    "question, name": "engine (form.py)",
+    "months judged, months left without a measure": "trial",
+    "values and years of each measure": "the frozen values",
+    "the 24 months, 21 and 3": "trial"
+   },
+   "written_by_hand": [
+    "sentences and names (words.py corrected, question_names.py and answer_words.py make them)",
+    "price and time"
+   ],
+   "engine_can_today": false
+  },
+  "ask.test-again": {
+   "route": "POST /v1/model-lab/ask",
+   "status": 200,
+   "request": {
+    "account_id": "3da3412b-3071-570c-b089-8f51ecf00d7c",
+    "from": {
+     "test_id": "c8ecc22c-9bba-5e8f-b946-8a59de91b87a",
+     "version": 1
+    },
+    "question": null,
+    "dropped": [],
+    "typed": null,
+    "moves": [
+     {
+      "do": "set",
+      "path": "lines.coffee_move.from",
+      "value": "-2 months"
+     },
+     {
+      "do": "set",
+      "path": "lines.coffee_move.to",
+      "value": "-1 months"
+     }
+    ]
+   },
+   "state": "a second try, not run yet",
+   "pictures": [
+    "09"
+   ],
+   "calculated": {
+    "question, name": "engine",
+    "try 1 and the months": "engine and trust"
+   },
+   "written_by_hand": [
+    "sentences and names (words.py corrected, question_names.py and answer_words.py make them)",
+    "price and time",
+    "ids, moments of the run"
+   ],
+   "engine_can_today": true
+  },
+  "ask.not-held": {
+   "route": "POST /v1/model-lab/ask",
+   "status": 200,
+   "request": {
+    "account_id": "3da3412b-3071-570c-b089-8f51ecf00d7c",
+    "from": null,
+    "question": null,
+    "dropped": [],
+    "typed": "Do storms in Brazil move the price of coffee?",
+    "moves": [
+     {
+      "do": "kind",
+      "kind": "together"
+     }
+    ]
+   },
+   "state": "a word that we hold nothing for",
+   "pictures": [
+    "12"
+   ],
+   "calculated": {
+    "question, name": "engine"
+   },
+   "written_by_hand": [
+    "sentences and names (words.py corrected, question_names.py and answer_words.py make them)",
+    "price and time"
+   ],
+   "engine_can_today": true
+  },
+  "ask.typed": {
+   "route": "POST /v1/model-lab/ask",
+   "status": 200,
+   "request": {
+    "account_id": "3da3412b-3071-570c-b089-8f51ecf00d7c",
+    "from": null,
+    "question": null,
+    "dropped": [],
+    "typed": "price of coffee and the US 10-year rate",
+    "moves": []
+   },
+   "state": "a sentence was typed, no kind of question is picked yet",
+   "pictures": [],
+   "calculated": {},
+   "written_by_hand": [
+    "all of it"
+   ],
+   "engine_can_today": true
+  },
+  "ask.money": {
+   "route": "POST /v1/model-lab/ask",
+   "status": 200,
+   "request": {
+    "account_id": "3da3412b-3071-570c-b089-8f51ecf00d7c",
+    "from": {
+     "test_id": "1871a606-8fad-53c2-9501-a38aa8e7a3e8",
+     "version": 1
+    },
+    "question": null,
+    "dropped": [],
+    "typed": null,
+    "moves": [
+     {
+      "do": "kind",
+      "kind": "money"
+     }
+    ]
+   },
+   "state": "a question about money, until step 8",
+   "pictures": [],
+   "calculated": {},
+   "written_by_hand": [
+    "all of it"
+   ],
+   "engine_can_today": true
+  },
+  "ask.refused": {
+   "route": "POST /v1/model-lab/ask",
+   "status": 200,
+   "request": {
+    "account_id": "3da3412b-3071-570c-b089-8f51ecf00d7c",
+    "from": null,
+    "question": {
+     "question": "vesconte.question.v1",
+     "said": "Where will the US 10-year rate be in three months?",
+     "estimated_days": "keep",
+     "corrected_values": "keep",
+     "undated": "keep",
+     "judge": "first",
+     "apart": null,
+     "expects": "nothing",
+     "lines": {
+      "long": {
+       "op": "take",
+       "measure": "government_bond_yield:p1d-federal-reserve-board-4fa1b80c",
+       "of": [
+        "country:us"
+       ],
+       "with": {
+        "tenor": "10y"
+       },
+       "speaks_of": "newest",
+       "in_currency": null
+      },
+      "short": {
+       "op": "take",
+       "measure": "government_bond_yield:p1d-federal-reserve-board-4fa1b80c",
+       "of": [
+        "country:us"
+       ],
+       "with": {
+        "tenor": "3m"
+       },
+       "speaks_of": "newest",
+       "in_currency": null
+      },
+      "slope": {
+       "op": "calc",
+       "do": "sub",
+       "in": [
+        "long",
+        "short"
+       ]
+      },
+      "prices": {
+       "op": "take",
+       "measure": "consumer_price_index:p1m-bls-91aaab13",
+       "of": [
+        "country:us"
+       ],
+       "speaks_of": "newest",
+       "in_currency": null
+      },
+      "inflation": {
+       "op": "over",
+       "in": "prices",
+       "from": "-12 months",
+       "to": "+0 days",
+       "do": "change",
+       "how": "own",
+       "holes": "allowed",
+       "anchor": "next"
+      },
+      "jobless": {
+       "op": "take",
+       "measure": "unemployment_rate:p1m-bls-c81522dc",
+       "of": [
+        "country:us"
+       ],
+       "speaks_of": "newest",
+       "in_currency": null
+      },
+      "jobless_move": {
+       "op": "over",
+       "in": "jobless",
+       "from": "-6 months",
+       "to": "+0 days",
+       "do": "change",
+       "how": "own",
+       "holes": "allowed",
+       "anchor": "next"
+      },
+      "rate_after": {
+       "op": "over",
+       "in": "long",
+       "from": "+0 days",
+       "to": "+3 months",
+       "do": "change",
+       "how": "own",
+       "holes": "allowed",
+       "anchor": "next"
+      },
+      "said": {
+       "op": "forecast",
+       "of": "rate_after",
+       "from": [
+        "slope",
+        "inflation",
+        "jobless_move"
+       ],
+       "as": "number",
+       "learner": "ridge",
+       "settings": {
+        "fit_intercept": "yes",
+        "alpha": 1
+       },
+       "cases": {
+        "each": "none",
+        "every": "1 months",
+        "of": "long",
+        "from": "1985-01-31",
+        "to": null
+       },
+       "learn": {
+        "length": "all",
+        "again": "1 years",
+        "wait": "+0 days",
+        "first": "10 years",
+        "search": null
+       },
+       "stands_for": null
+      }
+     },
+     "answer": {
+      "type": "forecast",
+      "line": "said",
+      "against": [
+       "again",
+       "halfway",
+       "no_change",
+       "usual"
+      ]
+     },
+     "tries": null
+    },
+    "dropped": [],
+    "typed": null,
+    "moves": [
+     {
+      "do": "role",
+      "line": "rate_after",
+      "role": "reads"
+     }
+    ]
+   },
+   "state": "a change that cannot be made: the question of before stays",
+   "pictures": [],
+   "calculated": {},
+   "written_by_hand": [
+    "all of it: the code is one of form.py"
+   ],
+   "engine_can_today": true
+  },
+  "count.counted": {
+   "route": "GET /v1/model-lab/counts/{count_id}",
+   "status": 200,
+   "state": "counted",
+   "pictures": [
+    "02"
+   ],
+   "calculated": {
+    "months": "trial",
+    "values": "the frozen values"
+   },
+   "written_by_hand": [
+    "the days we use"
+   ],
+   "engine_can_today": false
+  },
+  "count.stop": {
+   "route": "GET /v1/model-lab/counts/{count_id}",
+   "status": 200,
+   "state": "the count found a stop",
+   "pictures": [],
+   "calculated": {
+    "the stop": "engine"
+   },
+   "written_by_hand": [
+    "shape"
+   ],
+   "engine_can_today": true
+  },
+  "measures": {
+   "route": "GET /v1/model-lab/measures",
+   "status": 200,
+   "request": {
+    "query": {
+     "q": "",
+     "limit": 50
+    }
+   },
+   "state": "add a thing",
+   "pictures": [
+    "11"
+   ],
+   "calculated": {
+    "first, last and number of values": "the frozen values"
+   },
+   "written_by_hand": [
+    "sentences and names (words.py corrected, question_names.py and answer_words.py make them)"
+   ],
+   "engine_can_today": true
+  },
+  "answer.link": {
+   "route": "GET /v1/model-lab/tests/{test_id}/answer",
+   "status": 200,
+   "state": "a relation",
+   "pictures": [
+    "03"
+   ],
+   "calculated": {
+    "value, months, same side, size, technical numbers": "engine",
+    "luck, range, separate cases": "trust",
+    "what comes next, best month, smallest link, the day of coffee moved": "trial"
+   },
+   "written_by_hand": [
+    "sentences and names (words.py corrected, question_names.py and answer_words.py make them)",
+    "ids, moments of the run",
+    "asked next"
+   ],
+   "engine_can_today": true
+  },
+  "answer.link.second-try": {
+   "route": "GET /v1/model-lab/tests/{test_id}/answer",
+   "status": 200,
+   "state": "a second try: both are counted",
+   "pictures": [
+    "10"
+   ],
+   "calculated": {
+    "value, months, same side, size, technical numbers": "engine",
+    "luck, range, separate cases": "trust",
+    "what comes next, best month, smallest link, the day of coffee moved": "trial"
+   },
+   "written_by_hand": [
+    "sentences and names (words.py corrected, question_names.py and answer_words.py make them)",
+    "ids, moments of the run"
+   ],
+   "engine_can_today": true
+  },
+  "answer.several-tries": {
+   "route": "GET /v1/model-lab/tests/{test_id}/answer",
+   "status": 200,
+   "state": "one run with seven versions",
+   "pictures": [
+    "18"
+   ],
+   "calculated": {
+    "links, luck": "engine and trust"
+   },
+   "written_by_hand": [
+    "sentences and names (words.py corrected, question_names.py and answer_words.py make them)",
+    "ids, moments of the run"
+   ],
+   "engine_can_today": true
+  },
+  "answer.after": {
+   "route": "GET /v1/model-lab/tests/{test_id}/answer",
+   "status": 200,
+   "state": "what happens after",
+   "pictures": [],
+   "calculated": {
+    "value, usual, events, technical numbers": "engine",
+    "the five numbers": "trial"
+   },
+   "written_by_hand": [
+    "sentences and names (words.py corrected, question_names.py and answer_words.py make them)",
+    "ids, moments of the run",
+    "no picture was drawn"
+   ],
+   "engine_can_today": true
+  },
+  "answer.number": {
+   "route": "GET /v1/model-lab/tests/{test_id}/answer",
+   "status": 200,
+   "state": "a forecast of a number",
+   "pictures": [
+    "04",
+    "07"
+   ],
+   "calculated": {
+    "miss, simple answers, what it says now, folds": "trial",
+    "luck, range, cases, best month": "trial"
+   },
+   "written_by_hand": [
+    "sentences and names (words.py corrected, question_names.py and answer_words.py make them)",
+    "ids, moments of the run"
+   ],
+   "engine_can_today": false
+  },
+  "answer.yes-no": {
+   "route": "GET /v1/model-lab/tests/{test_id}/answer",
+   "status": 200,
+   "state": "a yes or a no",
+   "pictures": [
+    "06",
+    "19"
+   ],
+   "calculated": {
+    "miss, simple answers, what it says now, folds": "trial",
+    "luck, range, cases, best month": "trial"
+   },
+   "written_by_hand": [
+    "sentences and names (words.py corrected, question_names.py and answer_words.py make them)",
+    "ids, moments of the run"
+   ],
+   "engine_can_today": false
+  },
+  "answer.number.months-kept-apart": {
+   "route": "GET /v1/model-lab/tests/{test_id}/answer",
+   "status": 200,
+   "state": "months kept apart, not opened",
+   "pictures": [
+    "15"
+   ],
+   "calculated": {
+    "miss, simple answers, what it says now, folds": "trial",
+    "luck, range, cases, best month": "trial"
+   },
+   "written_by_hand": [
+    "sentences and names (words.py corrected, question_names.py and answer_words.py make them)",
+    "ids, moments of the run"
+   ],
+   "engine_can_today": false
+  },
+  "answer.number.final-test-run": {
+   "route": "GET /v1/model-lab/tests/{test_id}/answer",
+   "status": 200,
+   "state": "after the final test",
+   "pictures": [
+    "16"
+   ],
+   "calculated": {
+    "miss, simple answers, what it says now, folds": "trial",
+    "luck, range, cases, best month": "trial"
+   },
+   "written_by_hand": [
+    "sentences and names (words.py corrected, question_names.py and answer_words.py make them)",
+    "ids, moments of the run"
+   ],
+   "engine_can_today": false
+  },
+  "answer.stop-not-held": {
+   "route": "GET /v1/model-lab/tests/{test_id}/answer",
+   "status": 200,
+   "state": "stopped: not_held",
+   "pictures": [],
+   "calculated": {
+    "the stop, its code and its facts": "engine"
+   },
+   "written_by_hand": [
+    "sentences and names (words.py corrected, question_names.py and answer_words.py make them)",
+    "ids, moments of the run",
+    "offers"
+   ],
+   "engine_can_today": true
+  },
+  "answer.stop-no-right": {
+   "route": "GET /v1/model-lab/tests/{test_id}/answer",
+   "status": 200,
+   "state": "stopped: no_right",
+   "pictures": [],
+   "calculated": {
+    "the stop, its code and its facts": "engine"
+   },
+   "written_by_hand": [
+    "sentences and names (words.py corrected, question_names.py and answer_words.py make them)",
+    "ids, moments of the run",
+    "offers"
+   ],
+   "engine_can_today": true
+  },
+  "answer.stop-cannot-be-calculated": {
+   "route": "GET /v1/model-lab/tests/{test_id}/answer",
+   "status": 200,
+   "state": "stopped: cannot_be_calculated",
+   "pictures": [],
+   "calculated": {
+    "the stop, its code and its facts": "engine"
+   },
+   "written_by_hand": [
+    "sentences and names (words.py corrected, question_names.py and answer_words.py make them)",
+    "ids, moments of the run",
+    "offers"
+   ],
+   "engine_can_today": true
+  },
+  "answer.link.counting-tries": {
+   "route": "GET /v1/model-lab/tests/{test_id}/answer",
+   "status": 200,
+   "state": "the answer is there, the tries are being counted",
+   "pictures": [],
+   "calculated": {
+    "value, months": "engine"
+   },
+   "written_by_hand": [
+    "sentences and names (words.py corrected, question_names.py and answer_words.py make them)",
+    "ids, moments of the run"
+   ],
+   "engine_can_today": true
+  },
+  "answer.several-tries.running": {
+   "route": "GET /v1/model-lab/tests/{test_id}/answer",
+   "status": 200,
+   "state": "3 of 7 versions are done: each has its own number, the count of all waits",
+   "pictures": [],
+   "calculated": {
+    "links, luck": "engine and trust"
+   },
+   "written_by_hand": [
+    "sentences and names (words.py corrected, question_names.py and answer_words.py make them)",
+    "ids, moments of the run"
+   ],
+   "engine_can_today": true
+  },
+  "answer.source-withdrawn": {
+   "route": "GET /v1/model-lab/tests/{test_id}/answer",
+   "status": 200,
+   "state": "the right to a source ended: the numbers of the result stay",
+   "pictures": [],
+   "calculated": {},
+   "written_by_hand": [
+    "the withdrawal: it did not happen"
+   ],
+   "engine_can_today": false
+  },
+  "answer.shared-by-another": {
+   "route": "GET /v1/model-lab/tests/{test_id}/answer",
+   "status": 200,
+   "state": "a result that another admin shared: his tries, his final test and his files are not sent",
+   "pictures": [],
+   "calculated": {},
+   "written_by_hand": [
+    "who asks"
+   ],
+   "engine_can_today": false
+  },
+  "answer.files-expired": {
+   "route": "GET /v1/model-lab/tests/{test_id}/answer",
+   "status": 200,
+   "state": "the plan ended and the files were removed by age",
+   "pictures": [],
+   "calculated": {
+    "value, months, same side, size, technical numbers": "engine",
+    "luck, range, separate cases": "trust",
+    "what comes next, best month, smallest link, the day of coffee moved": "trial"
+   },
+   "written_by_hand": [
+    "sentences and names (words.py corrected, question_names.py and answer_words.py make them)",
+    "ids, moments of the run",
+    "the removal"
+   ],
+   "engine_can_today": true
+  },
+  "answer.old-run": {
+   "route": "GET /v1/model-lab/tests/{test_id}/answer",
+   "status": 200,
+   "state": "a signal test of before: it shows what its row holds",
+   "pictures": [],
+   "calculated": {},
+   "written_by_hand": [
+    "all of it"
+   ],
+   "engine_can_today": true
+  },
+  "drawing.link": {
+   "route": "GET /v1/model-lab/tests/{test_id}/drawing",
+   "status": 200,
+   "state": "the dots of a relation",
+   "pictures": [
+    "03"
+   ],
+   "calculated": {
+    "all": "engine"
+   },
+   "written_by_hand": [],
+   "engine_can_today": true
+  },
+  "drawing.link.second-try": {
+   "route": "GET /v1/model-lab/tests/{test_id}/drawing",
+   "status": 200,
+   "state": "the dots of the second try",
+   "pictures": [
+    "10"
+   ],
+   "calculated": {
+    "all": "engine"
+   },
+   "written_by_hand": [],
+   "engine_can_today": true
+  },
+  "drawing.number": {
+   "route": "GET /v1/model-lab/tests/{test_id}/drawing",
+   "status": 200,
+   "state": "what it said and what came",
+   "pictures": [
+    "04"
+   ],
+   "calculated": {
+    "all": "trial"
+   },
+   "written_by_hand": [],
+   "engine_can_today": false
+  },
+  "drawing.number.months-kept-apart": {
+   "route": "GET /v1/model-lab/tests/{test_id}/drawing",
+   "status": 200,
+   "state": "ends at the cut: no value of the months kept apart is sent",
+   "pictures": [
+    "15"
+   ],
+   "calculated": {
+    "all": "trial"
+   },
+   "written_by_hand": [],
+   "engine_can_today": false
+  },
+  "drawing.yes-no": {
+   "route": "GET /v1/model-lab/tests/{test_id}/drawing",
+   "status": 200,
+   "state": "the chances, the recessions",
+   "pictures": [
+    "06"
+   ],
+   "calculated": {
+    "all": "trial"
+   },
+   "written_by_hand": [],
+   "engine_can_today": false
+  },
+  "drawing.final-test": {
+   "route": "GET /v1/model-lab/tests/{test_id}/drawing",
+   "status": 200,
+   "request": {
+    "query": {
+     "part": "apart"
+    }
+   },
+   "state": "the months kept apart, after the final test",
+   "pictures": [
+    "16"
+   ],
+   "calculated": {
+    "all": "trial"
+   },
+   "written_by_hand": [],
+   "engine_can_today": false
+  },
+  "drawing.after": {
+   "route": "GET /v1/model-lab/tests/{test_id}/drawing",
+   "status": 200,
+   "state": "each event",
+   "pictures": [],
+   "calculated": {
+    "all": "engine"
+   },
+   "written_by_hand": [
+    "no picture was drawn"
+   ],
+   "engine_can_today": true
+  },
+  "cases.link": {
+   "route": "GET /v1/model-lab/tests/{test_id}/cases",
+   "status": 200,
+   "request": {
+    "query": {
+     "limit": 25
+    }
+   },
+   "state": "every case, 25 a page",
+   "pictures": [],
+   "calculated": {
+    "all": "engine"
+   },
+   "written_by_hand": [
+    "names of the columns"
+   ],
+   "engine_can_today": true
+  },
+  "cases.number": {
+   "route": "GET /v1/model-lab/tests/{test_id}/cases",
+   "status": 200,
+   "request": {
+    "query": {
+     "limit": 25
+    }
+   },
+   "state": "every case of a forecast",
+   "pictures": [],
+   "calculated": {
+    "all": "trial"
+   },
+   "written_by_hand": [
+    "names of the columns"
+   ],
+   "engine_can_today": false
+  },
+  "cases.yes-no": {
+   "route": "GET /v1/model-lab/tests/{test_id}/cases",
+   "status": 200,
+   "request": {
+    "query": {
+     "limit": 25
+    }
+   },
+   "state": "every case of a yes or no",
+   "pictures": [],
+   "calculated": {
+    "all": "trial"
+   },
+   "written_by_hand": [
+    "names of the columns"
+   ],
+   "engine_can_today": false
+  },
+  "cases.after": {
+   "route": "GET /v1/model-lab/tests/{test_id}/cases",
+   "status": 200,
+   "request": {
+    "query": {
+     "limit": 25
+    }
+   },
+   "state": "every day, with an event or not",
+   "pictures": [],
+   "calculated": {
+    "all": "engine"
+   },
+   "written_by_hand": [
+    "names of the columns"
+   ],
+   "engine_can_today": true
+  },
+  "drawing.steps": {
+   "route": "GET /v1/model-lab/tests/{test_id}/drawing",
+   "status": 200,
+   "state": "a relation over 20 shares: ten groups of the same size, and what each month added",
+   "pictures": [],
+   "calculated": {
+    "all": "engine"
+   },
+   "written_by_hand": [
+    "no picture was drawn"
+   ],
+   "engine_can_today": true
+  },
+  "cases.many-things": {
+   "route": "GET /v1/model-lab/tests/{test_id}/cases",
+   "status": 200,
+   "request": {
+    "query": {
+     "limit": 25
+    }
+   },
+   "state": "every case, with more than one thing",
+   "pictures": [],
+   "calculated": {
+    "all": "engine"
+   },
+   "written_by_hand": [
+    "names of the columns"
+   ],
+   "engine_can_today": true
+  },
+  "final-test.before": {
+   "route": "GET /v1/model-lab/tests/{test_id}/final-test",
+   "status": 200,
+   "state": "not run",
+   "pictures": [
+    "15"
+   ],
+   "calculated": {
+    "the cut, 21 and 3": "trial"
+   },
+   "written_by_hand": [
+    "price and time"
+   ],
+   "engine_can_today": false
+  },
+  "final-test.after": {
+   "route": "GET /v1/model-lab/tests/{test_id}/final-test",
+   "status": 200,
+   "state": "run once",
+   "pictures": [
+    "16"
+   ],
+   "calculated": {
+    "the three numbers": "trial"
+   },
+   "written_by_hand": [
+    "price and time",
+    "ids, moments of the run"
+   ],
+   "engine_can_today": false
+  },
+  "final-test.before.seen": {
+   "route": "GET /v1/model-lab/tests/{test_id}/final-test",
+   "status": 200,
+   "state": "not run, and the same months were already seen in a run without months kept apart",
+   "pictures": [],
+   "calculated": {
+    "the cut, 21 and 3": "trial"
+   },
+   "written_by_hand": [
+    "price and time"
+   ],
+   "engine_can_today": false
+  },
+  "final-test.running": {
+   "route": "GET /v1/model-lab/tests/{test_id}/final-test",
+   "status": 200,
+   "state": "on its way",
+   "pictures": [],
+   "calculated": {
+    "the cut, 21 and 3": "trial"
+   },
+   "written_by_hand": [
+    "price and time",
+    "ids, moments of the run"
+   ],
+   "engine_can_today": false
+  },
+  "final-test.failed": {
+   "route": "GET /v1/model-lab/tests/{test_id}/final-test",
+   "status": 200,
+   "state": "failed, given back: it is no look",
+   "pictures": [],
+   "calculated": {
+    "the cut, 21 and 3": "trial"
+   },
+   "written_by_hand": [
+    "price and time",
+    "ids, moments of the run"
+   ],
+   "engine_can_today": false
+  },
+  "final-test.stopped": {
+   "route": "GET /v1/model-lab/tests/{test_id}/final-test",
+   "status": 200,
+   "state": "nothing to judge in those months yet: it is no look",
+   "pictures": [],
+   "calculated": {},
+   "written_by_hand": [
+    "price and time",
+    "ids, moments of the run",
+    "the stop"
+   ],
+   "engine_can_today": false
+  },
+  "final-test.link.before": {
+   "route": "GET /v1/model-lab/tests/{test_id}/final-test",
+   "status": 200,
+   "state": "not run, a relation",
+   "pictures": [],
+   "calculated": {
+    "the cut and the months": "engine"
+   },
+   "written_by_hand": [
+    "price and time"
+   ],
+   "engine_can_today": true
+  },
+  "final-test.link.after": {
+   "route": "GET /v1/model-lab/tests/{test_id}/final-test",
+   "status": 200,
+   "state": "run once, a relation",
+   "pictures": [],
+   "calculated": {
+    "values": "engine",
+    "luck, ranges": "trust"
+   },
+   "written_by_hand": [
+    "price and time",
+    "ids, moments of the run",
+    "the luck of the change is not written yet"
+   ],
+   "engine_can_today": true
+  },
+  "drawing.link.months-kept-apart": {
+   "route": "GET /v1/model-lab/tests/{test_id}/drawing",
+   "status": 200,
+   "state": "a relation: the dots end at the cut",
+   "pictures": [],
+   "calculated": {
+    "all": "engine"
+   },
+   "written_by_hand": [],
+   "engine_can_today": true
+  },
+  "final-test.start": {
+   "route": "POST /v1/model-lab/tests/{test_id}/final-test",
+   "status": 202,
+   "request": {
+    "headers": {
+     "Idempotency-Key": "83eefcb2-2f61-556c-ab6b-817057e0ef81"
+    },
+    "account_id": "3da3412b-3071-570c-b089-8f51ecf00d7c",
+    "version": 1,
+    "cost": 0.9
+   },
+   "state": "accepted",
+   "pictures": [],
+   "calculated": {},
+   "written_by_hand": [
+    "all of it"
+   ],
+   "engine_can_today": true
+  },
+  "run.accepted": {
+   "route": "POST /v1/model-lab/runs",
+   "status": 202,
+   "request": {
+    "headers": {
+     "Idempotency-Key": "78f08e1e-3ea7-54c2-bb90-67a88af03326"
+    },
+    "account_id": "3da3412b-3071-570c-b089-8f51ecf00d7c",
+    "question": {
+     "question": "vesconte.question.v1",
+     "said": "Where will the US 10-year rate be in three months?",
+     "estimated_days": "keep",
+     "corrected_values": "keep",
+     "undated": "keep",
+     "judge": "first",
+     "apart": null,
+     "expects": "nothing",
+     "lines": {
+      "long": {
+       "op": "take",
+       "measure": "government_bond_yield:p1d-federal-reserve-board-4fa1b80c",
+       "of": [
+        "country:us"
+       ],
+       "with": {
+        "tenor": "10y"
+       },
+       "speaks_of": "newest",
+       "in_currency": null
+      },
+      "short": {
+       "op": "take",
+       "measure": "government_bond_yield:p1d-federal-reserve-board-4fa1b80c",
+       "of": [
+        "country:us"
+       ],
+       "with": {
+        "tenor": "3m"
+       },
+       "speaks_of": "newest",
+       "in_currency": null
+      },
+      "slope": {
+       "op": "calc",
+       "do": "sub",
+       "in": [
+        "long",
+        "short"
+       ]
+      },
+      "prices": {
+       "op": "take",
+       "measure": "consumer_price_index:p1m-bls-91aaab13",
+       "of": [
+        "country:us"
+       ],
+       "speaks_of": "newest",
+       "in_currency": null
+      },
+      "inflation": {
+       "op": "over",
+       "in": "prices",
+       "from": "-12 months",
+       "to": "+0 days",
+       "do": "change",
+       "how": "own",
+       "holes": "allowed",
+       "anchor": "next"
+      },
+      "jobless": {
+       "op": "take",
+       "measure": "unemployment_rate:p1m-bls-c81522dc",
+       "of": [
+        "country:us"
+       ],
+       "speaks_of": "newest",
+       "in_currency": null
+      },
+      "jobless_move": {
+       "op": "over",
+       "in": "jobless",
+       "from": "-6 months",
+       "to": "+0 days",
+       "do": "change",
+       "how": "own",
+       "holes": "allowed",
+       "anchor": "next"
+      },
+      "rate_after": {
+       "op": "over",
+       "in": "long",
+       "from": "+0 days",
+       "to": "+3 months",
+       "do": "change",
+       "how": "own",
+       "holes": "allowed",
+       "anchor": "next"
+      },
+      "said": {
+       "op": "forecast",
+       "of": "rate_after",
+       "from": [
+        "slope",
+        "inflation",
+        "jobless_move"
+       ],
+       "as": "number",
+       "learner": "ridge",
+       "settings": {
+        "fit_intercept": "yes",
+        "alpha": 1
+       },
+       "cases": {
+        "each": "none",
+        "every": "1 months",
+        "of": "long",
+        "from": "1985-01-31",
+        "to": null
+       },
+       "learn": {
+        "length": "all",
+        "again": "1 years",
+        "wait": "+0 days",
+        "first": "10 years",
+        "search": null
+       },
+       "stands_for": null
+      }
+     },
+     "answer": {
+      "type": "forecast",
+      "line": "said",
+      "against": [
+       "again",
+       "halfway",
+       "no_change",
+       "usual"
+      ]
+     },
+     "tries": null
+    },
+    "from": null,
+    "cost": 0.9
+   },
+   "state": "accepted",
+   "pictures": [],
+   "calculated": {},
+   "written_by_hand": [
+    "all of it"
+   ],
+   "engine_can_today": true
+  },
+  "run.waiting": {
+   "route": "GET /v1/model-lab/runs/{run_id}",
+   "status": 200,
+   "state": "waits",
+   "pictures": [],
+   "calculated": {},
+   "written_by_hand": [
+    "all of it"
+   ],
+   "engine_can_today": true
+  },
+  "run.running": {
+   "route": "GET /v1/model-lab/runs/{run_id}",
+   "status": 200,
+   "state": "runs",
+   "pictures": [],
+   "calculated": {},
+   "written_by_hand": [
+    "all of it"
+   ],
+   "engine_can_today": true
+  },
+  "run.completed": {
+   "route": "GET /v1/model-lab/runs/{run_id}",
+   "status": 200,
+   "state": "done",
+   "pictures": [],
+   "calculated": {},
+   "written_by_hand": [
+    "all of it"
+   ],
+   "engine_can_today": true
+  },
+  "run.failed": {
+   "route": "GET /v1/model-lab/runs/{run_id}",
+   "status": 200,
+   "state": "failed, given back",
+   "pictures": [],
+   "calculated": {},
+   "written_by_hand": [
+    "all of it"
+   ],
+   "engine_can_today": true
+  },
+  "run.cancelled": {
+   "route": "POST /v1/model-lab/runs/{run_id}/cancel",
+   "status": 200,
+   "request": {
+    "account_id": "3da3412b-3071-570c-b089-8f51ecf00d7c"
+   },
+   "state": "stopped by the person",
+   "pictures": [],
+   "calculated": {},
+   "written_by_hand": [
+    "all of it"
+   ],
+   "engine_can_today": true
+  },
+  "run.completed.in-part": {
+   "route": "GET /v1/model-lab/runs/{run_id}",
+   "status": 200,
+   "state": "the time ended with 5 of 7 versions done: the 5 stay, the price of 2 comes back",
+   "pictures": [],
+   "calculated": {},
+   "written_by_hand": [
+    "all of it"
+   ],
+   "engine_can_today": true
+  },
+  "questions": {
+   "route": "GET /v1/model-lab/questions",
+   "status": 200,
+   "request": {
+    "query": {
+     "limit": 25
+    }
+   },
+   "state": "the list of runs",
+   "pictures": [],
+   "calculated": {
+    "months": "engine and trial"
+   },
+   "written_by_hand": [
+    "all the rest"
+   ],
+   "engine_can_today": true
+  },
+  "questions.empty": {
+   "route": "GET /v1/model-lab/questions",
+   "status": 200,
+   "state": "a person with no run",
+   "pictures": [],
+   "calculated": {},
+   "written_by_hand": [
+    "all of it"
+   ],
+   "engine_can_today": true
+  },
+  "question": {
+   "route": "GET /v1/model-lab/questions/{question_id}",
+   "status": 200,
+   "state": "one question with its tries",
+   "pictures": [
+    "10"
+   ],
+   "calculated": {
+    "the tries": "engine and trust"
+   },
+   "written_by_hand": [
+    "ids, moments of the run"
+   ],
+   "engine_can_today": true
+  },
+  "question.renamed": {
+   "route": "PATCH /v1/model-lab/questions/{question_id}",
+   "status": 200,
+   "request": {
+    "account_id": "3da3412b-3071-570c-b089-8f51ecf00d7c",
+    "title": "Coffee and health shares"
+   },
+   "state": "another title: what the person wrote stays",
+   "pictures": [],
+   "calculated": {},
+   "written_by_hand": [
+    "all of it"
+   ],
+   "engine_can_today": true
+  },
+  "question.shared": {
+   "route": "POST /v1/model-lab/questions/{question_id}/share",
+   "status": 200,
+   "request": {
+    "account_id": "3da3412b-3071-570c-b089-8f51ecf00d7c",
+    "shared": true
+   },
+   "state": "shared with the team",
+   "pictures": [
+    "18"
+   ],
+   "calculated": {},
+   "written_by_hand": [
+    "all of it"
+   ],
+   "engine_can_today": true
+  },
+  "question.not-shared": {
+   "route": "POST /v1/model-lab/questions/{question_id}/share",
+   "status": 200,
+   "request": {
+    "account_id": "3da3412b-3071-570c-b089-8f51ecf00d7c",
+    "shared": false
+   },
+   "state": "the sharing was taken back",
+   "pictures": [],
+   "calculated": {},
+   "written_by_hand": [
+    "all of it"
+   ],
+   "engine_can_today": true
+  },
+  "test.kept": {
+   "route": "POST /v1/model-lab/tests/{test_id}/keep",
+   "status": 200,
+   "request": {
+    "account_id": "3da3412b-3071-570c-b089-8f51ecf00d7c",
+    "version": 1,
+    "keep": true
+   },
+   "state": "kept: nothing refuses it",
+   "pictures": [],
+   "calculated": {},
+   "written_by_hand": [
+    "all of it"
+   ],
+   "engine_can_today": true
+  },
+  "files": {
+   "route": "GET /v1/model-lab/tests/{test_id}/files",
+   "status": 200,
+   "state": "the files of a run",
+   "pictures": [
+    "18"
+   ],
+   "calculated": {
+    "rows, bytes, sha256": "engine"
+   },
+   "written_by_hand": [
+    "addresses, moments"
+   ],
+   "engine_can_today": true
+  },
+  "files.source-withdrawn": {
+   "route": "GET /v1/model-lab/tests/{test_id}/files",
+   "status": 200,
+   "state": "the right to a source ended: the files with its values are not signed",
+   "pictures": [],
+   "calculated": {},
+   "written_by_hand": [
+    "the withdrawal: it did not happen"
+   ],
+   "engine_can_today": true
+  },
+  "asked-data": {
+   "route": "POST /v1/model-lab/data-asked-for",
+   "status": 201,
+   "request": {
+    "account_id": "3da3412b-3071-570c-b089-8f51ecf00d7c",
+    "text": "storms",
+    "question_id": null
+   },
+   "state": "asked for data that we do not have",
+   "pictures": [
+    "12"
+   ],
+   "calculated": {},
+   "written_by_hand": [
+    "all of it"
+   ],
+   "engine_can_today": true
+  },
+  "removal": {
+   "route": "POST /v1/removals",
+   "status": 201,
+   "request": {
+    "account_id": "3da3412b-3071-570c-b089-8f51ecf00d7c",
+    "kind": "thesis",
+    "id": "21644d65-6b0b-524e-ae4a-00914bd80f79"
+   },
+   "state": "deleted: hidden at once, erased after 30 days, its 7 tries stay in the count",
+   "pictures": [
+    "18"
+   ],
+   "calculated": {},
+   "written_by_hand": [
+    "all of it: the shape is of today"
+   ],
+   "engine_can_today": true
+  },
+  "answer.deleted": {
+   "route": "GET /v1/model-lab/tests/{test_id}/answer",
+   "status": 404,
+   "state": "a result that was deleted, or is of another person",
+   "pictures": [],
+   "calculated": {},
+   "written_by_hand": [
+    "all of it"
+   ],
+   "engine_can_today": true
+  },
+  "error.no-key": {
+   "route": "any",
+   "status": 400,
+   "state": "POST /runs without its key",
+   "pictures": [],
+   "calculated": {},
+   "written_by_hand": [
+    "all of it"
+   ],
+   "engine_can_today": true
+  },
+  "error.no-coins": {
+   "route": "any",
+   "status": 402,
+   "state": "POST /runs without enough coins",
+   "pictures": [],
+   "calculated": {},
+   "written_by_hand": [
+    "all of it"
+   ],
+   "engine_can_today": true
+  },
+  "error.price-changed": {
+   "route": "any",
+   "status": 409,
+   "state": "the price is no longer the one that was shown",
+   "pictures": [],
+   "calculated": {},
+   "written_by_hand": [
+    "all of it"
+   ],
+   "engine_can_today": true
+  },
+  "error.key-used": {
+   "route": "any",
+   "status": 409,
+   "state": "POST /runs with a key that was used for another question",
+   "pictures": [],
+   "calculated": {},
+   "written_by_hand": [
+    "all of it"
+   ],
+   "engine_can_today": true
+  },
+  "error.not-finished": {
+   "route": "any",
+   "status": 409,
+   "state": "GET .../answer while the run waits or runs, or after it failed or was cancelled",
+   "pictures": [],
+   "calculated": {},
+   "written_by_hand": [
+    "all of it"
+   ],
+   "engine_can_today": true
+  },
+  "error.too-many-versions": {
+   "route": "any",
+   "status": 422,
+   "state": "POST /runs: the versions could not all be checked in the time there is",
+   "pictures": [],
+   "calculated": {},
+   "written_by_hand": [
+    "all of it"
+   ],
+   "engine_can_today": true
+  },
+  "error.not-allowed": {
+   "route": "any",
+   "status": 403,
+   "state": "the Lab is open and the person has no right to it",
+   "pictures": [],
+   "calculated": {},
+   "written_by_hand": [
+    "all of it"
+   ],
+   "engine_can_today": true
+  },
+  "error.not-a-question": {
+   "route": "any",
+   "status": 422,
+   "state": "a question that the form refuses",
+   "pictures": [],
+   "calculated": {},
+   "written_by_hand": [
+    "all of it"
+   ],
+   "engine_can_today": true
+  },
+  "error.too-large": {
+   "route": "any",
+   "status": 413,
+   "state": "a body over the limit",
+   "pictures": [],
+   "calculated": {},
+   "written_by_hand": [
+    "all of it"
+   ],
+   "engine_can_today": true
+  },
+  "error.too-many": {
+   "route": "any",
+   "status": 429,
+   "state": "over the limit of a minute, with Retry-After",
+   "pictures": [],
+   "calculated": {},
+   "written_by_hand": [
+    "all of it"
+   ],
+   "engine_can_today": true
+  },
+  "error.no-data": {
+   "route": "any",
+   "status": 503,
+   "state": "no set of frozen data is published",
+   "pictures": [],
+   "calculated": {},
+   "written_by_hand": [
+    "all of it"
+   ],
+   "engine_can_today": true
+  },
+  "answer.number.many-things": {
+   "route": "GET /v1/model-lab/tests/{test_id}/answer",
+   "status": 200,
+   "state": "a forecast of a number",
+   "pictures": [
+    "04",
+    "07"
+   ],
+   "calculated": {
+    "miss, simple answers, what it says now, folds": "trial",
+    "luck, range, cases, best month": "trial"
+   },
+   "written_by_hand": [
+    "sentences and names (words.py corrected, question_names.py and answer_words.py make them)",
+    "ids, moments of the run"
+   ],
+   "engine_can_today": false
+  },
+  "drawing.number.many-things": {
+   "route": "GET /v1/model-lab/tests/{test_id}/drawing",
+   "status": 200,
+   "state": "what it said and what came",
+   "pictures": [
+    "04"
+   ],
+   "calculated": {
+    "all": "trial"
+   },
+   "written_by_hand": [],
+   "engine_can_today": false
+  },
+  "ask.forecast.may-not-end": {
+   "route": "POST /v1/model-lab/ask",
+   "status": 200,
+   "request": {
+    "account_id": "3da3412b-3071-570c-b089-8f51ecf00d7c",
+    "from": null,
+    "question": null,
+    "dropped": [],
+    "typed": null,
+    "moves": [
+     {
+      "do": "starter",
+      "starter": "rate_in_three_months"
+     }
+    ]
+   },
+   "state": "ready to run, counted",
+   "pictures": [
+    "02"
+   ],
+   "calculated": {
+    "question, name": "engine (form.py)",
+    "months judged, months left without a measure": "trial",
+    "values and years of each measure": "the frozen values"
+   },
+   "written_by_hand": [
+    "sentences and names (words.py corrected, question_names.py and answer_words.py make them)",
+    "price and time",
+    "the days we use"
+   ],
+   "engine_can_today": false
+  }
+ }
+}

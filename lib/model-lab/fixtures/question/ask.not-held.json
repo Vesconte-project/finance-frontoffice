@@ -1,0 +1,921 @@
+{
+ "question": {
+  "question": "vesconte.question.v1",
+  "said": "Do storms in Brazil move the price of coffee?",
+  "estimated_days": "keep",
+  "corrected_values": "keep",
+  "undated": "keep",
+  "judge": "first",
+  "apart": null,
+  "expects": "nothing",
+  "lines": {
+   "coffee": {
+    "op": "take",
+    "measure": "commodity_price_month:p1m-world-bank-prices-daa1ca2a",
+    "of": [
+     "commodity:coffee"
+    ],
+    "speaks_of": "newest",
+    "in_currency": null
+   },
+   "coffee_year": {
+    "op": "over",
+    "in": "coffee",
+    "from": "-1 years",
+    "to": "+0 days",
+    "do": "mean",
+    "how": "own",
+    "holes": "allowed",
+    "anchor": "next"
+   },
+   "coffee_move": {
+    "op": "over",
+    "in": "coffee_year",
+    "from": "-1 years",
+    "to": "+0 days",
+    "do": "change",
+    "how": "own",
+    "holes": "allowed",
+    "anchor": "next"
+   },
+   "growth": {
+    "op": "take",
+    "measure": "growth_of_output:p1y-imf-15d29d4f",
+    "of": [
+     "country:br"
+    ],
+    "speaks_of": "newest",
+    "in_currency": null
+   }
+  },
+  "answer": {
+   "type": "link",
+   "a": "growth",
+   "b": "coffee_move",
+   "cases": {
+    "each": "period",
+    "every": null,
+    "of": "growth",
+    "from": "1990-12-31",
+    "to": null
+   },
+   "within": "time",
+   "split": null
+  },
+  "tries": null
+ },
+ "name": "3fc2ab0a07ea09d701e74f8f9f83de56c17ceb6a89e859f116506b7348022832",
+ "title": "Do storms in Brazil move the price of coffee?",
+ "from": null,
+ "data": {
+  "name": "c25a6eb97e590e7686368b284ac289e6b075f665ec6225ebad0014ee4a2e05bb",
+  "to": "2022-12-28"
+ },
+ "kinds": [
+  {
+   "kind": "together",
+   "opens": "here"
+  },
+  {
+   "kind": "first",
+   "opens": "here"
+  },
+  {
+   "kind": "after",
+   "opens": "here"
+  },
+  {
+   "kind": "forecast",
+   "opens": "here"
+  },
+  {
+   "kind": "money",
+   "opens": "money_form"
+  }
+ ],
+ "kind": "together",
+ "answer_as": null,
+ "answers": [],
+ "parts": [
+  {
+   "line": "coffee_move",
+   "role": "about",
+   "name": "Coffee, arabica",
+   "how": "price",
+   "group": "commodity",
+   "from": "person",
+   "settings": [],
+   "concept": "c",
+   "thing": "t",
+   "detail": {}
+  },
+  {
+   "line": "growth",
+   "role": "about",
+   "name": "Brazil",
+   "how": "growth",
+   "group": "country",
+   "from": "person",
+   "settings": [],
+   "concept": "c",
+   "thing": "t",
+   "detail": {}
+  }
+ ],
+ "found": [
+  {
+   "text": "Brazil",
+   "line": "growth",
+   "others": []
+  },
+  {
+   "text": "price of coffee",
+   "line": "coffee_move",
+   "others": []
+  }
+ ],
+ "not_found": [
+  {
+   "text": "storms",
+   "asked_for": null
+  }
+ ],
+ "dropped": [],
+ "changes": [],
+ "says": [
+  [
+   {
+    "text": "For ",
+    "choice": null,
+    "line": null,
+    "change": null
+   },
+   {
+    "text": "every year",
+    "choice": 2,
+    "line": null,
+    "change": null
+   },
+   {
+    "text": " since ",
+    "choice": null,
+    "line": null,
+    "change": null
+   },
+   {
+    "text": "1990",
+    "choice": 2,
+    "line": null,
+    "change": null
+   },
+   {
+    "text": ": does the average price of ",
+    "choice": null,
+    "line": null,
+    "change": null
+   },
+   {
+    "text": "coffee",
+    "choice": null,
+    "line": "coffee_move",
+    "change": null
+   },
+   {
+    "text": " go with ",
+    "choice": null,
+    "line": null,
+    "change": null
+   },
+   {
+    "text": "the growth of Brazil",
+    "choice": null,
+    "line": "growth",
+    "change": null
+   },
+   {
+    "text": "?",
+    "choice": null,
+    "line": null,
+    "change": null
+   }
+  ]
+ ],
+ "choices": {
+  "count": 7,
+  "settings": 9,
+  "list": [
+   {
+    "number": 1,
+    "key": "judged_against",
+    "name": "Judged against",
+    "says": "Two things with no link at all",
+    "note": null,
+    "settings": []
+   },
+   {
+    "number": 2,
+    "key": "cases",
+    "name": "Cases",
+    "says": "Every year, to the newest",
+    "note": "Link by order, not by size (Spearman)",
+    "settings": [
+     {
+      "path": "answer.cases.from",
+      "name": "From",
+      "kind": "day",
+      "value": "1990-12-31",
+      "options": [],
+      "suggested": []
+     },
+     {
+      "path": "answer.cases.to",
+      "name": "To",
+      "kind": "day",
+      "value": null,
+      "options": [],
+      "suggested": []
+     }
+    ]
+   },
+   {
+    "number": 3,
+    "key": "values",
+    "name": "Values",
+    "says": "As known when the last one in the year came out",
+    "note": null,
+    "settings": [
+     {
+      "path": "judge",
+      "name": "Judged by",
+      "kind": "one",
+      "value": "first",
+      "options": [
+       {
+        "value": "first",
+        "says": "As first told"
+       },
+       {
+        "value": "latest",
+        "says": "As corrected later"
+       }
+      ],
+      "suggested": []
+     },
+     {
+      "path": "corrected_values",
+      "name": "Values corrected later, with no first one",
+      "kind": "one",
+      "value": "keep",
+      "options": [
+       {
+        "value": "keep",
+        "says": "Keep"
+       },
+       {
+        "value": "leave_values_out",
+        "says": "Leave out"
+       }
+      ],
+      "suggested": []
+     },
+     {
+      "path": "undated",
+      "name": "Values with no day at all",
+      "kind": "one",
+      "value": "keep",
+      "options": [
+       {
+        "value": "keep",
+        "says": "Keep"
+       },
+       {
+        "value": "leave_out",
+        "says": "Leave out"
+       }
+      ],
+      "suggested": []
+     }
+    ]
+   },
+   {
+    "number": 4,
+    "key": "reads",
+    "name": "How it reads them",
+    "says": "Change in % of the average price of the year",
+    "note": null,
+    "settings": [
+     {
+      "path": "lines.coffee_move.how",
+      "name": "Coffee",
+      "kind": "one",
+      "value": "own",
+      "options": [
+       {
+        "value": "own",
+        "says": "As the measure is said: in %"
+       },
+       {
+        "value": "difference",
+        "says": "In points"
+       },
+       {
+        "value": "ratio",
+        "says": "In %"
+       }
+      ],
+      "suggested": []
+     }
+    ]
+   },
+   {
+    "number": 5,
+    "key": "money",
+    "name": "Prices",
+    "says": "In US dollars",
+    "note": null,
+    "settings": [
+     {
+      "path": "lines.coffee.in_currency",
+      "name": "Coffee",
+      "kind": "one",
+      "value": null,
+      "options": [
+       {
+        "value": null,
+        "says": "As it is quoted"
+       },
+       {
+        "value": "USD",
+        "says": "US dollars"
+       },
+       {
+        "value": "EUR",
+        "says": "Euros"
+       }
+      ],
+      "suggested": []
+     }
+    ]
+   },
+   {
+    "number": 6,
+    "key": "apart",
+    "name": "Months kept apart for a final test",
+    "says": "None",
+    "note": "Hold-out",
+    "settings": [
+     {
+      "path": "apart",
+      "name": "Months kept apart",
+      "kind": "length",
+      "value": null,
+      "options": [],
+      "suggested": [
+       {
+        "value": null,
+        "says": "None"
+       },
+       {
+        "value": "12 months",
+        "says": "12 months"
+       },
+       {
+        "value": "24 months",
+        "says": "24 months"
+       },
+       {
+        "value": "36 months",
+        "says": "36 months"
+       }
+      ]
+     }
+    ]
+   },
+   {
+    "number": 7,
+    "key": "expects",
+    "name": "You expect",
+    "says": "Nothing said: together and opposite both count",
+    "note": null,
+    "settings": [
+     {
+      "path": "expects",
+      "name": "You expect",
+      "kind": "one",
+      "value": "nothing",
+      "options": [
+       {
+        "value": "nothing",
+        "says": "Nothing said"
+       },
+       {
+        "value": "up",
+        "says": "Up"
+       },
+       {
+        "value": "down",
+        "says": "Down"
+       }
+      ],
+      "suggested": []
+     }
+    ]
+   }
+  ]
+ },
+ "facts": {
+  "state": "counted",
+  "count_id": "8207e0a5-46f4-50d8-a8bc-57d37d55d774",
+  "why": null,
+  "judged": {
+   "rows": 32,
+   "row_is": "year",
+   "first": "1990-12-31",
+   "last": "2021-12-31",
+   "row_length": null
+  },
+  "to_learn": null,
+  "separate": null,
+  "events": null,
+  "apart": null,
+  "estimated": {
+   "measures": [
+    {
+     "line": "coffee",
+     "name": "Coffee, arabica",
+     "values": 515,
+     "estimated": 515,
+     "last_estimated": null,
+     "wait": {
+      "working_days": 5,
+      "after": "period_end",
+      "longest_seen": true,
+      "period": "month"
+     },
+     "rows_left_without": 0,
+     "kept": true,
+     "years": [
+      {
+       "year": 1980,
+       "estimated": 12,
+       "known": 0
+      },
+      {
+       "year": 1981,
+       "estimated": 12,
+       "known": 0
+      },
+      {
+       "year": 1982,
+       "estimated": 12,
+       "known": 0
+      },
+      {
+       "year": 1983,
+       "estimated": 12,
+       "known": 0
+      },
+      {
+       "year": 1984,
+       "estimated": 12,
+       "known": 0
+      },
+      {
+       "year": 1985,
+       "estimated": 12,
+       "known": 0
+      },
+      {
+       "year": 1986,
+       "estimated": 12,
+       "known": 0
+      },
+      {
+       "year": 1987,
+       "estimated": 12,
+       "known": 0
+      },
+      {
+       "year": 1988,
+       "estimated": 12,
+       "known": 0
+      },
+      {
+       "year": 1989,
+       "estimated": 12,
+       "known": 0
+      },
+      {
+       "year": 1990,
+       "estimated": 12,
+       "known": 0
+      },
+      {
+       "year": 1991,
+       "estimated": 12,
+       "known": 0
+      },
+      {
+       "year": 1992,
+       "estimated": 12,
+       "known": 0
+      },
+      {
+       "year": 1993,
+       "estimated": 12,
+       "known": 0
+      },
+      {
+       "year": 1994,
+       "estimated": 12,
+       "known": 0
+      },
+      {
+       "year": 1995,
+       "estimated": 12,
+       "known": 0
+      },
+      {
+       "year": 1996,
+       "estimated": 12,
+       "known": 0
+      },
+      {
+       "year": 1997,
+       "estimated": 12,
+       "known": 0
+      },
+      {
+       "year": 1998,
+       "estimated": 12,
+       "known": 0
+      },
+      {
+       "year": 1999,
+       "estimated": 12,
+       "known": 0
+      },
+      {
+       "year": 2000,
+       "estimated": 12,
+       "known": 0
+      },
+      {
+       "year": 2001,
+       "estimated": 12,
+       "known": 0
+      },
+      {
+       "year": 2002,
+       "estimated": 12,
+       "known": 0
+      },
+      {
+       "year": 2003,
+       "estimated": 12,
+       "known": 0
+      },
+      {
+       "year": 2004,
+       "estimated": 12,
+       "known": 0
+      },
+      {
+       "year": 2005,
+       "estimated": 12,
+       "known": 0
+      },
+      {
+       "year": 2006,
+       "estimated": 12,
+       "known": 0
+      },
+      {
+       "year": 2007,
+       "estimated": 12,
+       "known": 0
+      },
+      {
+       "year": 2008,
+       "estimated": 12,
+       "known": 0
+      },
+      {
+       "year": 2009,
+       "estimated": 12,
+       "known": 0
+      },
+      {
+       "year": 2010,
+       "estimated": 12,
+       "known": 0
+      },
+      {
+       "year": 2011,
+       "estimated": 12,
+       "known": 0
+      },
+      {
+       "year": 2012,
+       "estimated": 12,
+       "known": 0
+      },
+      {
+       "year": 2013,
+       "estimated": 12,
+       "known": 0
+      },
+      {
+       "year": 2014,
+       "estimated": 12,
+       "known": 0
+      },
+      {
+       "year": 2015,
+       "estimated": 12,
+       "known": 0
+      },
+      {
+       "year": 2016,
+       "estimated": 12,
+       "known": 0
+      },
+      {
+       "year": 2017,
+       "estimated": 12,
+       "known": 0
+      },
+      {
+       "year": 2018,
+       "estimated": 12,
+       "known": 0
+      },
+      {
+       "year": 2019,
+       "estimated": 12,
+       "known": 0
+      },
+      {
+       "year": 2020,
+       "estimated": 12,
+       "known": 0
+      },
+      {
+       "year": 2021,
+       "estimated": 12,
+       "known": 0
+      },
+      {
+       "year": 2022,
+       "estimated": 11,
+       "known": 0
+      }
+     ]
+    },
+    {
+     "line": "growth",
+     "name": "Growth of Brazil",
+     "values": 32,
+     "estimated": 0,
+     "last_estimated": null,
+     "wait": {
+      "working_days": null,
+      "after": "period_end",
+      "longest_seen": false,
+      "period": "month"
+     },
+     "rows_left_without": null,
+     "kept": true,
+     "years": [
+      {
+       "year": 1990,
+       "estimated": 0,
+       "known": 1
+      },
+      {
+       "year": 1991,
+       "estimated": 0,
+       "known": 1
+      },
+      {
+       "year": 1992,
+       "estimated": 0,
+       "known": 1
+      },
+      {
+       "year": 1993,
+       "estimated": 0,
+       "known": 1
+      },
+      {
+       "year": 1994,
+       "estimated": 0,
+       "known": 1
+      },
+      {
+       "year": 1995,
+       "estimated": 0,
+       "known": 1
+      },
+      {
+       "year": 1996,
+       "estimated": 0,
+       "known": 1
+      },
+      {
+       "year": 1997,
+       "estimated": 0,
+       "known": 1
+      },
+      {
+       "year": 1998,
+       "estimated": 0,
+       "known": 1
+      },
+      {
+       "year": 1999,
+       "estimated": 0,
+       "known": 1
+      },
+      {
+       "year": 2000,
+       "estimated": 0,
+       "known": 1
+      },
+      {
+       "year": 2001,
+       "estimated": 0,
+       "known": 1
+      },
+      {
+       "year": 2002,
+       "estimated": 0,
+       "known": 1
+      },
+      {
+       "year": 2003,
+       "estimated": 0,
+       "known": 1
+      },
+      {
+       "year": 2004,
+       "estimated": 0,
+       "known": 1
+      },
+      {
+       "year": 2005,
+       "estimated": 0,
+       "known": 1
+      },
+      {
+       "year": 2006,
+       "estimated": 0,
+       "known": 1
+      },
+      {
+       "year": 2007,
+       "estimated": 0,
+       "known": 1
+      },
+      {
+       "year": 2008,
+       "estimated": 0,
+       "known": 1
+      },
+      {
+       "year": 2009,
+       "estimated": 0,
+       "known": 1
+      },
+      {
+       "year": 2010,
+       "estimated": 0,
+       "known": 1
+      },
+      {
+       "year": 2011,
+       "estimated": 0,
+       "known": 1
+      },
+      {
+       "year": 2012,
+       "estimated": 0,
+       "known": 1
+      },
+      {
+       "year": 2013,
+       "estimated": 0,
+       "known": 1
+      },
+      {
+       "year": 2014,
+       "estimated": 0,
+       "known": 1
+      },
+      {
+       "year": 2015,
+       "estimated": 0,
+       "known": 1
+      },
+      {
+       "year": 2016,
+       "estimated": 0,
+       "known": 1
+      },
+      {
+       "year": 2017,
+       "estimated": 0,
+       "known": 1
+      },
+      {
+       "year": 2018,
+       "estimated": 0,
+       "known": 1
+      },
+      {
+       "year": 2019,
+       "estimated": 0,
+       "known": 1
+      },
+      {
+       "year": 2020,
+       "estimated": 0,
+       "known": 1
+      },
+      {
+       "year": 2021,
+       "estimated": 0,
+       "known": 1
+      }
+     ]
+    }
+   ],
+   "several": null,
+   "note": null,
+   "corrected": null,
+   "rows_with": 1
+  }
+ },
+ "tries": {
+  "this": 1,
+  "luck_counts": 1,
+  "columns": [],
+  "rows": []
+ },
+ "price": {
+  "amount": 0.9,
+  "each": 0.9,
+  "versions": 1,
+  "unit": {
+   "one": "coin",
+   "many": "coins"
+  },
+  "fixed": true,
+  "pricing_version": "2026-12-29",
+  "provisional": true,
+  "sum": null
+ },
+ "time": {
+  "at_most_seconds": 60,
+  "measured": false,
+  "over": null
+ },
+ "stop": {
+  "kind": "not_held",
+  "code": "no_such_measure",
+  "found_by": "words",
+  "line": null,
+  "text": "storms",
+  "names": {},
+  "facts": {
+   "measure": null
+  },
+  "source": null,
+  "asked_for": null,
+  "offers": [
+   {
+    "do": "ask_for_data",
+    "says": "Ask for this data",
+    "moves": []
+   },
+   {
+    "do": "run_without",
+    "says": "Run it without storms",
+    "moves": [
+     {
+      "do": "drop_text",
+      "text": "storms"
+     }
+    ]
+   }
+  ]
+ },
+ "refusal": null,
+ "hand_over": null,
+ "made": {
+  "definition": "dfbe351f6c8ba9c0e96558ebac9c45bec0ab76255c4769397cbf58cbbbd34c29",
+  "engine": "example",
+  "trust": "example"
+ },
+ "question_id": null
+}

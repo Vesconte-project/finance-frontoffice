@@ -150,7 +150,7 @@ function Panel({ chat: origin, page, shown }: Props & { page: PageNow; shown: bo
       router.push(ARRIVAL_PATH)
     } catch {
       // This document could not hand it over: a new one takes it from its own address.
-      window.location.assign(new URL(`/lab/new#${link}`, window.location.origin))
+      window.location.assign(new URL(`/lab/new/money#${link}`, window.location.origin))
     }
   }, [router])
   const chat = useChat({

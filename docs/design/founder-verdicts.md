@@ -23,6 +23,8 @@ For critics: compare a new screen with these before judging it. The captures are
 | Accepted | The assistant opening beside the page, on the phone as a sheet | "sim estava otimo" (FV-122) | `e2e/assistant-panel.spec.ts` |
 | Accepted | Instrument overview: chart with key readings, one kind of thing on the wheel | "gosto imenso da ideia de ter este key readings", "o resto parece estar bem" (FV-108, FV-110) | `/qa/instruments/country/portugal`, `/qa/instruments/commodity/crude-oil` |
 | Accepted | Account page, House, second round: one page over the living sky, panels of unequal size, the plan drawn as lines | "dos que mostraste prefiro o modelo de House", "parece me muito boa" (FV-117, FV-125) | `/qa/account` |
+| Accepted | The page of a question in the Model Lab: Ask, an answer with its five numbers, try again, the final test | "Constrói a página assim" (FV-153) | The Lab's browser tests draw each one on the examples of the contract |
+| Accepted | The screens of that page that were not drawn first: a run that waits, runs, ended in part, failed or stopped; what cannot be calculated; the list of runs; compare | "Podem ficar assim" (FV-154) | The same browser tests; the rules are below |
 | Rejected | A row of facts over the page, and a mixed list of links beside the chart | "ninguem lê e ocupam muito espaço", "está muito feio assim" (FV-102) | Not preserved |
 | Rejected | A country's market map with a ball for each company | "aqui eu não quero bolas... eu quero subdivisoes nas divisões" (FV-110) | Not preserved |
 | Rejected | Rankings with a large title and a "How it's read" text | "tem muito texto inutil", "temos um mega titulo porque?" (FV-89) | Not preserved |
@@ -30,3 +32,13 @@ For critics: compare a new screen with these before judging it. The captures are
 | Rejected | Watchlist round 2 | "está tao boring": sort and chart lost (FV-14) | `artifacts/finance-frontoffice-redesign-personal-r2-polish-233a3562/` |
 | Rejected | Locked ranking as a plain card | Not the official pattern; "cria mais variantes" (FV-14) | `artifacts/finance-frontoffice-redesign-states-r2-fix2-bbe2ac0b/` |
 | Adjusted | Fundamentals with background washes | Washes read as haze (FV-07) | Not preserved |
+
+### Rules of FV-154
+
+| Rule | Held by |
+| --- | --- |
+| A run that waits says how many runs are before it | `e2e/model-lab-answer.spec.ts`, "FV-154: a run says how many are before it…" |
+| A run on its way says where it is, and has Stop | The same test, and "a run is stopped with one press…" |
+| A stop or a failure says why, and that the coins came back | The same two tests |
+| A run that ended in part says what ran and what was charged | "FV-154: a run says how many are before it…" |
+| Compare gives each side a different title, by what makes it different | `e2e/model-lab-questions.spec.ts`, "two answers stand side by side with what differs…" |

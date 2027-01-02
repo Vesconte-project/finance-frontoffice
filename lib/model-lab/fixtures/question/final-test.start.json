@@ -1,0 +1,57 @@
+{
+ "id": "356930e7-7135-51c3-930d-322bb8a9bb04",
+ "test_id": "7aaf357e-7943-567c-a276-967afd9604c6",
+ "thesis_id": "39ae6c49-5ad1-5aba-b08a-24eb5d59a000",
+ "question_id": "39ae6c49-5ad1-5aba-b08a-24eb5d59a000",
+ "statement": "Where will the US 10-year rate be in three months?",
+ "kind": "final_test",
+ "state": "queued",
+ "progress": 0,
+ "stages": [
+  {
+   "index": 0,
+   "name": "Data",
+   "owner": "Data",
+   "detail": "Reads the values",
+   "skipped": false
+  },
+  {
+   "index": 1,
+   "name": "Answer",
+   "owner": "Answer",
+   "detail": "Works out the answer",
+   "skipped": false
+  },
+  {
+   "index": 2,
+   "name": "Numbers",
+   "owner": "Numbers",
+   "detail": "Counts the luck and the tries",
+   "skipped": false
+  }
+ ],
+ "current_stage": 0,
+ "step": null,
+ "queue": {
+  "before": 0,
+  "starts_in_seconds": 5
+ },
+ "cost": 0.9,
+ "unit": {
+  "one": "coin",
+  "many": "coins"
+ },
+ "reused": false,
+ "is_set": false,
+ "failure": null,
+ "result_test_id": null,
+ "receipt": {
+  "total": 0.9,
+  "unit": {
+   "one": "coin",
+   "many": "coins"
+  },
+  "charged": null,
+  "versions": null
+ }
+}

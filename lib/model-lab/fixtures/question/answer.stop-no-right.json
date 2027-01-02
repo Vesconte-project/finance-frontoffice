@@ -1,0 +1,186 @@
+{
+ "test_id": "3301b44b-3636-502b-945f-adf352c5fb54",
+ "run_id": "6a48085f-1ee4-53d8-a95a-fc850dfde5ea",
+ "question_id": "1afd307a-d20e-5660-a674-87d067bdc039",
+ "state": "stopped",
+ "at": "2022-12-28T10:12:41Z",
+ "data": {
+  "name": "c25a6eb97e590e7686368b284ac289e6b075f665ec6225ebad0014ee4a2e05bb",
+  "to": "2022-12-28",
+  "newer_to": null
+ },
+ "made": {
+  "definition": "dfbe351f6c8ba9c0e96558ebac9c45bec0ab76255c4769397cbf58cbbbd34c29",
+  "engine": "example",
+  "trust": "example"
+ },
+ "title": "Do health shares move with what purchasing managers say?",
+ "short_name": "Purchasing managers",
+ "under": null,
+ "changed": null,
+ "kind": "together",
+ "type": "link",
+ "version": {
+  "number": 1,
+  "of": 1
+ },
+ "try": {
+  "number": 1,
+  "luck_counts": 0
+ },
+ "period": null,
+ "now": null,
+ "shown": null,
+ "against": null,
+ "trust": null,
+ "parts": null,
+ "extras": [],
+ "estimated": null,
+ "counted": null,
+ "technical": null,
+ "final_test": {
+  "state": "none_kept"
+ },
+ "tries": {
+  "columns": [],
+  "rows": []
+ },
+ "list": null,
+ "drawing": null,
+ "cases": null,
+ "question": {
+  "name": "28ea5eb44a9c3b2153be3f8d7a15bcfcd8ec35e095a913b670f757cf1a6fe5e5",
+  "says": [],
+  "choices": null,
+  "whole": {
+   "question": "vesconte.question.v1",
+   "said": "Do health shares move with what purchasing managers say?",
+   "estimated_days": "keep",
+   "corrected_values": "keep",
+   "undated": "keep",
+   "judge": "first",
+   "apart": null,
+   "expects": "nothing",
+   "lines": {
+    "coffee": {
+     "op": "take",
+     "measure": "purchasing_managers:p1m-private-survey-5f56080d",
+     "of": [
+      "country:us"
+     ],
+     "speaks_of": "newest",
+     "in_currency": null
+    },
+    "coffee_move": {
+     "op": "over",
+     "in": "coffee",
+     "from": "-1 months",
+     "to": "+0 days",
+     "do": "change",
+     "how": "own",
+     "holes": "allowed",
+     "anchor": "next"
+    },
+    "price": {
+     "op": "take",
+     "measure": "share_price_close:p1d-yahoo-932bff2d",
+     "of": [
+      "share:JNJ",
+      "share:LLY",
+      "share:MRK",
+      "share:PFE",
+      "share:UNH"
+     ],
+     "speaks_of": "newest",
+     "in_currency": null
+    },
+    "month_price": {
+     "op": "over",
+     "in": "price",
+     "from": "-1 months",
+     "to": "+0 days",
+     "do": "mean",
+     "how": "own",
+     "holes": "allowed",
+     "anchor": "next"
+    },
+    "share_move": {
+     "op": "over",
+     "in": "month_price",
+     "from": "-1 months",
+     "to": "+0 days",
+     "do": "change",
+     "how": "own",
+     "holes": "allowed",
+     "anchor": "next"
+    },
+    "health": {
+     "op": "across",
+     "in": "share_move",
+     "do": "mean",
+     "only": null,
+     "weigh": null,
+     "by": null
+    }
+   },
+   "answer": {
+    "type": "link",
+    "a": "coffee_move",
+    "b": "health",
+    "cases": {
+     "each": "period",
+     "every": null,
+     "of": "coffee",
+     "from": "1990-03-01",
+     "to": null
+    },
+    "within": "time",
+    "split": null
+   },
+   "tries": null
+  }
+ },
+ "withdrawn": [],
+ "files_removed_at": null,
+ "assumed": [],
+ "not_looked_at": [],
+ "ask_next": [],
+ "stop": {
+  "kind": "no_right",
+  "code": "no_right_to_model",
+  "found_by": "run",
+  "line": null,
+  "text": "Purchasing managers",
+  "names": {},
+  "facts": {
+   "measure": "purchasing_managers:p1m-private-survey-5f56080d",
+   "right": "private-survey"
+  },
+  "source": {
+   "name": "A private survey",
+   "covers": "nothing_here",
+   "since": "1960-01-31",
+   "values": 755
+  },
+  "asked_for": null,
+  "offers": []
+ },
+ "kept_at": null,
+ "shared_at": null,
+ "can": [
+  "test_again",
+  "rename",
+  "delete"
+ ],
+ "unavailable": {
+  "shown": "stopped",
+  "against": "stopped",
+  "trust": "stopped",
+  "parts": "stopped",
+  "estimated": "stopped",
+  "counted": "stopped",
+  "technical": "stopped",
+  "drawing": "stopped",
+  "cases": "stopped"
+ }
+}

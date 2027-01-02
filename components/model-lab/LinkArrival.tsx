@@ -43,7 +43,7 @@ const REFUSED: Readonly<Record<LinkRefusalReason, ActionStateId>> = {
 const opened = (arrival: StoredArrival, start: Draft): View => ({ kind: 'open', arrival, initial: { start, listName: arrival.list ?? null, origin: { kind: 'link' }, context: null } })
 
 /**
- * `/lab/new?from=link`: the test this tab was handed (`lib/model-lab/draft-link.ts`). The link is read
+ * `/lab/new/money?from=link`: the test this tab was handed (`lib/model-lab/draft-link.ts`). The link is read
  * by the platform, once, and the composer is drawn only with its whole answer. A second link waits for
  * the reader's word, and the reader's changes outlive a reload.
  */

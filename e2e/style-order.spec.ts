@@ -8,7 +8,7 @@ import { expect, test } from './fixtures/test'
  * Of what opens with a press it reads only the two below, and a pair that no page here puts on one element is not found.
  */
 const PAGES = [
-  '/', '/faq', '/pricing', '/companies', '/calendar', '/markets/network', '/picks/weekly', '/picks/long-term', '/alerts', '/lab', '/lab/new', '/qa/account/house', '/qa/watchlist?list=many',
+  '/', '/faq', '/pricing', '/companies', '/calendar', '/markets/network', '/picks/weekly', '/picks/long-term', '/alerts', '/lab', '/lab/new', '/lab/new/money', '/qa/account/house', '/qa/watchlist?list=many',
   '/stocks/QAS', '/stocks/QAS/fundamentals', '/stocks/QAS/events', '/stocks/QAS/relationships', '/funds/QAFLC', '/funds/QAFLC/holdings', '/funds/QAFNL', '/funds/QAFLC/income', '/indices/qa-followed', '/crypto/qa-bit',
   '/currencies/qa-mark', '/commodities/qa-gas?grade=front_europe', '/countries', '/countries/qa-north', '/countries/qa-north/companies', '/countries/united-states/property',
   '/yields/qa-land', '/credit/qa-bonds', '/central-banks/qa-reserve', '/economy/qa-prices', '/qa/instruments/charts-b',

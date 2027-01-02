@@ -11,7 +11,7 @@ import { HOLDOUT_PRICE, HOLDOUT_STEPS, workerFigures, type HoldOutStepFixture } 
 import { quoteDraft } from '../lib/model-lab/fixtures/quote'
 import { DEFAULT_FIXTURE_STATE, FixtureSource, worldNamed, type FixtureState } from '../lib/model-lab/fixtures/source'
 import { specId } from '../lib/model-lab/fixtures/theses'
-import { firstFigures, noNumbersText, onlyOpening, openedElsewhere, ownOpening, paidInRun, sealedMetricRows } from '../lib/model-lab/holdout'
+import { firstFigures, looksLine, noNumbersText, ofVariant, openings, ownOpening, paidInRun, sealedMetricRows } from '../lib/model-lab/holdout'
 import { aboutTime, askFacts, askFailed, askPrice, askRefused, exactPrice, holdOutLine, holdOutStep, keepMeanwhile, lostRead, openedCost, outlivesResults, quoteHoldOut, servesStep, stepMark } from '../lib/model-lab/holdout-step'
 import { defaultValues } from '../lib/model-lab/params'
 import { parseHoldOut, parseTestResults } from '../lib/model-lab/results'
@@ -44,9 +44,9 @@ const OPENING = { test_id: RUN, variant_id: 'v003', keep_index: 1, opened_by: AC
 const NUMBERS = { variant_id: 'v003', trading_days: 250, metrics: { net_return: 4.1, excess_points: -1.2, sharpe: 0.8 }, engines_changed: false }
 const OPENED = { ...STEP, status: 'opened', reason: 'opened_once', opened: OPENING, results: NUMBERS, ask: null, job: { ...JOB, status: 'completed' } }
 
-const read = (body: unknown): HoldOut => parseHoldOut(camelizeKeys(body))
-const line = (h: HoldOut, variantId = 'v003', runId = RUN) => holdOutLine(h, runId, variantId)
-const step = (body: unknown, variantId: string | null = 'v003', set = true) => holdOutStep(read(body), { runId: RUN, variantId, set, unit: COINS })
+const read = (body: unknown): HoldOut => parseHoldOut(camelizeKeys(body), RUN)
+const line = (h: HoldOut, variantId = 'v003') => holdOutLine(h, variantId)
+const step = (body: unknown, variantId: string | null = 'v003', set = true) => holdOutStep(ofVariant(read(body), variantId), { runId: RUN, variantId, set, unit: COINS })
 
 /* ---------- reading ---------- */
 
@@ -119,7 +119,7 @@ test('before it is asked: the months, what it costs and until when, and no line 
 
 test('a time over the limit is said with both figures, on the page and before paying', () => {
   const long = (patch: Record<string, unknown>) => ({ ...STEP, ask: { ...ASK, until: null, estimated_seconds: 9000, may_not_finish: true, ...patch } })
-  const facts = (body: unknown) => askFacts(read(body), read(body).ask!, true)
+  const facts = (body: unknown) => askFacts(read(body), read(body).ask!)
   const price = (body: unknown) => askPrice(1.3, read(body).ask!, COINS)
   const over = 'The limit is 2 hours. Past it there are no numbers and no charge.'
   assert.equal(step(long({}))!.next, `It takes about 2.5 hours. ${over}`)
@@ -200,29 +200,57 @@ test('opened: the first figures at once, what they cost, and that the months cou
   assert.equal(ownOpening(h, RUN, null), true)
 })
 
-test('an opening of another run is told apart from what this run’s own hold-out came to', () => {
-  const theirs = { status: 'opened', reason: 'opened_once', opened: { ...OPENING, test_id: OTHER_RUN }, results: null, ask: null }
-  // It still runs, and can only end without numbers: the price is not said as one that will be paid.
-  const running = step({ ...withJob({}), ...theirs })!
-  assert.equal(running.said, 'Running. Another run has opened these months, so it will end without numbers and you are not charged.')
-  assert.equal(running.canCancel, true)
-  assert.equal(step({ ...withJob({ status: 'queued' }), ...theirs }, 'v001')!.said, 'The hold-out of v3 is waiting to start. Another run has opened these months, so it will end without numbers and you are not charged.')
-  assert.equal(step({ ...withJob({ cancel_requested: true }), ...theirs })!.said, 'Cancelling. You are not charged.')
-  // Ended: whose it was, the true reason, and that nothing was charged.
-  const elsewhere = { ...TIMEOUT, failure_code: 'already_opened_elsewhere', failure_stage: 'results' }
-  const over = (patch: Record<string, unknown>, variant = 'v003') => step({ ...ended(patch), ...theirs, ask_unavailable: 'holdout_already_opened' }, variant)!
-  assert.equal(over({ status: 'failed', failure: elsewhere }).said, 'This run’s hold-out gave no numbers. Another run opened these months first. You were not charged.')
-  assert.equal(over({ status: 'failed', failure: elsewhere }).next, 'It was already opened for these stocks, rule and dates.')
-  assert.equal(over({ status: 'failed', failure: elsewhere }, 'v001').said, 'This run’s hold-out of v3 gave no numbers. Another run opened these months first. You were not charged.')
-  assert.equal(over({ status: 'cancelled' }).said, 'This run’s hold-out was cancelled. You were not charged and saw no numbers.')
-  // The phone line says the same, and so for a run deleted since, which the opening no longer names.
+test('a warning says how often these months were opened, and stops nothing', () => {
+  const LUCK = 'Each look makes a good number easier to get by luck.'
+  assert.equal(looksLine(read({ ...STEP, looks: 2 })), `These months were opened 2 times. ${LUCK}`)
+  assert.equal(looksLine(read({ ...STEP, looks: 1 })), `These months were opened 1 time. ${LUCK}`)
+  for (const body of [STEP, { ...STEP, looks: null }, TODAY]) assert.equal(looksLine(read(body)), null)
+  // Beside the button, and in the dialog: the number says already that the months were seen.
+  const seen = step({ ...STEP, seen_before: true, looks: 2 })!
+  assert.equal(seen.said, 'Kept apart.')
+  assert.equal(seen.next, `These months were opened 2 times. ${LUCK} It takes about 20 minutes. You can ask until Jan 3, 2027, 10:00 UTC.`)
+  assert.deepEqual([seen.ask?.cost, seen.again], [1.3, false])
+  // Only where this variant is offered it.
+  const other = step({ ...STEP, seen_before: true, looks: 2 }, 'v001')!
+  assert.equal(`${other.said} ${other.next}`, 'Kept apart. Seen before: you have already seen results on some of these dates. Only the kept variant, v3, can run it.')
+})
+
+test('each variant has its own hold-out: its page has its own numbers, and the kept one can still ask', () => {
+  const FIRST = { opened: { ...OPENING, variant_id: 'v001', opened_at: '2026-12-27T09:33:00+00:00' }, results: { ...NUMBERS, variant_id: 'v001', metrics: { net_return: 2, excess_points: 0.5 } } }
+  const both = read({ ...OPENED, looks: 2, others: [FIRST] })
+  assert.deepEqual([both.looks, both.others?.length, both.others?.[0].results?.tradingDays], [2, 1, 250])
+  const swapped = ofVariant(both, 'v001')
+  assert.deepEqual([swapped.opened?.variantId, swapped.results?.metrics.netReturn, swapped.others?.map((o) => o.opened.variantId)], ['v001', 2, ['v003']])
+  assert.deepEqual([ownOpening(both, RUN, 'v001'), ownOpening(swapped, RUN, 'v001')], [false, true])
+  for (const variant of ['v003', 'v002', null]) assert.equal(ofVariant(both, variant), both)
+  // The log has both, oldest first, whichever variant is on the page.
+  for (const h of [both, swapped]) assert.deepEqual(openings(h).map((o) => o.opened.variantId), ['v001', 'v003'])
+  // Another variant opened them and this one is kept since: the results stay, and it can be asked for.
+  const later = { ...STEP, ...FIRST, status: 'opened', reason: 'opened_once', looks: 1, others: [], ask: ASK, job: { ...JOB, variant_id: 'v001', status: 'completed' } }
+  const kept = step(later)!
+  assert.equal(kept.said, 'The hold-out of v1 gave its numbers. These months now count as seen.')
+  assert.match(kept.next!, /^These months were opened 1 time\. .* It takes about 20 minutes\./)
+  assert.deepEqual([kept.ask?.variantId, kept.again], ['v003', false])
+  // The page of the one that is open has its numbers, and no word on the button of another.
+  const first = step(later, 'v001')!
+  assert.match(first.said!, /return after costs \+2\.0%/)
+  assert.deepEqual([first.next, first.elsewhere, first.ask], [null, null, null])
+  // Open, and offered again by the backend: the numbers stay and the button asks again.
+  const again = step({ ...OPENED, looks: 1, ask: ASK })!
+  assert.match(again.said!, /^The hold-out gave its numbers: /)
+  assert.deepEqual([again.ask?.cost, again.again], [1.3, true])
+})
+
+test('looks and the other variants are read alone: absent stays absent, and a misfit costs nothing else', () => {
+  for (const key of ['looks', 'others']) assert.equal(key in read(OPENED), false, key)
+  for (const looks of ['2', -1, 1.5]) assert.equal(read({ ...OPENED, looks }).looks, null, String(looks))
+  for (const others of [null, 'x', [{}], [{ opened: { ...OPENING, opened_at: 'then' }, results: NUMBERS }]]) assert.deepEqual(read({ ...OPENED, others }).others, [], JSON.stringify(others))
+  assert.deepEqual(read({ ...OPENED, others: [{ opened: OPENING, results: { ...NUMBERS, metrics: 'x' } }] }).others?.map((o) => o.results), [null])
+  // An older backend answers with the opening of another run, or of a deleted one: this run has not opened its own.
   for (const test_id of [OTHER_RUN, null]) {
-    const h = read({ ...ended({ status: 'failed' }), ...theirs, opened: { ...OPENING, test_id } })
-    assert.deepEqual([line(h), openedElsewhere(h, RUN)], ['Opened by another run', true])
+    const h = read({ ...OPENED, opened: { ...OPENING, test_id }, results: null, seen_before: true })
+    assert.deepEqual([h.status, h.opened, h.results, h.seenBefore, line(h)], ['sealed', null, null, true, '12 months kept apart · not opened'])
   }
-  assert.equal(line(read({ ...withJob({}), ...theirs })), 'Running')
-  assert.equal(openedElsewhere(read(OPENED), RUN), false)
-  assert.equal(openedElsewhere(read(STEP), RUN), false)
 })
 
 test('every reason that stops the ask has its words, and one this page does not know is said as such', () => {
@@ -232,7 +260,6 @@ test('every reason that stops the ask has its words, and one this page does not 
     results_expired: 'The data of this test no longer exists. Run the test again.',
     run_not_completed: 'The run has not finished.',
     internal_plan_required: 'The hold-out needs the internal plan.',
-    holdout_already_opened: 'It was already opened for these stocks, rule and dates.',
     variant_not_kept: 'Keep one variant to run its hold-out.',
     holdout_results_missing: 'The stored hold-out has no scored day and cannot be repeated.',
     run_not_repeatable: 'This test can no longer be repeated as it was. Run the test again.',
@@ -271,7 +298,7 @@ test('the phone line, and the line beside "Keep this variant", say what runs', (
   assert.equal(keepMeanwhile(read(withJob({})), 'v001'), 'The hold-out of v3 is running and stays with v3.')
   assert.equal(keepMeanwhile(read(withJob({ status: 'queued' })), 'v001'), 'The hold-out of v3 is waiting to start and stays with v3.')
   assert.equal(keepMeanwhile(read(withJob({ cancel_requested: true })), 'v001'), 'The hold-out of v3 is being cancelled and stays with v3.')
-  // Nothing is promised to the other variant: once this one opens the months, the platform refuses them to every other.
+  // Its own variant, or nothing that runs: no line.
   for (const [body, variant] of [[withJob({}), 'v003'], [STEP, 'v001'], [TODAY, 'v001'], [ended({ status: 'cancelled' }), 'v001']] as const) assert.equal(keepMeanwhile(read(body), variant), null)
 })
 
@@ -302,19 +329,18 @@ test('the price is shown to its last decimal, since it is the one sent back', ()
 })
 
 test('before paying, the person reads the months, that numbers show at the end, the newest program and that none cost nothing', () => {
-  const facts = (body: unknown, set = true) => askFacts(read(body), read(body).ask!, set)
+  const facts = (body: unknown) => askFacts(read(body), read(body).ask!)
   assert.deepEqual(facts(STEP), [
     'Months kept apart: Dec 25, 2025 – Dec 24, 2026.',
     'The numbers show when it ends, and these months then count as seen.',
-    'After that, your other runs of these stocks, rule and dates can’t open theirs, nor can the other variants of this run.',
     'It uses the newest version of the program, which may not be the one your test used.',
     'If it gives no numbers, you are not charged.',
     'The data of this test is kept until Jan 3, 2027, 10:00 UTC. After that it can’t be asked for again.',
   ])
-  // The choice of run is made before paying: the sentence is the one read before stored numbers open, and a run of one variant has no other.
-  assert.equal(facts(STEP)[2], onlyOpening(true))
-  assert.equal(facts(STEP, false)[2], 'After that, your other runs of these stocks, rule and dates can’t open theirs.')
-  // Another run can open the months meanwhile, or the data can go: that it can be asked again is never promised.
+  // Opened before, in this run or in another: how often, in the place of "seen before".
+  assert.equal(facts({ ...STEP, seen_before: true, looks: 3 })[1], 'These months were opened 3 times. Each look makes a good number easier to get by luck.')
+  assert.doesNotMatch(facts({ ...STEP, seen_before: true, looks: 3 }).join(' '), /Seen before/)
+  // The data can go: that it can be asked again is never promised.
   assert.doesNotMatch(facts(STEP).join(' '), /can ask again/)
   assert.equal(facts({ ...STEP, ask: { ...ASK, until: null } }).at(-1), 'If it gives no numbers, you are not charged.')
   assert.equal(facts({ ...STEP, seen_before: true })[1], 'Seen before: you have already seen results on some of these dates.')
@@ -322,7 +348,7 @@ test('before paying, the person reads the months, that numbers show at the end, 
 })
 
 test('every refusal says that nothing was charged, and only a changed price can be pressed again', () => {
-  const refused = (reason: string, cost: number | null = null) => askRefused({ outcome: 'refused', reason: reason as never, opened: null, cost }, COINS)
+  const refused = (reason: string, cost: number | null = null) => askRefused({ outcome: 'refused', reason: reason as never, cost }, COINS)
   assert.deepEqual(refused('price_not_confirmed', 1.4), { text: 'The price is now 1.4 coins. You were not charged.', again: true, cost: 1.4 })
   assert.equal(refused('price_not_confirmed').again, false)
   for (const reason of HOLDOUT_REFUSALS) {
@@ -429,9 +455,9 @@ test('the ask sends the price it showed, and nothing but the account where none 
 })
 
 test('a refusal of the ask is an answer: the price now, another one running, a run that cannot be repeated', async () => {
-  const refuse = async (detail: Record<string, unknown>) => (await bff(backend(() => [409, { detail: { opened: null, not_scored: null, cost: null, ...detail } }]).src, { method: 'POST', parts: OPEN, body: { cost: 1.3 } })).body
-  assert.deepEqual(await refuse({ reason: 'price_not_confirmed', cost: 1.4 }), { outcome: 'refused', reason: 'price_not_confirmed', opened: null, notScored: null, cost: 1.4 })
-  for (const reason of ['holdout_running', 'run_not_repeatable']) assert.deepEqual(await refuse({ reason }), { outcome: 'refused', reason, opened: null, notScored: null })
+  const refuse = async (detail: Record<string, unknown>) => (await bff(backend(() => [409, { detail: { not_scored: null, cost: null, ...detail } }]).src, { method: 'POST', parts: OPEN, body: { cost: 1.3 } })).body
+  assert.deepEqual(await refuse({ reason: 'price_not_confirmed', cost: 1.4 }), { outcome: 'refused', reason: 'price_not_confirmed', notScored: null, cost: 1.4 })
+  for (const reason of ['holdout_running', 'run_not_repeatable']) assert.deepEqual(await refuse({ reason }), { outcome: 'refused', reason, notScored: null })
   // The refusals of every run keep their own codes.
   const short = await bff(backend(() => [402, { detail: { reason: 'storage_held_by_runs' } }]).src, { method: 'POST', parts: OPEN, body: { cost: 1.3 } })
   assert.deepEqual([short.status, (short.body as { error: string }).error, (short.body as { reason: string }).reason], [402, 'quota', 'storage_held_by_runs'])
@@ -479,15 +505,16 @@ function fixture(state: Partial<FixtureState>, world = `holdout-step-${worlds++}
 }
 const single = async (source: FixtureSource) => (await source.getThesis(specId('winners'))).tests.find((t) => t.kind === 'single')!.id
 /** The keys the platform's own answer has, at each depth where the shape is closed. */
-const KEYS = { ask: Object.keys(camelizeKeys(ASK) as object).sort(), job: Object.keys(camelizeKeys(JOB) as object).sort(), holdOut: Object.keys(camelizeKeys(STEP) as object).sort() }
+const KEYS = { ask: Object.keys(camelizeKeys(ASK) as object).sort(), job: Object.keys(camelizeKeys(JOB) as object).sort(), holdOut: Object.keys(camelizeKeys({ ...STEP, looks: 0, others: [] }) as object).sort() }
 
 test('fixtures: each state has the platform’s own fields, and one the page can read', async () => {
   for (const holdoutStep of HOLDOUT_STEPS) {
     const { source } = fixture({ holdoutStep })
-    const h = (await source.getTestResults(await single(source))).holdOut
+    const id = await single(source)
+    const h = (await source.getTestResults(id)).holdOut
     // Read again as an answer would be, so a shape the page refuses fails here.
-    assert.doesNotThrow(() => parseHoldOut(h), holdoutStep)
-    assert.deepEqual(parseHoldOut(h), h, holdoutStep)
+    assert.doesNotThrow(() => parseHoldOut(h, id), holdoutStep)
+    assert.deepEqual(parseHoldOut(h, id), h, holdoutStep)
     if (holdoutStep === 'absent') {
       assert.equal(servesStep(h), false)
       continue
@@ -560,27 +587,34 @@ test('fixtures: a run that paid inside its main test has the line on its receipt
   }
 })
 
-test('fixtures: another run opened the months while this one ran, and it ends with that reason', async () => {
-  for (const [holdoutStep, status, why] of [['overtaken', 'running', undefined], ['overtaken-ended', 'failed', 'already_opened_elsewhere']] as const) {
-    const { source } = fixture({ holdoutStep })
-    const id = await single(source)
-    const h = (await source.getTestResults(id)).holdOut
-    assert.deepEqual([h.status, h.job?.status, h.job?.failure?.failureCode, h.results, openedElsewhere(h, id)], ['opened', status, why, null, true])
-  }
+test('fixtures: another run opened the same months, and this one still opens its own', async () => {
+  const { source } = fixture({ holdoutStep: 'looked' })
+  const id = await single(source)
+  const h = (await source.getTestResults(id)).holdOut
+  assert.deepEqual([h.status, h.looks, h.seenBefore, h.ask?.variantId], ['sealed', 2, true, 'v001'])
+  assert.equal((await source.openHoldOut(id, 'v001', HOLDOUT_PRICE)).outcome, 'asked')
 })
 
-test('fixtures: a run that never asked, and another opened its months or its results went: only the reason is left to say', async () => {
-  for (const [holdoutStep, reason, next] of [['elsewhere', 'holdout_already_opened', 'It was already opened for these stocks, rule and dates.'], ['gone', 'results_expired', 'The data of this test no longer exists. Run the test again.']] as const) {
-    const { source } = fixture({ holdoutStep })
-    const id = await single(source)
-    const refused = await source.openHoldOut(id, 'v001', HOLDOUT_PRICE)
-    assert.ok(refused.outcome === 'refused' && refused.reason === reason, holdoutStep)
-    const results = await source.getTestResults(id)
-    assert.deepEqual([results.status, results.holdOut.job, results.holdOut.askUnavailable], [holdoutStep === 'gone' ? 'expired' : 'completed', null, reason])
-    const s = holdOutStep(results.holdOut, { runId: id, variantId: 'v001', set: false, unit: COINS })!
-    assert.equal(s.next, next)
-    if (holdoutStep === 'elsewhere') assert.equal(s.said, null)
-  }
+test('fixtures: a variant kept later opens its own on the same months, and the first one stays', async () => {
+  const { source, clock } = fixture({ holdoutStep: 'sibling', detail: 'v2' })
+  const set = resultsId('set-three')
+  const before = (await source.getTestResults(set)).holdOut
+  assert.deepEqual([before.opened?.variantId, before.results?.variantId, before.looks, before.others, before.ask?.variantId], ['v001', 'v001', 1, [], 'v002'])
+  assert.equal((await source.openHoldOut(set, 'v002', HOLDOUT_PRICE)).outcome, 'asked')
+  clock.at += 7_000
+  const both = (await source.getTestResults(set)).holdOut
+  assert.deepEqual([both.opened?.variantId, both.results?.variantId, both.looks, both.ask, both.askUnavailable], ['v002', 'v002', 2, null, null])
+  assert.deepEqual(both.others?.map((o) => [o.opened.variantId, o.results?.variantId]), [['v001', 'v001']])
+})
+
+test('fixtures: a run that never asked, and its results went: only the reason is left to say', async () => {
+  const { source } = fixture({ holdoutStep: 'gone' })
+  const id = await single(source)
+  const refused = await source.openHoldOut(id, 'v001', HOLDOUT_PRICE)
+  assert.ok(refused.outcome === 'refused' && refused.reason === 'results_expired')
+  const results = await source.getTestResults(id)
+  assert.deepEqual([results.status, results.holdOut.job, results.holdOut.askUnavailable], ['expired', null, 'results_expired'])
+  assert.equal(holdOutStep(results.holdOut, { runId: id, variantId: 'v001', set: false, unit: COINS })!.next, 'The data of this test no longer exists. Run the test again.')
 })
 
 test('fixtures: what stops the ask, in the platform’s order, and a price that changed', async () => {

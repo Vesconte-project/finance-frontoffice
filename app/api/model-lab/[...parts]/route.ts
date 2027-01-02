@@ -3,14 +3,23 @@ import { ACCOUNT_CLOSING } from '@/lib/account/closing'
 import { handleModelLabRequest, type BffMethod } from '@/lib/model-lab/bff'
 import { ModelLabError, MODEL_LAB_ERROR_MESSAGES, statusFromError } from '@/lib/model-lab/contract'
 import { openModelLab } from '@/lib/model-lab/server'
+import type { Method } from '@/lib/model-lab/question/api'
+import { bodyLimit, passQuestion } from '@/lib/model-lab/question/passage'
+import { questionSend } from '@/lib/model-lab/question/server'
 import type { PlatformSession } from '@/lib/platform-server'
 import { fromElsewhere } from '@/lib/own-page'
+import { fileAnswer, fileRefusal } from '@/lib/file-answer'
+import { isFile, PlatformError } from '@/lib/platform-client'
 import { openFeatures, surfaceAccess } from '@/lib/surface-access'
 
 export const runtime = 'nodejs'
 export const dynamic = 'force-dynamic'
+/** A file is sent through this function until its last byte. */
+export const maxDuration = 300
 
 const MAX_BODY_BYTES = 65536
+/** A question has its own passage: nothing in it is renamed, and it carries a whole question. */
+const QUESTION = 'question'
 const HEADERS = { 'Cache-Control': 'private, no-store' }
 
 function failure(error: ModelLabError) {
@@ -20,7 +29,7 @@ function failure(error: ModelLabError) {
   })
 }
 
-async function readBody(request: NextRequest): Promise<unknown> {
+async function readBody(request: NextRequest, limit: number): Promise<unknown> {
   if (request.method === 'GET') return undefined
   const reader = request.body?.getReader()
   const chunks: Uint8Array[] = []
@@ -30,7 +39,7 @@ async function readBody(request: NextRequest): Promise<unknown> {
       const item = await reader.read()
       if (item.done) break
       size += item.value.byteLength
-      if (size > MAX_BODY_BYTES) {
+      if (size > limit) {
         await reader.cancel()
         throw new ModelLabError('invalid')
       }
@@ -64,9 +73,24 @@ async function answer(request: NextRequest, parts: string[], body: unknown, sess
   }
 }
 
-async function route(request: NextRequest, context: { params: Promise<{ parts: string[] }> }) {
+/** One file of a question, for the account of the session. Every answer is a file or a sentence: a link opens it. */
+async function questionFile(path: string): Promise<Response> {
   try {
-    // Before the path or the body is read: outside the feature this route does not exist.
+    const access = await surfaceAccess('/api/model-lab/[...parts]')
+    if (access.state !== 'open') throw new PlatformError(access.signedOut ? 401 : access.state === 'closed' ? 404 : 503)
+    // The invented world of the tests has no files behind its list.
+    if (!access.session) throw new PlatformError(404)
+    return fileAnswer(await access.session.request(`${path}?account_id=${access.session.account.id}`))
+  } catch (error) {
+    return fileRefusal(error)
+  }
+}
+
+async function route(request: NextRequest, context: { params: Promise<{ parts: string[] }> }) {
+  const { parts } = await context.params, file = `/model-lab/${parts.slice(1).join('/')}`
+  if (request.method === 'GET' && parts[0] === QUESTION && isFile(file)) return questionFile(file)
+  try {
+    // Before the body is read: outside the feature this route does not exist.
     const access = await surfaceAccess('/api/model-lab/[...parts]')
     if (access.state !== 'open') {
       // A session that ended or lapsed keeps its own answer, so an open Lab page can ask to sign in again.
@@ -77,8 +101,14 @@ async function route(request: NextRequest, context: { params: Promise<{ parts: s
       return failure(new ModelLabError('unavailable', access.retryAfter))
     }
     if (fromElsewhere(request)) return NextResponse.json({ error: 'Request refused.' }, { status: 403, headers: HEADERS })
-    const { parts } = await context.params
-    const response = await answer(request, parts, await readBody(request), access.session)
+    const forQuestion = parts[0] === QUESTION
+    const body = await readBody(request, forQuestion ? bodyLimit(parts) : MAX_BODY_BYTES)
+    if (forQuestion) {
+      const passed = await passQuestion(await questionSend(access.session), { method: request.method as Method, parts, query: request.nextUrl.searchParams, body, key: request.headers.get('idempotency-key') })
+      return NextResponse.json(passed.body, { status: passed.status, headers: { ...HEADERS, ...(passed.retryAfter ? { 'Retry-After': String(passed.retryAfter) } : {}) } })
+    }
+    if (request.method === 'PATCH') throw new ModelLabError('not-found')
+    const response = await answer(request, parts, body, access.session)
     // While prepared tests are closed to the reader, this address does not exist. A body that cannot be read has one answer at every address.
     if (response.status === 422 && parts.join('/') === 'drafts/open' && !(await openFeatures(['model_lab.prepared_tests'])).has('model_lab.prepared_tests'))
       return failure(new ModelLabError('not-found'))
@@ -88,4 +118,4 @@ async function route(request: NextRequest, context: { params: Promise<{ parts: s
   }
 }
 
-export { route as GET, route as POST }
+export { route as GET, route as POST, route as PATCH }

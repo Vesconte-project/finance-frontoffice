@@ -1,0 +1,6 @@
+{
+ "detail": {
+  "reason": "too_large",
+  "limit": 262144
+ }
+}

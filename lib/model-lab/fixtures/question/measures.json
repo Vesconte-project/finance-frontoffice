@@ -1,0 +1,180 @@
+{
+ "data": {
+  "name": "c25a6eb97e590e7686368b284ac289e6b075f665ec6225ebad0014ee4a2e05bb",
+  "to": "2022-12-28"
+ },
+ "items": [
+  {
+   "concept": "commodity_price_month",
+   "measure": "commodity_price_month:p1m-world-bank-prices-daa1ca2a",
+   "thing": "commodity:coffee",
+   "detail": {},
+   "group": "Commodity",
+   "name": "Coffee, arabica",
+   "of": "Average price of the month",
+   "every": "month",
+   "unit": "USD",
+   "values": 515,
+   "told": 515,
+   "first": "1980-01-31",
+   "last": "2022-11-30",
+   "estimated": 515,
+   "right": "may_be_used",
+   "roles": [
+    "about",
+    "reads",
+    "only_when",
+    "compared_with",
+    "groups"
+   ]
+  },
+  {
+   "concept": "commodity_price_month",
+   "measure": "commodity_price_month:p1m-world-bank-prices-daa1ca2a",
+   "thing": "commodity:cocoa",
+   "detail": {},
+   "group": "Commodity",
+   "name": "Cocoa",
+   "of": "Average price of the month",
+   "every": "month",
+   "unit": "USD",
+   "values": 515,
+   "told": 515,
+   "first": "1980-01-31",
+   "last": "2022-11-30",
+   "estimated": 515,
+   "right": "may_be_used",
+   "roles": [
+    "about",
+    "reads",
+    "only_when",
+    "compared_with",
+    "groups"
+   ]
+  },
+  {
+   "concept": "exchange_rate",
+   "measure": "exchange_rate:p1d-ecb-40cbf47a",
+   "thing": "currency:jpy",
+   "detail": {},
+   "group": "Currency",
+   "name": "Yen",
+   "of": "Against the euro, every day",
+   "every": "day",
+   "unit": "EUR",
+   "values": 6145,
+   "told": 6145,
+   "first": "1999-01-04",
+   "last": "2022-12-28",
+   "estimated": 0,
+   "right": "may_be_used",
+   "roles": [
+    "about",
+    "reads",
+    "only_when",
+    "compared_with",
+    "groups"
+   ]
+  },
+  {
+   "concept": "government_bond_yield",
+   "measure": "government_bond_yield:p1d-federal-reserve-board-4fa1b80c",
+   "thing": "country:us",
+   "detail": {
+    "tenor": "10y"
+   },
+   "group": "Rate",
+   "name": "US 10-year rate",
+   "of": "Every day, %",
+   "every": "day",
+   "unit": "percent",
+   "values": 15226,
+   "told": 15226,
+   "first": "1962-01-02",
+   "last": "2022-12-16",
+   "estimated": 15226,
+   "right": "may_be_used",
+   "roles": [
+    "about",
+    "reads",
+    "only_when",
+    "compared_with",
+    "groups"
+   ]
+  },
+  {
+   "concept": "consumer_price_index",
+   "measure": "consumer_price_index:p1m-bls-91aaab13",
+   "thing": "country:us",
+   "detail": {},
+   "group": "Country",
+   "name": "Prices in shops, US",
+   "of": "Every month",
+   "every": "month",
+   "unit": "index",
+   "values": 755,
+   "told": 755,
+   "first": "1960-01-31",
+   "last": "2022-11-30",
+   "estimated": 473,
+   "right": "may_be_used",
+   "roles": [
+    "about",
+    "reads",
+    "only_when",
+    "compared_with",
+    "groups"
+   ]
+  },
+  {
+   "concept": "growth_forecast",
+   "measure": "growth_forecast:p1m-imf-b184edd8",
+   "thing": "country:br",
+   "detail": {},
+   "group": "Country",
+   "name": "Growth of Brazil, as forecast",
+   "of": "By the IMF, %",
+   "every": "year",
+   "unit": "percent",
+   "values": 34,
+   "told": 132,
+   "first": "1990-12-31",
+   "last": "2023-12-31",
+   "estimated": 0,
+   "right": "may_be_used",
+   "roles": [
+    "about",
+    "reads",
+    "only_when",
+    "compared_with",
+    "groups"
+   ]
+  },
+  {
+   "concept": "coin_price",
+   "measure": "coin_price:p1d-yahoo-1e9eab94",
+   "thing": "coin:bit",
+   "detail": {},
+   "group": "Coin",
+   "name": "Bitcoin",
+   "of": "Price, every day",
+   "every": "day",
+   "unit": "USD",
+   "values": 3283,
+   "told": 3283,
+   "first": "2014-01-02",
+   "last": "2022-12-28",
+   "estimated": 0,
+   "right": "may_be_used",
+   "roles": [
+    "about",
+    "reads",
+    "only_when",
+    "compared_with",
+    "groups"
+   ]
+  }
+ ],
+ "next_cursor": null,
+ "total": 7
+}

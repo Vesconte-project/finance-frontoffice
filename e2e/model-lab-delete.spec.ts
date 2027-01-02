@@ -487,18 +487,15 @@ test('no page waits for what can be deleted: the action comes when its answer do
   }
 })
 
-test('the period a deleted run opened reads as already opened', async ({ page }) => {
-  const state = 'world=delete-holdout;plan=internal;holdout=kept'
-  await preview(page, state)
+test('the months a deleted run opened still count as opened, and another run can open its own', async ({ page }) => {
+  await preview(page, 'world=delete-holdout;plan=internal;holdout=kept;holdoutStep=stored')
   expect((await page.request.post(`/api/model-lab/tests/${RUN}/variants/v001/holdout/open`, { data: {} })).status()).toBe(200)
   await remove(page, 'run', RUN, `/lab/theses/${WINNERS}`)
   await go(page, `/lab/runs/${OTHER_RUN}?tab=checks`)
   const part = page.locator('[data-result-block="honesty.hold_out"] [data-part="Hold-out"]')
-  await expect(part.locator('[data-holdout-status="opened"]')).toHaveText(/^Opened by a run you have since deleted on [A-Z][a-z]{2} \d{1,2}, \d{4}$/)
-  await part.locator('[data-fold-summary]').click()
-  await expect(part.locator('[data-holdout-other-run]')).toHaveText('Opened from a run you have since deleted.')
-  await expect(part.locator('[data-holdout-opening]')).not.toContainText('variant')
-  await expect(part.locator('a')).toHaveCount(0)
+  await expect(part.locator('[data-holdout-status="sealed"]')).toHaveText('Kept, not opened')
+  await expect(part.locator('[data-holdout-next]')).toContainText('These months were opened 1 time.')
+  await expect(part.locator('[data-open-holdout]')).toBeVisible()
 })
 
 test('a run that stopped is deleted from its progress page, and comes back', async ({ page }) => {

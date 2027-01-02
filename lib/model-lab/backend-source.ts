@@ -1,6 +1,6 @@
 import 'server-only'
 import { camelizeKeys, platformBody } from './case'
-import { isHoldOutOpening, isNotScored, parseHoldOut, parseTestResults, parseVariantDetail, readHoldOutJobStatus } from './results'
+import { isNotScored, parseHoldOut, parseTestResults, parseVariantDetail, readHoldOutJobStatus } from './results'
 import { parseComparison } from './compare'
 import { withDetailJobs } from './jobs'
 import { readRun } from './test-periods'
@@ -19,7 +19,6 @@ import {
   type Draft,
   type HoldOut,
   type HoldOutCancel,
-  type HoldOutOpening,
   type HoldOutOutcome,
   type HoldOutRefusalReason,
   type KeepOutcome,
@@ -251,7 +250,7 @@ export class BackendSource implements ModelLabSource {
       const response = await this.session.request(`/model-lab/tests/${testId}/variants/${encodeURIComponent(variantId)}/holdout/open`, { method: 'POST', body })
       const answer = camelizeKeys<{ created?: unknown; holdOut?: unknown }>(await response.json())
       if (typeof answer.created !== 'boolean') throw new ModelLabError('upstream')
-      const holdOut = parseHoldOut(answer.holdOut)
+      const holdOut = parseHoldOut(answer.holdOut, testId)
       return { outcome: holdOut.status === 'opened' ? 'opened' : 'asked', created: answer.created, holdOut }
     } catch (error) {
       const refusal = error instanceof PlatformError ? holdOutRefusal(error.detail) : null
@@ -260,7 +259,7 @@ export class BackendSource implements ModelLabSource {
     }
   }
 
-  holdOut = async (testId: string): Promise<HoldOut> => parseHoldOut(await this.read(`/model-lab/tests/${testId}/holdout`))
+  holdOut = async (testId: string): Promise<HoldOut> => parseHoldOut(await this.read(`/model-lab/tests/${testId}/holdout`), testId)
 
   /** A hold-out is a job of the platform, cancelled as any other: the route is not under `/model-lab`. */
   async cancelHoldOut(jobId: string): Promise<HoldOutCancel> {
@@ -427,7 +426,6 @@ export function holdOutRefusal(detail: unknown): HoldOutOutcome | null {
   return {
     outcome: 'refused',
     reason: d.reason as HoldOutRefusalReason,
-    opened: isHoldOutOpening(d.opened) ? (d.opened as unknown as HoldOutOpening) : null,
     ...(d.notScored === undefined ? {} : { notScored: d.notScored as NotScored | null }),
     ...(typeof d.cost === 'number' && Number.isFinite(d.cost) && d.cost > 0 ? { cost: d.cost } : {}),
   }

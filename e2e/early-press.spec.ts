@@ -79,7 +79,7 @@ test('two different choices are both made; of one row only the last is, and noth
   await lab(page, baseURL!, 'world=runs')
   const asked: string[] = []
   page.on('request', (request) => { const url = new URL(request.url()); if (url.searchParams.has('_rsc') && !request.headers()['next-router-prefetch']) asked.push(url.search) })
-  come = await withoutScripts(page, '/lab/runs')
+  come = await withoutScripts(page, '/lab/runs?kind=money')
   await choice(page, 'Kept').click()
   await choice(page, 'Not kept').click()
   come()
@@ -242,7 +242,7 @@ const SLOWLY = { delay: 160 }
 
 test('what is written in a field is never changed: a number with a point or a minus, and a word written in its middle', async ({ page, baseURL }) => {
   await lab(page, baseURL!, 'plan=internal;featureStats=none')
-  for (const [path, name, numbers] of [['/stocks/QA30/valuation', 'Annual earnings per share growth', ['7.5', '-5']], ['/lab/new?step=rules', 'Exact value (%)', ['1.5', '2.05', '-5']]] as const) {
+  for (const [path, name, numbers] of [['/stocks/QA30/valuation', 'Annual earnings per share growth', ['7.5', '-5']], ['/lab/new/money?step=rules', 'Exact value (%)', ['1.5', '2.05', '-5']]] as const) {
     await page.goto(path)
     await hydrated(page)
     for (const number of numbers) {

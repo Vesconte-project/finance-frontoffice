@@ -1,0 +1,2081 @@
+{
+ "question": {
+  "question": "vesconte.question.v1",
+  "said": "Where will the US 10-year rate be in three months?",
+  "estimated_days": "keep",
+  "corrected_values": "keep",
+  "undated": "keep",
+  "judge": "first",
+  "apart": null,
+  "expects": "nothing",
+  "lines": {
+   "long": {
+    "op": "take",
+    "measure": "government_bond_yield:p1d-federal-reserve-board-4fa1b80c",
+    "of": [
+     "country:us"
+    ],
+    "with": {
+     "tenor": "10y"
+    },
+    "speaks_of": "newest",
+    "in_currency": null
+   },
+   "short": {
+    "op": "take",
+    "measure": "government_bond_yield:p1d-federal-reserve-board-4fa1b80c",
+    "of": [
+     "country:us"
+    ],
+    "with": {
+     "tenor": "3m"
+    },
+    "speaks_of": "newest",
+    "in_currency": null
+   },
+   "slope": {
+    "op": "calc",
+    "do": "sub",
+    "in": [
+     "long",
+     "short"
+    ]
+   },
+   "prices": {
+    "op": "take",
+    "measure": "consumer_price_index:p1m-bls-91aaab13",
+    "of": [
+     "country:us"
+    ],
+    "speaks_of": "newest",
+    "in_currency": null
+   },
+   "inflation": {
+    "op": "over",
+    "in": "prices",
+    "from": "-12 months",
+    "to": "+0 days",
+    "do": "change",
+    "how": "own",
+    "holes": "allowed",
+    "anchor": "next"
+   },
+   "jobless": {
+    "op": "take",
+    "measure": "unemployment_rate:p1m-bls-c81522dc",
+    "of": [
+     "country:us"
+    ],
+    "speaks_of": "newest",
+    "in_currency": null
+   },
+   "jobless_move": {
+    "op": "over",
+    "in": "jobless",
+    "from": "-6 months",
+    "to": "+0 days",
+    "do": "change",
+    "how": "own",
+    "holes": "allowed",
+    "anchor": "next"
+   },
+   "rate_after": {
+    "op": "over",
+    "in": "long",
+    "from": "+0 days",
+    "to": "+3 months",
+    "do": "change",
+    "how": "own",
+    "holes": "allowed",
+    "anchor": "next"
+   },
+   "said": {
+    "op": "forecast",
+    "of": "rate_after",
+    "from": [
+     "slope",
+     "inflation",
+     "jobless_move"
+    ],
+    "as": "number",
+    "learner": "ridge",
+    "settings": {
+     "fit_intercept": "yes",
+     "alpha": 1
+    },
+    "cases": {
+     "each": "none",
+     "every": "1 months",
+     "of": "long",
+     "from": "1985-01-31",
+     "to": null
+    },
+    "learn": {
+     "length": "all",
+     "again": "1 years",
+     "wait": "+0 days",
+     "first": "10 years",
+     "search": null
+    },
+    "stands_for": null
+   }
+  },
+  "answer": {
+   "type": "forecast",
+   "line": "said",
+   "against": [
+    "again",
+    "halfway",
+    "no_change",
+    "usual"
+   ]
+  },
+  "tries": null
+ },
+ "name": "52ca392f51c94c9dd0cfbbae69eefa37655279e00c40c96969958ba274a5dde9",
+ "title": "Where will the US 10-year rate be in three months?",
+ "from": {
+  "test_id": "d818efb4-64c0-5377-9b11-05ad0173f204",
+  "version": 1,
+  "short_name": "x"
+ },
+ "data": {
+  "name": "c25a6eb97e590e7686368b284ac289e6b075f665ec6225ebad0014ee4a2e05bb",
+  "to": "2022-12-28"
+ },
+ "kinds": [
+  {
+   "kind": "together",
+   "opens": "here"
+  },
+  {
+   "kind": "first",
+   "opens": "here"
+  },
+  {
+   "kind": "after",
+   "opens": "here"
+  },
+  {
+   "kind": "forecast",
+   "opens": "here"
+  },
+  {
+   "kind": "money",
+   "opens": "money_form"
+  }
+ ],
+ "kind": "forecast",
+ "answer_as": "number",
+ "answers": [
+  {
+   "as": "number",
+   "says": "A number"
+  },
+  {
+   "as": "yes_no",
+   "says": "A yes or no"
+  },
+  {
+   "as": "order",
+   "says": "An order"
+  }
+ ],
+ "parts": [
+  {
+   "line": "rate_after",
+   "role": "about",
+   "name": "US 10-year rate",
+   "how": "how much it changes",
+   "group": "rate",
+   "from": "example",
+   "settings": [
+    {
+     "path": "lines.rate_after.to",
+     "name": "How far ahead",
+     "kind": "length",
+     "value": "+3 months",
+     "options": [],
+     "suggested": [
+      {
+       "value": "+1 months",
+       "says": "1 month after"
+      },
+      {
+       "value": "+3 months",
+       "says": "3 months after"
+      },
+      {
+       "value": "+12 months",
+       "says": "12 months after"
+      }
+     ]
+    }
+   ],
+   "concept": "c",
+   "thing": "t",
+   "detail": {}
+  },
+  {
+   "line": "slope",
+   "role": "reads",
+   "name": "Gap between the US 10-year and 3-month rates",
+   "how": null,
+   "group": "rate",
+   "from": "example",
+   "settings": [],
+   "concept": "c",
+   "thing": "t",
+   "detail": {}
+  },
+  {
+   "line": "inflation",
+   "role": "reads",
+   "name": "Prices in shops, US",
+   "how": "over 12 months",
+   "group": "country",
+   "from": "example",
+   "settings": [
+    {
+     "path": "lines.inflation.from",
+     "name": "Over",
+     "kind": "length",
+     "value": "-12 months",
+     "options": [],
+     "suggested": [
+      {
+       "value": "-1 months",
+       "says": "1 month before"
+      },
+      {
+       "value": "-12 months",
+       "says": "12 months before"
+      }
+     ]
+    }
+   ],
+   "concept": "c",
+   "thing": "t",
+   "detail": {}
+  },
+  {
+   "line": "jobless_move",
+   "role": "reads",
+   "name": "Jobless rate, US",
+   "how": "over 6 months",
+   "group": "country",
+   "from": "example",
+   "settings": [
+    {
+     "path": "lines.jobless_move.from",
+     "name": "Over",
+     "kind": "length",
+     "value": "-6 months",
+     "options": [],
+     "suggested": [
+      {
+       "value": "-3 months",
+       "says": "3 months before"
+      },
+      {
+       "value": "-6 months",
+       "says": "6 months before"
+      },
+      {
+       "value": "-12 months",
+       "says": "12 months before"
+      }
+     ]
+    }
+   ],
+   "concept": "c",
+   "thing": "t",
+   "detail": {}
+  }
+ ],
+ "found": [],
+ "not_found": [],
+ "dropped": [],
+ "changes": [
+  {
+   "why": "facts_changed",
+   "path": "lines.short.measure",
+   "name": "US 3-month rate",
+   "was": "a value stands for 13 working days",
+   "now": "a value stands for 15 working days",
+   "undo": []
+  }
+ ],
+ "says": [
+  [
+   {
+    "text": "On the last day of ",
+    "choice": null,
+    "line": null,
+    "change": null
+   },
+   {
+    "text": "every month",
+    "choice": 2,
+    "line": null,
+    "change": null
+   },
+   {
+    "text": " since ",
+    "choice": null,
+    "line": null,
+    "change": null
+   },
+   {
+    "text": "Jan 1985",
+    "choice": 2,
+    "line": null,
+    "change": null
+   },
+   {
+    "text": ": say how much the ",
+    "choice": null,
+    "line": null,
+    "change": null
+   },
+   {
+    "text": "US 10-year rate",
+    "choice": null,
+    "line": "rate_after",
+    "change": null
+   },
+   {
+    "text": " will change in the next ",
+    "choice": null,
+    "line": null,
+    "change": null
+   },
+   {
+    "text": "3 months",
+    "choice": null,
+    "line": "rate_after",
+    "change": null
+   },
+   {
+    "text": ".",
+    "choice": null,
+    "line": null,
+    "change": null
+   }
+  ],
+  [
+   {
+    "text": "It reads ",
+    "choice": null,
+    "line": null,
+    "change": null
+   },
+   {
+    "text": "the gap between the 10-year and 3-month rates",
+    "choice": null,
+    "line": "slope",
+    "change": null
+   },
+   {
+    "text": ", ",
+    "choice": null,
+    "line": null,
+    "change": null
+   },
+   {
+    "text": "prices in shops over 12 months",
+    "choice": null,
+    "line": "inflation",
+    "change": null
+   },
+   {
+    "text": " and ",
+    "choice": null,
+    "line": null,
+    "change": null
+   },
+   {
+    "text": "the jobless rate over 6 months",
+    "choice": null,
+    "line": "jobless_move",
+    "change": null
+   },
+   {
+    "text": ", as known that day.",
+    "choice": null,
+    "line": null,
+    "change": null
+   }
+  ]
+ ],
+ "choices": {
+  "count": 8,
+  "settings": 18,
+  "list": [
+   {
+    "number": 1,
+    "key": "judged_against",
+    "name": "Judged against",
+    "says": "4 simple answers",
+    "note": "No change, the usual change so far, half way between the two, the same change as last time",
+    "settings": [
+     {
+      "path": "answer.against",
+      "name": "Simple answers",
+      "kind": "many",
+      "value": [
+       "again",
+       "halfway",
+       "no_change",
+       "usual"
+      ],
+      "options": [
+       {
+        "value": "no_change",
+        "says": "No change"
+       },
+       {
+        "value": "usual",
+        "says": "The usual so far"
+       },
+       {
+        "value": "halfway",
+        "says": "Half way between the two"
+       },
+       {
+        "value": "again",
+        "says": "The same as last time"
+       }
+      ],
+      "suggested": []
+     }
+    ]
+   },
+   {
+    "number": 2,
+    "key": "cases",
+    "name": "Cases",
+    "says": "The last day of every month, to the newest",
+    "note": null,
+    "settings": [
+     {
+      "path": "lines.said.cases.every",
+      "name": "How often",
+      "kind": "length",
+      "value": "1 months",
+      "options": [],
+      "suggested": [
+       {
+        "value": "1 weeks",
+        "says": "1 week"
+       },
+       {
+        "value": "1 months",
+        "says": "1 month"
+       },
+       {
+        "value": "3 months",
+        "says": "3 months"
+       }
+      ]
+     },
+     {
+      "path": "lines.said.cases.from",
+      "name": "From",
+      "kind": "day",
+      "value": "1985-01-31",
+      "options": [],
+      "suggested": []
+     },
+     {
+      "path": "lines.said.cases.to",
+      "name": "To",
+      "kind": "day",
+      "value": null,
+      "options": [],
+      "suggested": []
+     }
+    ]
+   },
+   {
+    "number": 3,
+    "key": "values",
+    "name": "Values",
+    "says": "As first told, when we have it",
+    "note": "Before Jun 1999, as corrected later",
+    "settings": [
+     {
+      "path": "judge",
+      "name": "Judged by",
+      "kind": "one",
+      "value": "first",
+      "options": [
+       {
+        "value": "first",
+        "says": "As first told"
+       },
+       {
+        "value": "latest",
+        "says": "As corrected later"
+       }
+      ],
+      "suggested": []
+     },
+     {
+      "path": "corrected_values",
+      "name": "Values corrected later, with no first one",
+      "kind": "one",
+      "value": "keep",
+      "options": [
+       {
+        "value": "keep",
+        "says": "Keep"
+       },
+       {
+        "value": "leave_values_out",
+        "says": "Leave out"
+       }
+      ],
+      "suggested": []
+     },
+     {
+      "path": "undated",
+      "name": "Values with no day at all",
+      "kind": "one",
+      "value": "keep",
+      "options": [
+       {
+        "value": "keep",
+        "says": "Keep"
+       },
+       {
+        "value": "leave_out",
+        "says": "Leave out"
+       }
+      ],
+      "suggested": []
+     }
+    ]
+   },
+   {
+    "number": 4,
+    "key": "reads",
+    "name": "How it reads them",
+    "says": "Rates in points, prices in %",
+    "note": null,
+    "settings": [
+     {
+      "path": "lines.rate_after.how",
+      "name": "The rate",
+      "kind": "one",
+      "value": "own",
+      "options": [
+       {
+        "value": "own",
+        "says": "As the measure is said: in points"
+       },
+       {
+        "value": "difference",
+        "says": "In points"
+       },
+       {
+        "value": "ratio",
+        "says": "In %"
+       }
+      ],
+      "suggested": []
+     },
+     {
+      "path": "lines.inflation.how",
+      "name": "Prices in shops",
+      "kind": "one",
+      "value": "own",
+      "options": [
+       {
+        "value": "own",
+        "says": "As the measure is said: in %"
+       },
+       {
+        "value": "difference",
+        "says": "In points"
+       },
+       {
+        "value": "ratio",
+        "says": "In %"
+       }
+      ],
+      "suggested": []
+     },
+     {
+      "path": "lines.jobless_move.how",
+      "name": "The jobless rate",
+      "kind": "one",
+      "value": "own",
+      "options": [
+       {
+        "value": "own",
+        "says": "As the measure is said: in points"
+       },
+       {
+        "value": "difference",
+        "says": "In points"
+       },
+       {
+        "value": "ratio",
+        "says": "In %"
+       }
+      ],
+      "suggested": []
+     }
+    ]
+   },
+   {
+    "number": 5,
+    "key": "learns_from",
+    "name": "Learns from",
+    "says": "All months before, again every year",
+    "note": null,
+    "settings": [
+     {
+      "path": "lines.said.learn.length",
+      "name": "How much",
+      "kind": "length",
+      "value": "all",
+      "options": [],
+      "suggested": [
+       {
+        "value": "10 years",
+        "says": "10 years"
+       },
+       {
+        "value": "20 years",
+        "says": "20 years"
+       },
+       {
+        "value": "all",
+        "says": "All before"
+       }
+      ]
+     },
+     {
+      "path": "lines.said.learn.first",
+      "name": "Learns first from",
+      "kind": "length",
+      "value": "10 years",
+      "options": [],
+      "suggested": [
+       {
+        "value": "10 years",
+        "says": "10 years"
+       },
+       {
+        "value": "12 years",
+        "says": "12 years"
+       },
+       {
+        "value": "20 years",
+        "says": "20 years"
+       }
+      ]
+     },
+     {
+      "path": "lines.said.learn.again",
+      "name": "Again every",
+      "kind": "length",
+      "value": "1 years",
+      "options": [],
+      "suggested": [
+       {
+        "value": "3 months",
+        "says": "3 months"
+       },
+       {
+        "value": "1 years",
+        "says": "1 year"
+       }
+      ]
+     },
+     {
+      "path": "lines.said.learn.wait",
+      "name": "Waits",
+      "kind": "length",
+      "value": "+0 days",
+      "options": [],
+      "suggested": [
+       {
+        "value": "+0 days",
+        "says": "The same moment"
+       },
+       {
+        "value": "1 months",
+        "says": "1 month"
+       }
+      ]
+     }
+    ]
+   },
+   {
+    "number": 6,
+    "key": "learner",
+    "name": "How it learns",
+    "says": "A weighted sum of what it reads",
+    "note": "Ridge regression, alpha 1",
+    "settings": [
+     {
+      "path": "lines.said.learner",
+      "name": "Model",
+      "kind": "one",
+      "value": "ridge",
+      "options": [
+       {
+        "value": "ridge",
+        "says": "A weighted sum"
+       },
+       {
+        "value": "gbm",
+        "says": "Trees, one after the other"
+       }
+      ],
+      "suggested": []
+     },
+     {
+      "path": "lines.said.settings.alpha",
+      "name": "Alpha",
+      "kind": "number",
+      "value": 1,
+      "options": [],
+      "suggested": []
+     },
+     {
+      "path": "lines.said.settings.fit_intercept",
+      "name": "With an intercept",
+      "kind": "one",
+      "value": "yes",
+      "options": [
+       {
+        "value": "yes",
+        "says": "Yes"
+       },
+       {
+        "value": "no",
+        "says": "No"
+       }
+      ],
+      "suggested": []
+     }
+    ]
+   },
+   {
+    "number": 7,
+    "key": "apart",
+    "name": "Months kept apart for a final test",
+    "says": "None",
+    "note": "Hold-out",
+    "settings": [
+     {
+      "path": "apart",
+      "name": "Months kept apart",
+      "kind": "length",
+      "value": null,
+      "options": [],
+      "suggested": [
+       {
+        "value": null,
+        "says": "None"
+       },
+       {
+        "value": "12 months",
+        "says": "12 months"
+       },
+       {
+        "value": "24 months",
+        "says": "24 months"
+       },
+       {
+        "value": "36 months",
+        "says": "36 months"
+       }
+      ]
+     }
+    ]
+   },
+   {
+    "number": 8,
+    "key": "expects",
+    "name": "You expect",
+    "says": "Nothing said: up and down both count",
+    "note": null,
+    "settings": []
+   }
+  ]
+ },
+ "facts": {
+  "state": "counting",
+  "count_id": "0b00eca0-aad8-536a-8908-97738d33b063",
+  "why": null,
+  "judged": null,
+  "to_learn": null,
+  "separate": null,
+  "events": null,
+  "apart": null,
+  "estimated": {
+   "measures": [
+    {
+     "line": "long",
+     "name": "US 10-year rate",
+     "values": 15226,
+     "estimated": 15226,
+     "last_estimated": null,
+     "wait": {
+      "working_days": 8,
+      "after": "value_day",
+      "longest_seen": true,
+      "period": "month"
+     },
+     "rows_left_without": null,
+     "kept": true,
+     "years": [
+      {
+       "year": 1962,
+       "estimated": 249,
+       "known": 0
+      },
+      {
+       "year": 1963,
+       "estimated": 249,
+       "known": 0
+      },
+      {
+       "year": 1964,
+       "estimated": 250,
+       "known": 0
+      },
+      {
+       "year": 1965,
+       "estimated": 249,
+       "known": 0
+      },
+      {
+       "year": 1966,
+       "estimated": 250,
+       "known": 0
+      },
+      {
+       "year": 1967,
+       "estimated": 249,
+       "known": 0
+      },
+      {
+       "year": 1968,
+       "estimated": 250,
+       "known": 0
+      },
+      {
+       "year": 1969,
+       "estimated": 248,
+       "known": 0
+      },
+      {
+       "year": 1970,
+       "estimated": 250,
+       "known": 0
+      },
+      {
+       "year": 1971,
+       "estimated": 249,
+       "known": 0
+      },
+      {
+       "year": 1972,
+       "estimated": 250,
+       "known": 0
+      },
+      {
+       "year": 1973,
+       "estimated": 248,
+       "known": 0
+      },
+      {
+       "year": 1974,
+       "estimated": 249,
+       "known": 0
+      },
+      {
+       "year": 1975,
+       "estimated": 249,
+       "known": 0
+      },
+      {
+       "year": 1976,
+       "estimated": 250,
+       "known": 0
+      },
+      {
+       "year": 1977,
+       "estimated": 249,
+       "known": 0
+      },
+      {
+       "year": 1978,
+       "estimated": 248,
+       "known": 0
+      },
+      {
+       "year": 1979,
+       "estimated": 248,
+       "known": 0
+      },
+      {
+       "year": 1980,
+       "estimated": 250,
+       "known": 0
+      },
+      {
+       "year": 1981,
+       "estimated": 249,
+       "known": 0
+      },
+      {
+       "year": 1982,
+       "estimated": 249,
+       "known": 0
+      },
+      {
+       "year": 1983,
+       "estimated": 250,
+       "known": 0
+      },
+      {
+       "year": 1984,
+       "estimated": 249,
+       "known": 0
+      },
+      {
+       "year": 1985,
+       "estimated": 248,
+       "known": 0
+      },
+      {
+       "year": 1986,
+       "estimated": 250,
+       "known": 0
+      },
+      {
+       "year": 1987,
+       "estimated": 250,
+       "known": 0
+      },
+      {
+       "year": 1988,
+       "estimated": 250,
+       "known": 0
+      },
+      {
+       "year": 1989,
+       "estimated": 250,
+       "known": 0
+      },
+      {
+       "year": 1990,
+       "estimated": 250,
+       "known": 0
+      },
+      {
+       "year": 1991,
+       "estimated": 250,
+       "known": 0
+      },
+      {
+       "year": 1992,
+       "estimated": 251,
+       "known": 0
+      },
+      {
+       "year": 1993,
+       "estimated": 250,
+       "known": 0
+      },
+      {
+       "year": 1994,
+       "estimated": 249,
+       "known": 0
+      },
+      {
+       "year": 1995,
+       "estimated": 250,
+       "known": 0
+      },
+      {
+       "year": 1996,
+       "estimated": 252,
+       "known": 0
+      },
+      {
+       "year": 1997,
+       "estimated": 250,
+       "known": 0
+      },
+      {
+       "year": 1998,
+       "estimated": 250,
+       "known": 0
+      },
+      {
+       "year": 1999,
+       "estimated": 251,
+       "known": 0
+      },
+      {
+       "year": 2000,
+       "estimated": 251,
+       "known": 0
+      },
+      {
+       "year": 2001,
+       "estimated": 248,
+       "known": 0
+      },
+      {
+       "year": 2002,
+       "estimated": 250,
+       "known": 0
+      },
+      {
+       "year": 2003,
+       "estimated": 250,
+       "known": 0
+      },
+      {
+       "year": 2004,
+       "estimated": 250,
+       "known": 0
+      },
+      {
+       "year": 2005,
+       "estimated": 250,
+       "known": 0
+      },
+      {
+       "year": 2006,
+       "estimated": 250,
+       "known": 0
+      },
+      {
+       "year": 2007,
+       "estimated": 251,
+       "known": 0
+      },
+      {
+       "year": 2008,
+       "estimated": 251,
+       "known": 0
+      },
+      {
+       "year": 2009,
+       "estimated": 250,
+       "known": 0
+      },
+      {
+       "year": 2010,
+       "estimated": 251,
+       "known": 0
+      },
+      {
+       "year": 2011,
+       "estimated": 250,
+       "known": 0
+      },
+      {
+       "year": 2012,
+       "estimated": 250,
+       "known": 0
+      },
+      {
+       "year": 2013,
+       "estimated": 250,
+       "known": 0
+      },
+      {
+       "year": 2014,
+       "estimated": 250,
+       "known": 0
+      },
+      {
+       "year": 2015,
+       "estimated": 251,
+       "known": 0
+      },
+      {
+       "year": 2016,
+       "estimated": 250,
+       "known": 0
+      },
+      {
+       "year": 2017,
+       "estimated": 250,
+       "known": 0
+      },
+      {
+       "year": 2018,
+       "estimated": 249,
+       "known": 0
+      },
+      {
+       "year": 2019,
+       "estimated": 250,
+       "known": 0
+      },
+      {
+       "year": 2020,
+       "estimated": 251,
+       "known": 0
+      },
+      {
+       "year": 2021,
+       "estimated": 251,
+       "known": 0
+      },
+      {
+       "year": 2022,
+       "estimated": 240,
+       "known": 0
+      }
+     ]
+    },
+    {
+     "line": "short",
+     "name": "US 3-month rate",
+     "values": 10324,
+     "estimated": 10324,
+     "last_estimated": null,
+     "wait": {
+      "working_days": 8,
+      "after": "value_day",
+      "longest_seen": true,
+      "period": "month"
+     },
+     "rows_left_without": null,
+     "kept": true,
+     "years": [
+      {
+       "year": 1981,
+       "estimated": 81,
+       "known": 0
+      },
+      {
+       "year": 1982,
+       "estimated": 249,
+       "known": 0
+      },
+      {
+       "year": 1983,
+       "estimated": 250,
+       "known": 0
+      },
+      {
+       "year": 1984,
+       "estimated": 249,
+       "known": 0
+      },
+      {
+       "year": 1985,
+       "estimated": 248,
+       "known": 0
+      },
+      {
+       "year": 1986,
+       "estimated": 250,
+       "known": 0
+      },
+      {
+       "year": 1987,
+       "estimated": 250,
+       "known": 0
+      },
+      {
+       "year": 1988,
+       "estimated": 250,
+       "known": 0
+      },
+      {
+       "year": 1989,
+       "estimated": 250,
+       "known": 0
+      },
+      {
+       "year": 1990,
+       "estimated": 250,
+       "known": 0
+      },
+      {
+       "year": 1991,
+       "estimated": 250,
+       "known": 0
+      },
+      {
+       "year": 1992,
+       "estimated": 251,
+       "known": 0
+      },
+      {
+       "year": 1993,
+       "estimated": 250,
+       "known": 0
+      },
+      {
+       "year": 1994,
+       "estimated": 249,
+       "known": 0
+      },
+      {
+       "year": 1995,
+       "estimated": 250,
+       "known": 0
+      },
+      {
+       "year": 1996,
+       "estimated": 252,
+       "known": 0
+      },
+      {
+       "year": 1997,
+       "estimated": 250,
+       "known": 0
+      },
+      {
+       "year": 1998,
+       "estimated": 250,
+       "known": 0
+      },
+      {
+       "year": 1999,
+       "estimated": 251,
+       "known": 0
+      },
+      {
+       "year": 2000,
+       "estimated": 251,
+       "known": 0
+      },
+      {
+       "year": 2001,
+       "estimated": 248,
+       "known": 0
+      },
+      {
+       "year": 2002,
+       "estimated": 250,
+       "known": 0
+      },
+      {
+       "year": 2003,
+       "estimated": 250,
+       "known": 0
+      },
+      {
+       "year": 2004,
+       "estimated": 250,
+       "known": 0
+      },
+      {
+       "year": 2005,
+       "estimated": 250,
+       "known": 0
+      },
+      {
+       "year": 2006,
+       "estimated": 250,
+       "known": 0
+      },
+      {
+       "year": 2007,
+       "estimated": 251,
+       "known": 0
+      },
+      {
+       "year": 2008,
+       "estimated": 251,
+       "known": 0
+      },
+      {
+       "year": 2009,
+       "estimated": 250,
+       "known": 0
+      },
+      {
+       "year": 2010,
+       "estimated": 251,
+       "known": 0
+      },
+      {
+       "year": 2011,
+       "estimated": 250,
+       "known": 0
+      },
+      {
+       "year": 2012,
+       "estimated": 250,
+       "known": 0
+      },
+      {
+       "year": 2013,
+       "estimated": 250,
+       "known": 0
+      },
+      {
+       "year": 2014,
+       "estimated": 250,
+       "known": 0
+      },
+      {
+       "year": 2015,
+       "estimated": 251,
+       "known": 0
+      },
+      {
+       "year": 2016,
+       "estimated": 250,
+       "known": 0
+      },
+      {
+       "year": 2017,
+       "estimated": 250,
+       "known": 0
+      },
+      {
+       "year": 2018,
+       "estimated": 249,
+       "known": 0
+      },
+      {
+       "year": 2019,
+       "estimated": 250,
+       "known": 0
+      },
+      {
+       "year": 2020,
+       "estimated": 251,
+       "known": 0
+      },
+      {
+       "year": 2021,
+       "estimated": 251,
+       "known": 0
+      },
+      {
+       "year": 2022,
+       "estimated": 240,
+       "known": 0
+      }
+     ]
+    },
+    {
+     "line": "prices",
+     "name": "Prices in shops, US",
+     "values": 755,
+     "estimated": 473,
+     "last_estimated": "1999-05-31",
+     "wait": {
+      "working_days": 23,
+      "after": "period_end",
+      "longest_seen": true,
+      "period": "month"
+     },
+     "rows_left_without": null,
+     "kept": true,
+     "years": [
+      {
+       "year": 1960,
+       "estimated": 12,
+       "known": 0
+      },
+      {
+       "year": 1961,
+       "estimated": 12,
+       "known": 0
+      },
+      {
+       "year": 1962,
+       "estimated": 12,
+       "known": 0
+      },
+      {
+       "year": 1963,
+       "estimated": 12,
+       "known": 0
+      },
+      {
+       "year": 1964,
+       "estimated": 12,
+       "known": 0
+      },
+      {
+       "year": 1965,
+       "estimated": 12,
+       "known": 0
+      },
+      {
+       "year": 1966,
+       "estimated": 12,
+       "known": 0
+      },
+      {
+       "year": 1967,
+       "estimated": 12,
+       "known": 0
+      },
+      {
+       "year": 1968,
+       "estimated": 12,
+       "known": 0
+      },
+      {
+       "year": 1969,
+       "estimated": 12,
+       "known": 0
+      },
+      {
+       "year": 1970,
+       "estimated": 12,
+       "known": 0
+      },
+      {
+       "year": 1971,
+       "estimated": 12,
+       "known": 0
+      },
+      {
+       "year": 1972,
+       "estimated": 12,
+       "known": 0
+      },
+      {
+       "year": 1973,
+       "estimated": 12,
+       "known": 0
+      },
+      {
+       "year": 1974,
+       "estimated": 12,
+       "known": 0
+      },
+      {
+       "year": 1975,
+       "estimated": 12,
+       "known": 0
+      },
+      {
+       "year": 1976,
+       "estimated": 12,
+       "known": 0
+      },
+      {
+       "year": 1977,
+       "estimated": 12,
+       "known": 0
+      },
+      {
+       "year": 1978,
+       "estimated": 12,
+       "known": 0
+      },
+      {
+       "year": 1979,
+       "estimated": 12,
+       "known": 0
+      },
+      {
+       "year": 1980,
+       "estimated": 12,
+       "known": 0
+      },
+      {
+       "year": 1981,
+       "estimated": 12,
+       "known": 0
+      },
+      {
+       "year": 1982,
+       "estimated": 12,
+       "known": 0
+      },
+      {
+       "year": 1983,
+       "estimated": 12,
+       "known": 0
+      },
+      {
+       "year": 1984,
+       "estimated": 12,
+       "known": 0
+      },
+      {
+       "year": 1985,
+       "estimated": 12,
+       "known": 0
+      },
+      {
+       "year": 1986,
+       "estimated": 12,
+       "known": 0
+      },
+      {
+       "year": 1987,
+       "estimated": 12,
+       "known": 0
+      },
+      {
+       "year": 1988,
+       "estimated": 12,
+       "known": 0
+      },
+      {
+       "year": 1989,
+       "estimated": 12,
+       "known": 0
+      },
+      {
+       "year": 1990,
+       "estimated": 12,
+       "known": 0
+      },
+      {
+       "year": 1991,
+       "estimated": 12,
+       "known": 0
+      },
+      {
+       "year": 1992,
+       "estimated": 12,
+       "known": 0
+      },
+      {
+       "year": 1993,
+       "estimated": 12,
+       "known": 0
+      },
+      {
+       "year": 1994,
+       "estimated": 12,
+       "known": 0
+      },
+      {
+       "year": 1995,
+       "estimated": 12,
+       "known": 0
+      },
+      {
+       "year": 1996,
+       "estimated": 12,
+       "known": 0
+      },
+      {
+       "year": 1997,
+       "estimated": 12,
+       "known": 0
+      },
+      {
+       "year": 1998,
+       "estimated": 12,
+       "known": 0
+      },
+      {
+       "year": 1999,
+       "estimated": 5,
+       "known": 7
+      },
+      {
+       "year": 2000,
+       "estimated": 0,
+       "known": 12
+      },
+      {
+       "year": 2001,
+       "estimated": 0,
+       "known": 12
+      },
+      {
+       "year": 2002,
+       "estimated": 0,
+       "known": 12
+      },
+      {
+       "year": 2003,
+       "estimated": 0,
+       "known": 12
+      },
+      {
+       "year": 2004,
+       "estimated": 0,
+       "known": 12
+      },
+      {
+       "year": 2005,
+       "estimated": 0,
+       "known": 12
+      },
+      {
+       "year": 2006,
+       "estimated": 0,
+       "known": 12
+      },
+      {
+       "year": 2007,
+       "estimated": 0,
+       "known": 12
+      },
+      {
+       "year": 2008,
+       "estimated": 0,
+       "known": 12
+      },
+      {
+       "year": 2009,
+       "estimated": 0,
+       "known": 12
+      },
+      {
+       "year": 2010,
+       "estimated": 0,
+       "known": 12
+      },
+      {
+       "year": 2011,
+       "estimated": 0,
+       "known": 12
+      },
+      {
+       "year": 2012,
+       "estimated": 0,
+       "known": 12
+      },
+      {
+       "year": 2013,
+       "estimated": 0,
+       "known": 12
+      },
+      {
+       "year": 2014,
+       "estimated": 0,
+       "known": 12
+      },
+      {
+       "year": 2015,
+       "estimated": 0,
+       "known": 12
+      },
+      {
+       "year": 2016,
+       "estimated": 0,
+       "known": 12
+      },
+      {
+       "year": 2017,
+       "estimated": 0,
+       "known": 12
+      },
+      {
+       "year": 2018,
+       "estimated": 0,
+       "known": 12
+      },
+      {
+       "year": 2019,
+       "estimated": 0,
+       "known": 12
+      },
+      {
+       "year": 2020,
+       "estimated": 0,
+       "known": 12
+      },
+      {
+       "year": 2021,
+       "estimated": 0,
+       "known": 12
+      },
+      {
+       "year": 2022,
+       "estimated": 0,
+       "known": 11
+      }
+     ]
+    },
+    {
+     "line": "jobless",
+     "name": "Jobless rate, US",
+     "values": 767,
+     "estimated": 485,
+     "last_estimated": "1999-05-31",
+     "wait": {
+      "working_days": 37,
+      "after": "period_end",
+      "longest_seen": true,
+      "period": "month"
+     },
+     "rows_left_without": null,
+     "kept": true,
+     "years": [
+      {
+       "year": 1959,
+       "estimated": 12,
+       "known": 0
+      },
+      {
+       "year": 1960,
+       "estimated": 12,
+       "known": 0
+      },
+      {
+       "year": 1961,
+       "estimated": 12,
+       "known": 0
+      },
+      {
+       "year": 1962,
+       "estimated": 12,
+       "known": 0
+      },
+      {
+       "year": 1963,
+       "estimated": 12,
+       "known": 0
+      },
+      {
+       "year": 1964,
+       "estimated": 12,
+       "known": 0
+      },
+      {
+       "year": 1965,
+       "estimated": 12,
+       "known": 0
+      },
+      {
+       "year": 1966,
+       "estimated": 12,
+       "known": 0
+      },
+      {
+       "year": 1967,
+       "estimated": 12,
+       "known": 0
+      },
+      {
+       "year": 1968,
+       "estimated": 12,
+       "known": 0
+      },
+      {
+       "year": 1969,
+       "estimated": 12,
+       "known": 0
+      },
+      {
+       "year": 1970,
+       "estimated": 12,
+       "known": 0
+      },
+      {
+       "year": 1971,
+       "estimated": 12,
+       "known": 0
+      },
+      {
+       "year": 1972,
+       "estimated": 12,
+       "known": 0
+      },
+      {
+       "year": 1973,
+       "estimated": 12,
+       "known": 0
+      },
+      {
+       "year": 1974,
+       "estimated": 12,
+       "known": 0
+      },
+      {
+       "year": 1975,
+       "estimated": 12,
+       "known": 0
+      },
+      {
+       "year": 1976,
+       "estimated": 12,
+       "known": 0
+      },
+      {
+       "year": 1977,
+       "estimated": 12,
+       "known": 0
+      },
+      {
+       "year": 1978,
+       "estimated": 12,
+       "known": 0
+      },
+      {
+       "year": 1979,
+       "estimated": 12,
+       "known": 0
+      },
+      {
+       "year": 1980,
+       "estimated": 12,
+       "known": 0
+      },
+      {
+       "year": 1981,
+       "estimated": 12,
+       "known": 0
+      },
+      {
+       "year": 1982,
+       "estimated": 12,
+       "known": 0
+      },
+      {
+       "year": 1983,
+       "estimated": 12,
+       "known": 0
+      },
+      {
+       "year": 1984,
+       "estimated": 12,
+       "known": 0
+      },
+      {
+       "year": 1985,
+       "estimated": 12,
+       "known": 0
+      },
+      {
+       "year": 1986,
+       "estimated": 12,
+       "known": 0
+      },
+      {
+       "year": 1987,
+       "estimated": 12,
+       "known": 0
+      },
+      {
+       "year": 1988,
+       "estimated": 12,
+       "known": 0
+      },
+      {
+       "year": 1989,
+       "estimated": 12,
+       "known": 0
+      },
+      {
+       "year": 1990,
+       "estimated": 12,
+       "known": 0
+      },
+      {
+       "year": 1991,
+       "estimated": 12,
+       "known": 0
+      },
+      {
+       "year": 1992,
+       "estimated": 12,
+       "known": 0
+      },
+      {
+       "year": 1993,
+       "estimated": 12,
+       "known": 0
+      },
+      {
+       "year": 1994,
+       "estimated": 12,
+       "known": 0
+      },
+      {
+       "year": 1995,
+       "estimated": 12,
+       "known": 0
+      },
+      {
+       "year": 1996,
+       "estimated": 12,
+       "known": 0
+      },
+      {
+       "year": 1997,
+       "estimated": 12,
+       "known": 0
+      },
+      {
+       "year": 1998,
+       "estimated": 12,
+       "known": 0
+      },
+      {
+       "year": 1999,
+       "estimated": 5,
+       "known": 7
+      },
+      {
+       "year": 2000,
+       "estimated": 0,
+       "known": 12
+      },
+      {
+       "year": 2001,
+       "estimated": 0,
+       "known": 12
+      },
+      {
+       "year": 2002,
+       "estimated": 0,
+       "known": 12
+      },
+      {
+       "year": 2003,
+       "estimated": 0,
+       "known": 12
+      },
+      {
+       "year": 2004,
+       "estimated": 0,
+       "known": 12
+      },
+      {
+       "year": 2005,
+       "estimated": 0,
+       "known": 12
+      },
+      {
+       "year": 2006,
+       "estimated": 0,
+       "known": 12
+      },
+      {
+       "year": 2007,
+       "estimated": 0,
+       "known": 12
+      },
+      {
+       "year": 2008,
+       "estimated": 0,
+       "known": 12
+      },
+      {
+       "year": 2009,
+       "estimated": 0,
+       "known": 12
+      },
+      {
+       "year": 2010,
+       "estimated": 0,
+       "known": 12
+      },
+      {
+       "year": 2011,
+       "estimated": 0,
+       "known": 12
+      },
+      {
+       "year": 2012,
+       "estimated": 0,
+       "known": 12
+      },
+      {
+       "year": 2013,
+       "estimated": 0,
+       "known": 12
+      },
+      {
+       "year": 2014,
+       "estimated": 0,
+       "known": 12
+      },
+      {
+       "year": 2015,
+       "estimated": 0,
+       "known": 12
+      },
+      {
+       "year": 2016,
+       "estimated": 0,
+       "known": 12
+      },
+      {
+       "year": 2017,
+       "estimated": 0,
+       "known": 12
+      },
+      {
+       "year": 2018,
+       "estimated": 0,
+       "known": 12
+      },
+      {
+       "year": 2019,
+       "estimated": 0,
+       "known": 12
+      },
+      {
+       "year": 2020,
+       "estimated": 0,
+       "known": 12
+      },
+      {
+       "year": 2021,
+       "estimated": 0,
+       "known": 12
+      },
+      {
+       "year": 2022,
+       "estimated": 0,
+       "known": 11
+      }
+     ]
+    }
+   ],
+   "several": null,
+   "note": null,
+   "corrected": "Prices in shops and the jobless rate are as first told since Jun 1999, and as corrected later before that.",
+   "rows_with": 1
+  }
+ },
+ "tries": {
+  "this": 1,
+  "luck_counts": 1,
+  "columns": [],
+  "rows": []
+ },
+ "price": {
+  "amount": 0.9,
+  "each": 0.9,
+  "versions": 1,
+  "unit": {
+   "one": "coin",
+   "many": "coins"
+  },
+  "fixed": true,
+  "pricing_version": "2026-12-29",
+  "provisional": true,
+  "sum": null
+ },
+ "time": {
+  "at_most_seconds": 60,
+  "measured": false,
+  "over": null
+ },
+ "stop": null,
+ "refusal": null,
+ "hand_over": null,
+ "made": {
+  "definition": "dfbe351f6c8ba9c0e96558ebac9c45bec0ab76255c4769397cbf58cbbbd34c29",
+  "engine": "example",
+  "trust": "example"
+ },
+ "question_id": null
+}

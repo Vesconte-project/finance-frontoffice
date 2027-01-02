@@ -5,6 +5,7 @@ import { usePathname } from 'next/navigation'
 import { readJumpState, setJumpState } from '@/components/arrival/jump-trail'
 import BandShell from '@/components/instruments/BandShell'
 import InstrumentTabs from '@/components/instruments/InstrumentTabs'
+import ExploreThis from '@/components/model-lab/question/measures/ExploreThis'
 import DisplayCurrencySelect from '@/components/stocks/DisplayCurrencySelect'
 import StockTickerIdentity, { type ConvertedPrice } from '@/components/stocks/StockTickerIdentity'
 import WatchlistButton from '@/components/WatchlistButton'
@@ -15,6 +16,7 @@ import { currencyUnit, formatMoney } from '@/lib/currency'
 import styles from '@/components/instruments/BandShell.module.css'
 import { readInstrumentPath } from '@/lib/instruments/href'
 import type { StockTickerChromeData } from '@/lib/stock-ticker-chrome'
+import { explorePage } from '@/lib/model-lab/question/explore'
 import { tickerIdentityColor } from '@/lib/ticker-identity-color'
 import { formatFullDay } from '@/lib/format-date'
 
@@ -84,6 +86,7 @@ function CompanyBandReady({ data, basePath, isOverview }: { data: Promise<StockT
   // The listing's own currency is no conversion.
   const displayCurrency = resolved.price !== null && requestedCurrency && requestedCurrency !== currencyUnit(resolved.currency)?.currency ? requestedCurrency : null
   const converted = useConvertedPrice(resolved.ticker, displayCurrency)
+  const explore = explorePage({ kind: 'company', slug: resolved.ticker })
 
   return (
     <BandShell
@@ -105,6 +108,7 @@ function CompanyBandReady({ data, basePath, isOverview }: { data: Promise<StockT
             <>
               {/* On a phone these two move into the menu; the star stays in the band. */}
               <span className={styles.wideActions}>
+                {explore ? <ExploreThis page={explore} as="button" /> : null}
                 {resolved.price === null ? null : (
                   <DisplayCurrencySelect
                     ticker={resolved.ticker}

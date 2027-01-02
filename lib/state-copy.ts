@@ -905,6 +905,247 @@ export const STATE_COPY = {
     primary: 'Open Lab home',
     where: '/lab/runs, while the platform answers 404 for the run index (before finance-backend#199 is installed)',
   },
+  // A question of the Model Lab (FV-153). `{name}` is a fixed sentence of `lib/model-lab/question/words.ts` or of the error.
+  'lab.question.list-none': {
+    status: 'empty',
+    surface: 'inline',
+    statusLabel: 'Empty',
+    title: 'No runs yet',
+    description: 'Each question you run is kept here.',
+    primary: 'Ask a question',
+    where: '/lab/runs: the reader has no run',
+  },
+  'lab.question.list-filtered': {
+    status: 'empty',
+    surface: 'inline',
+    statusLabel: 'Empty',
+    title: 'No run matches',
+    primary: 'Clear filters',
+    where: '/lab/runs, narrowed to nothing',
+  },
+  'lab.question.list-failed': {
+    status: 'error',
+    surface: 'inline',
+    statusLabel: 'Error',
+    title: 'Your runs didn’t load',
+    description: '{name}',
+    primary: 'Try again',
+    where: '/lab/runs: another page or another filter failed',
+  },
+  'lab.question.tries-failed': {
+    status: 'error',
+    surface: 'inline',
+    statusLabel: 'Error',
+    title: 'The list didn’t load',
+    description: '{name}',
+    primary: 'Try again',
+    where: '/lab/runs/{id}, one run with several tries: another order or page failed',
+  },
+  'lab.question.drawing-failed': {
+    status: 'error',
+    surface: 'inline',
+    statusLabel: 'Error',
+    title: 'The drawing didn’t load',
+    primary: 'Try again',
+    where: '/lab/runs/{id}: the points of a drawing failed; the numbers stay',
+  },
+  'lab.question.final-failed': {
+    status: 'error',
+    surface: 'inline',
+    statusLabel: 'Failed',
+    title: 'The final test ended early',
+    description: '{name}',
+    primary: 'Run it again',
+    where: '/lab/runs/{id}, final test: failed, it is no look',
+  },
+  'lab.question.final-stopped': {
+    status: 'warning',
+    surface: 'inline',
+    statusLabel: 'Stopped',
+    title: 'No result for these cases',
+    description: '{name}',
+    primary: 'Run it again',
+    where: '/lab/runs/{id}, final test: stopped by its data, it is no look',
+  },
+  'lab.question.compare-none': {
+    status: 'empty',
+    surface: 'inline',
+    statusLabel: 'Empty',
+    title: 'No other answer yet',
+    primary: 'Ask a question',
+    where: '/lab/compare?answers=<one>: nothing to pick as the second',
+  },
+  'lab.question.no-numbers': {
+    status: 'empty',
+    surface: 'inline',
+    statusLabel: 'Empty',
+    title: 'No five numbers',
+    description: '{name}.',
+    primary: 'Open it',
+    where: '/lab/compare: one side has no five numbers, with the reason',
+  },
+  'lab.question.answer-no-luck': {
+    status: 'empty',
+    surface: 'inline',
+    statusLabel: 'Empty',
+    title: 'The luck was not counted',
+    description: 'The gain of each case was not kept.',
+    primary: 'Test again',
+    where: '/lab/runs/{id}: a run of before, with no five numbers',
+  },
+  'lab.question.answer-files-removed': {
+    status: 'empty',
+    surface: 'inline',
+    statusLabel: 'Empty',
+    title: 'Its files were removed',
+    description: '{name}',
+    primary: 'Test again',
+    where: '/lab/runs/{id}, place of the drawing: the files went by age; the numbers stay',
+  },
+  'lab.question.answer-not-drawn': {
+    status: 'empty',
+    surface: 'inline',
+    statusLabel: 'Empty',
+    title: 'No drawing here',
+    description: '{name}',
+    primary: 'Test again',
+    where: '/lab/runs/{id}, place of the drawing: a withdrawn source or an old run',
+  },
+  'lab.question.answer-withdrawn': {
+    status: 'warning',
+    surface: 'inline',
+    statusLabel: 'Warning',
+    title: '{name}: source withdrawn',
+    description: '{list}',
+    primary: 'Ask without it',
+    where: '/lab/runs/{id}, above the answer: the right to a source it read has ended',
+  },
+  'lab.question.answer-not-held': {
+    status: 'warning',
+    surface: 'inline',
+    statusLabel: 'Stopped',
+    title: 'No data for this',
+    description: '{name}',
+    primary: 'Ask for data',
+    where: '/lab/runs/{id}: the run stopped, the data is not on file',
+  },
+  'lab.question.answer-no-right': {
+    status: 'warning',
+    surface: 'inline',
+    statusLabel: 'Stopped',
+    title: 'No right to use it',
+    description: '{name}',
+    primary: 'Test again',
+    where: '/lab/runs/{id}: the run stopped, the source gives no right',
+  },
+  'lab.question.answer-cannot-be-calculated': {
+    status: 'warning',
+    surface: 'inline',
+    statusLabel: 'Stopped',
+    title: 'It cannot be calculated',
+    description: '{name}',
+    primary: 'Test again',
+    where: '/lab/runs/{id}: the run stopped, for example with too few cases',
+  },
+  'lab.question.answer-cases-failed': {
+    status: 'error',
+    surface: 'inline',
+    statusLabel: 'Error',
+    title: 'The cases didn’t load',
+    description: '{name}',
+    primary: 'Try again',
+    where: '/lab/runs/{id}, Every case: a page of cases failed',
+  },
+  'lab.question.run-failed': {
+    status: 'error',
+    surface: 'inline',
+    statusLabel: 'Error',
+    title: 'The run failed',
+    description: '{name}',
+    primary: 'Test again',
+    where: '/lab/runs/{id}: the run failed, with its cause and what was charged',
+  },
+  'lab.question.run-stopped': {
+    status: 'warning',
+    surface: 'inline',
+    statusLabel: 'Stopped',
+    title: 'The run ended early',
+    description: '{name}',
+    primary: 'Test again',
+    where: '/lab/runs/{id}: the reader stopped the run',
+  },
+  'lab.question.run-in-part': {
+    status: 'warning',
+    surface: 'inline',
+    statusLabel: 'Stopped',
+    title: 'It ended in part',
+    description: '{name}',
+    primary: 'Open the answer',
+    where: '/lab/runs/{id}: the time ended, the tries that ran are the answer',
+  },
+  'lab.question.ask-refused': {
+    status: 'warning',
+    surface: 'inline',
+    statusLabel: 'Refused',
+    title: 'Nothing changed',
+    description: '{name}',
+    primary: 'Go on',
+    where: '/lab/new: a change that makes no question; the question stays, and the button puts this away',
+  },
+  'lab.question.ask-failed': {
+    status: 'error',
+    surface: 'inline',
+    statusLabel: 'Error',
+    title: 'Nothing changed',
+    description: '{name}',
+    primary: 'Try again',
+    where: '/lab/new: a change got no answer; the question stays',
+  },
+  'lab.question.ask-not-opened': {
+    status: 'error',
+    surface: 'inline',
+    statusLabel: 'Error',
+    title: 'The question didn’t open',
+    description: '{name}',
+    primary: 'Try again',
+    where: '/lab/new: the first read of a question failed',
+  },
+  'lab.question.ask-not-run': {
+    status: 'error',
+    surface: 'inline',
+    statusLabel: 'Error',
+    title: 'It did not run',
+    description: '{name}',
+    primary: 'Run again',
+    where: '/lab/new: Run was refused; Run itself stays, with the price as it is now',
+  },
+  'lab.question.ask-not-held': {
+    status: 'warning',
+    surface: 'inline',
+    statusLabel: 'Stopped',
+    title: 'No data for this',
+    description: '{name}',
+    primary: 'Change the question',
+    where: '/lab/new, in the place of Run: nothing on file; what can be done comes from the server',
+  },
+  'lab.question.ask-no-right': {
+    status: 'warning',
+    surface: 'inline',
+    statusLabel: 'Stopped',
+    title: 'No right to use it',
+    description: '{name}',
+    primary: 'Change the question',
+    where: '/lab/new, in the place of Run: its source does not let us calculate with it',
+  },
+  'lab.question.ask-not-calculated': {
+    status: 'warning',
+    surface: 'inline',
+    statusLabel: 'Stopped',
+    title: 'It cannot be calculated',
+    description: '{name}',
+    primary: 'Change the question',
+    where: '/lab/new, in the place of Run: too few cases, or nothing to compare',
+  },
   // FO-5: the Runs index, one job at a time.
   'lab.runs.none': {
     status: 'empty',
@@ -1731,7 +1972,7 @@ export const STATE_COPY = {
   },
   // ── End of the listing lifecycle block ──
   // ---------- Model Lab · composer unit (lab.composer.*) ----------
-  // Owned by the composer unit (2026-12-01; on /lab and the noun "run" since 2026-12-02): /lab/new. The caller is
+  // Owned by the composer unit (2026-12-01; on /lab and the noun "run" since 2026-12-02): /lab/new/money. The caller is
   // components/model-lab/Composer.tsx; lib/model-lab/composer-view.ts picks the id.
   // A refused Run is a dialog, right after the reader pressed Run; the Pro gate on
   // Free is an overlay on a made-up run block; everything else is inline, in the
@@ -1747,7 +1988,7 @@ export const STATE_COPY = {
     title: 'No stocks chosen yet',
     description: 'A run on your stocks needs at least two.',
     primary: 'Add a stock',
-    where: '/lab/new, "my stocks" with none chosen: Your stocks, in place of the chosen list',
+    where: '/lab/new/money, "my stocks" with none chosen: Your stocks, in place of the chosen list',
   },
   // R5 D5 (finance-backend #166): the quote refuses a draft whose variants copy each other exactly.
   // Ink warning, inline in Your run, above the findings; {list} is the groups ("v001 = v002 = v003").
@@ -1758,7 +1999,7 @@ export const STATE_COPY = {
     title: 'Some tests repeat each other',
     description: '{count} copy another exactly: {list}.',
     primary: 'Change values',
-    where: '/lab/new, Your run: the quote refuses exact copies (refusal duplicate_variants)',
+    where: '/lab/new/money, Your run: the quote refuses exact copies (refusal duplicate_variants)',
   },
   'lab.composer.stocks.failed': {
     status: 'error',
@@ -1766,7 +2007,7 @@ export const STATE_COPY = {
     statusLabel: 'Error',
     title: 'Stock search didn’t load',
     primary: 'Try again',
-    where: '/lab/new, Your stocks: the ticker list failed to load',
+    where: '/lab/new/money, Your stocks: the ticker list failed to load',
   },
   'lab.composer.prices.no-stocks': {
     status: 'empty',
@@ -1775,7 +2016,7 @@ export const STATE_COPY = {
     title: 'No prices yet',
     description: 'Each stock’s years of prices show here.',
     primary: 'Add a stock',
-    where: '/lab/new, Stocks step: Prices on file while the run has no stock, by hand or by rule (ENG-879); drawn with no button, the list beside it offers one',
+    where: '/lab/new/money, Stocks step: Prices on file while the run has no stock, by hand or by rule (ENG-879); drawn with no button, the list beside it offers one',
   },
   'lab.composer.prices.none': {
     status: 'empty',
@@ -1784,7 +2025,7 @@ export const STATE_COPY = {
     title: 'No prices on file',
     description: 'These stocks aren’t in the research data.',
     primary: 'Change stocks',
-    where: '/lab/new, Stocks step: Prices on file when the answer has no span for any chosen stock (ENG-888); drawn with no button, the list beside it changes them',
+    where: '/lab/new/money, Stocks step: Prices on file when the answer has no span for any chosen stock (ENG-888); drawn with no button, the list beside it changes them',
   },
   'lab.composer.prices.failed': {
     status: 'error',
@@ -1793,7 +2034,7 @@ export const STATE_COPY = {
     title: 'Prices didn’t load',
     description: 'Your stocks are kept.',
     primary: 'Try again',
-    where: '/lab/new, Stocks step: Prices on file when asking the chosen stocks’ prices failed (ENG-888)',
+    where: '/lab/new/money, Stocks step: Prices on file when asking the chosen stocks’ prices failed (ENG-888)',
   },
   'lab.composer.no-job': {
     status: 'empty',
@@ -1802,7 +2043,7 @@ export const STATE_COPY = {
     title: 'No job chosen yet',
     description: 'The job sets this.',
     primary: 'Choose a job',
-    where: '/lab/new, Target and Rules steps: Classes and Rules on confidence before a job is chosen (ENG-890)',
+    where: '/lab/new/money, Target and Rules steps: Classes and Rules on confidence before a job is chosen (ENG-890)',
   },
   'lab.composer.quote.failed': {
     status: 'error',
@@ -1811,7 +2052,7 @@ export const STATE_COPY = {
     title: 'The price didn’t load',
     description: 'Your choices are kept.',
     primary: 'Try again',
-    where: '/lab/new, Your run: the quote failed, in place of the price and checks',
+    where: '/lab/new/money, Your run: the quote failed, in place of the price and checks',
   },
   'lab.composer.quote.rate-limited': {
     status: 'error',
@@ -1829,7 +2070,7 @@ export const STATE_COPY = {
     title: 'This run can’t be priced',
     description: 'One of its settings isn’t accepted as it is; change your last choice.',
     primary: 'See your choices',
-    where: '/lab/new, Your run: the quote refused the draft as sent (422), in place of the price and checks; the same draft would only be refused again',
+    where: '/lab/new/money, Your run: the quote refused the draft as sent (422), in place of the price and checks; the same draft would only be refused again',
   },
   'lab.composer.quote.refused.too_many_variants': {
     status: 'error',
@@ -1838,7 +2079,7 @@ export const STATE_COPY = {
     title: 'Too many variants',
     description: 'Remove some of the values you compare to see the price and checks.',
     primary: 'Change values',
-    where: '/lab/new, Your run: the quote refused a draft that names more tests than can be listed (422), in place of the price and checks',
+    where: '/lab/new/money, Your run: the quote refused a draft that names more tests than can be listed (422), in place of the price and checks',
   },
   'lab.composer.pro': {
     status: 'locked',
@@ -1847,7 +2088,7 @@ export const STATE_COPY = {
     title: 'Start runs with Pro',
     description: 'The price, the checks and the run open with Pro.',
     primary: 'See plans',
-    where: '/lab/new where only a plan is missing (`research_plan_required`): Your run, over a made-up run block (components/model-lab/composer/RunPreview.tsx) in place of the price, checks and Run',
+    where: '/lab/new/money where only a plan is missing (`research_plan_required`): Your run, over a made-up run block (components/model-lab/composer/RunPreview.tsx) in place of the price, checks and Run',
   },
 
   'lab.composer.theses.failed': {
@@ -1857,7 +2098,7 @@ export const STATE_COPY = {
     title: 'Your theses didn’t load',
     description: 'A new thesis can still be chosen.',
     primary: 'Try again',
-    where: '/lab/new, Review of a prepared test: Thesis, when the reader’s theses failed to load',
+    where: '/lab/new/money, Review of a prepared test: Thesis, when the reader’s theses failed to load',
   },
   // A test handed over in a link (components/model-lab/LinkArrival.tsx), in the composer's place under the page's title.
   'lab.composer.link.second': {
@@ -1868,7 +2109,7 @@ export const STATE_COPY = {
     description: 'Opening it replaces {name}.',
     primary: 'Open new test',
     secondary: 'Keep current test',
-    where: '/lab/new?from=link, a second link opened in a tab that already holds a prepared test',
+    where: '/lab/new/money?from=link, a second link opened in a tab that already holds a prepared test',
   },
   'lab.composer.link.none': {
     status: 'empty',
@@ -1878,7 +2119,7 @@ export const STATE_COPY = {
     title: 'No prepared test here',
     description: 'Open its link again in this tab.',
     primary: 'Start blank',
-    where: '/lab/new?from=link when this tab holds no prepared test: already run, past its 12 hours, or another person’s',
+    where: '/lab/new/money?from=link when this tab holds no prepared test: already run, past its 12 hours, or another person’s',
   },
   'lab.composer.link.damaged': {
     status: 'error',
@@ -1889,7 +2130,7 @@ export const STATE_COPY = {
     description: 'Ask your AI for it again.',
     primary: 'Start blank',
     secondary: 'Keep current test',
-    where: '/lab/new?from=link when the platform refuses the link (409 link_damaged)',
+    where: '/lab/new/money?from=link when the platform refuses the link (409 link_damaged)',
   },
   'lab.composer.link.out-of-date': {
     status: 'error',
@@ -1900,7 +2141,7 @@ export const STATE_COPY = {
     description: 'Ask your AI to prepare it again.',
     primary: 'Start blank',
     secondary: 'Keep current test',
-    where: '/lab/new?from=link when the platform refuses the link (409 link_out_of_date)',
+    where: '/lab/new/money?from=link when the platform refuses the link (409 link_out_of_date)',
   },
   'lab.composer.link.unknown-symbol': {
     status: 'error',
@@ -1911,7 +2152,7 @@ export const STATE_COPY = {
     description: 'Ask your AI to prepare this test again.',
     primary: 'Start blank',
     secondary: 'Keep current test',
-    where: '/lab/new?from=link when the platform refuses the link (409 unknown_symbol)',
+    where: '/lab/new/money?from=link when the platform refuses the link (409 unknown_symbol)',
   },
   'lab.composer.link.too-many-tests': {
     status: 'error',
@@ -1922,7 +2163,7 @@ export const STATE_COPY = {
     description: 'Ask your AI to compare fewer values.',
     primary: 'Start blank',
     secondary: 'Keep current test',
-    where: '/lab/new?from=link when the platform refuses the link (409 too_many_tests)',
+    where: '/lab/new/money?from=link when the platform refuses the link (409 too_many_tests)',
   },
   'lab.composer.link.failed': {
     status: 'error',
@@ -1933,7 +2174,7 @@ export const STATE_COPY = {
     description: 'Its link is kept; try again {wait}.',
     primary: 'Try again',
     secondary: 'Start blank',
-    where: '/lab/new?from=link when opening the link failed or was answered with a wait',
+    where: '/lab/new/money?from=link when opening the link failed or was answered with a wait',
   },
   // Dialog: right after Run on a prepared test, before anything is sent. {name} is the price and its part of the balance.
   'lab.composer.run-confirm': {
@@ -1944,7 +2185,7 @@ export const STATE_COPY = {
     description: '{count} for {name}.',
     primary: 'Run test',
     secondary: 'Cancel',
-    where: '/lab/new, Review of a prepared test: right after Run test, before the run is sent',
+    where: '/lab/new/money, Review of a prepared test: right after Run test, before the run is sent',
   },
 
   // Dialog: right after Run, when the run was refused.
@@ -1955,7 +2196,7 @@ export const STATE_COPY = {
     title: 'Not enough allowance left',
     description: 'Nothing was charged; a smaller run may still fit.',
     primary: 'See plans',
-    where: '/lab/new: Run refused for the allowance (402), renewal date not known',
+    where: '/lab/new/money: Run refused for the allowance (402), renewal date not known',
   },
   'lab.composer.refused.quota.dated': {
     status: 'error',
@@ -1964,7 +2205,7 @@ export const STATE_COPY = {
     title: 'Not enough allowance left',
     description: 'Nothing was charged; a smaller run may fit, and your allowance renews {wait}.',
     primary: 'See plans',
-    where: '/lab/new: Run refused for the allowance (402), with the period end',
+    where: '/lab/new/money: Run refused for the allowance (402), with the period end',
   },
   'lab.composer.refused.internal_cap_exhausted': {
     status: 'error',
@@ -1973,7 +2214,7 @@ export const STATE_COPY = {
     title: 'Not enough left this month',
     description: 'Nothing was charged; a smaller run may still fit.',
     primary: 'Check the run',
-    where: '/lab/new: Run refused, the internal month has less left than this run costs (402)',
+    where: '/lab/new/money: Run refused, the internal month has less left than this run costs (402)',
   },
   'lab.composer.refused.storage_quota_exhausted': {
     status: 'error',
@@ -1982,7 +2223,7 @@ export const STATE_COPY = {
     title: 'Not enough free storage',
     description: 'Nothing was charged; fewer variants may fit, or delete runs and wait 30 days.',
     primary: 'Open your runs',
-    where: '/lab/new: Run refused, the results already stored leave too little space for its own (402)',
+    where: '/lab/new/money: Run refused, the results already stored leave too little space for its own (402)',
   },
   'lab.composer.refused.storage_held_by_runs': {
     status: 'error',
@@ -1991,7 +2232,7 @@ export const STATE_COPY = {
     title: 'Runs in progress hold the storage',
     description: 'Nothing was charged; fewer variants may fit, or wait for a run to end.',
     primary: 'Open your runs',
-    where: '/lab/new: Run refused, only the space kept for the runs in progress is in the way (402)',
+    where: '/lab/new/money: Run refused, only the space kept for the runs in progress is in the way (402)',
   },
   'lab.composer.refused.run_exceeds_storage': {
     status: 'error',
@@ -2000,7 +2241,7 @@ export const STATE_COPY = {
     title: 'This run is too large',
     description: 'Nothing was charged; compare fewer variants so its results can be stored.',
     primary: 'Check the run',
-    where: '/lab/new: Run refused, its results alone need more than the whole storage (402)',
+    where: '/lab/new/money: Run refused, its results alone need more than the whole storage (402)',
   },
   'lab.composer.refused.too_many_variants': {
     status: 'error',
@@ -2009,7 +2250,7 @@ export const STATE_COPY = {
     title: 'Too many variants',
     description: 'Nothing was charged; remove some of the values you compare.',
     primary: 'Check the run',
-    where: '/lab/new: Run refused, the draft names more tests than can be listed (422)',
+    where: '/lab/new/money: Run refused, the draft names more tests than can be listed (422)',
   },
   'lab.composer.refused.duplicate_variants': {
     status: 'error',
@@ -2018,7 +2259,7 @@ export const STATE_COPY = {
     title: 'Some variants repeat each other',
     description: 'Nothing was charged; remove the values that change nothing.',
     primary: 'Check the run',
-    where: '/lab/new: Run refused, two or more variants are the same test (422)',
+    where: '/lab/new/money: Run refused, two or more variants are the same test (422)',
   },
   'lab.composer.refused.forbidden': {
     status: 'error',
@@ -2027,7 +2268,7 @@ export const STATE_COPY = {
     title: 'Your account can’t start this run',
     description: 'Nothing was charged.',
     primary: 'Open your plan',
-    where: '/lab/new: Run refused (403)',
+    where: '/lab/new/money: Run refused (403)',
   },
   'lab.composer.refused.internal_research_permission_required': {
     status: 'error',
@@ -2036,7 +2277,7 @@ export const STATE_COPY = {
     title: 'Your role can’t start runs',
     description: 'Nothing was charged; ask an admin if you need to start runs.',
     primary: 'Open your runs',
-    where: '/lab/new: Run refused, the reader’s role on the internal plan does not start runs (403)',
+    where: '/lab/new/money: Run refused, the reader’s role on the internal plan does not start runs (403)',
   },
   'lab.composer.refused.research_plan_required': {
     status: 'error',
@@ -2045,7 +2286,7 @@ export const STATE_COPY = {
     title: 'This run needs a plan',
     description: 'Nothing was charged; your account has no plan that includes runs.',
     primary: 'See plans',
-    where: '/lab/new: Run refused, the subscription names no plan (403)',
+    where: '/lab/new/money: Run refused, the subscription names no plan (403)',
   },
   'lab.composer.refused.unavailable': {
     status: 'error',
@@ -2054,7 +2295,7 @@ export const STATE_COPY = {
     title: 'The run couldn’t start',
     description: 'Nothing was charged; try again {wait}.',
     primary: 'Try again',
-    where: '/lab/new: Run refused, Model Lab not ready to run it (503)',
+    where: '/lab/new/money: Run refused, Model Lab not ready to run it (503)',
   },
   'lab.composer.refused.rate-limited': {
     status: 'error',
@@ -2063,7 +2304,7 @@ export const STATE_COPY = {
     title: 'Too many runs at once',
     description: 'Nothing was charged; try again {wait}.',
     primary: 'Try again',
-    where: '/lab/new: Run refused, too many requests (429)',
+    where: '/lab/new/money: Run refused, too many requests (429)',
   },
   'lab.composer.refused.invalid': {
     status: 'error',
@@ -2072,7 +2313,7 @@ export const STATE_COPY = {
     title: 'This run can’t start as set',
     description: 'Nothing was charged; check the list in Your run.',
     primary: 'Check the run',
-    where: '/lab/new: Run refused, the draft does not pass (400, 422)',
+    where: '/lab/new/money: Run refused, the draft does not pass (400, 422)',
   },
   'lab.composer.refused.conflict': {
     status: 'error',
@@ -2081,7 +2322,7 @@ export const STATE_COPY = {
     title: 'This run changed',
     description: 'Nothing was charged; start it again to send this version.',
     primary: 'Start again',
-    where: '/lab/new: Run refused, the same submission key came with another draft (409)',
+    where: '/lab/new/money: Run refused, the same submission key came with another draft (409)',
   },
   'lab.composer.refused.not-found': {
     status: 'error',
@@ -2090,7 +2331,7 @@ export const STATE_COPY = {
     title: 'Thesis not in your Model Lab',
     description: 'Nothing was charged.',
     primary: 'Open theses',
-    where: '/lab/new (again, edit, reuse): Run refused, the thesis or run is gone (404)',
+    where: '/lab/new/money (again, edit, reuse): Run refused, the thesis or run is gone (404)',
   },
   'lab.composer.refused.not-found.prepared': {
     status: 'error',
@@ -2117,7 +2358,7 @@ export const STATE_COPY = {
     title: 'Sign in again to start',
     description: 'Nothing was charged.',
     primary: 'Sign in',
-    where: '/lab/new: Run refused, the session ended (401)',
+    where: '/lab/new/money: Run refused, the session ended (401)',
   },
   'lab.composer.refused.upstream': {
     status: 'error',
@@ -2126,7 +2367,7 @@ export const STATE_COPY = {
     title: 'No answer came back',
     description: 'Trying again won’t charge twice.',
     primary: 'Try again',
-    where: '/lab/new: Run sent, answer lost or unknown (the same key is sent again)',
+    where: '/lab/new/money: Run sent, answer lost or unknown (the same key is sent again)',
   },
   // FO-3 (the stepper, 2026-12-05): states of the composer drawn from the capabilities.
   'lab.composer.no-stock': {
@@ -2135,7 +2376,7 @@ export const STATE_COPY = {
     statusLabel: 'Empty',
     title: 'No stock chosen yet',
     primary: 'Add a stock',
-    where: '/lab/new, Stocks step, "One stock" with none chosen',
+    where: '/lab/new/money, Stocks step, "One stock" with none chosen',
   },
   'lab.composer.no-benchmark-symbol': {
     status: 'empty',
@@ -2143,7 +2384,7 @@ export const STATE_COPY = {
     statusLabel: 'Empty',
     title: 'No ticker picked yet',
     primary: 'Pick a ticker',
-    where: '/lab/new, Target step, benchmark "A ticker" with no symbol picked (ENG-833)',
+    where: '/lab/new/money, Target step, benchmark "A ticker" with no symbol picked (ENG-833)',
   },
   'lab.composer.unavailable': {
     status: 'error',
@@ -2153,7 +2394,7 @@ export const STATE_COPY = {
     title: 'New theses can’t start',
     description: 'The list of choices isn’t open yet.',
     primary: 'Open Lab home',
-    where: '/lab/new when the capabilities route answers 404 (an older platform): never a form without its choices',
+    where: '/lab/new/money when the capabilities route answers 404 (an older platform): never a form without its choices',
   },
   'lab.composer.signal-test': {
     status: 'error',
@@ -2164,7 +2405,7 @@ export const STATE_COPY = {
     description: 'The form builds a strategy, and a signal test has none.',
     primary: 'Open the thesis',
     secondary: 'New thesis',
-    where: '/lab/new from a signal test, or from a thesis that has only signal tests: never a strategy form in its place',
+    where: '/lab/new/money from a signal test, or from a thesis that has only signal tests: never a strategy form in its place',
   },
   // The composer starts from a run's settings; these say, above it, that it could not.
   'lab.composer.defaults.unread': {
@@ -2174,7 +2415,7 @@ export const STATE_COPY = {
     title: 'These are the default settings',
     description: 'The run’s own settings can’t be filled in.',
     primary: 'Open the run',
-    where: '/lab/new from a run (Test again, Change run, Edit thesis) whose settings cannot be read or no longer fit today’s choices',
+    where: '/lab/new/money from a run (Test again, Change run, Edit thesis) whose settings cannot be read or no longer fit today’s choices',
   },
   'lab.composer.defaults.no-run': {
     status: 'warning',
@@ -2183,7 +2424,7 @@ export const STATE_COPY = {
     title: 'These are the default settings',
     description: 'This thesis has no run to take settings from.',
     primary: 'Open the thesis',
-    where: '/lab/new?thesis=<id> for a thesis with no run to take the settings from',
+    where: '/lab/new/money?thesis=<id> for a thesis with no run to take the settings from',
   },
   // ENG-365: Composer6 "Rules on confidence" draws the reader's own last run of the job. Inline, in the chart's place.
   'lab.composer.rules.no-run': {
@@ -2193,7 +2434,7 @@ export const STATE_COPY = {
     title: 'No finished run of this job',
     description: 'Your last run’s daily confidence draws here.',
     primary: 'See your runs',
-    where: '/lab/new, Rules step: Rules on confidence when the reader has no completed run of the job (failed, cancelled or running runs do not count)',
+    where: '/lab/new/money, Rules step: Rules on confidence when the reader has no completed run of the job (failed, cancelled or running runs do not count)',
   },
   'lab.composer.rules.no-series': {
     status: 'empty',
@@ -2201,7 +2442,7 @@ export const STATE_COPY = {
     statusLabel: 'Empty',
     title: 'No confidence to draw',
     primary: 'See your runs',
-    where: '/lab/new, Rules step: Rules on confidence when the last run of the job has no series to draw (unavailable.rows, a failed variant, no permission); the reason is in data-rules-reason',
+    where: '/lab/new/money, Rules step: Rules on confidence when the last run of the job has no series to draw (unavailable.rows, a failed variant, no permission); the reason is in data-rules-reason',
   },
   'lab.composer.rules.expired': {
     status: 'empty',
@@ -2209,7 +2450,7 @@ export const STATE_COPY = {
     statusLabel: 'Empty',
     title: 'Your last run has expired',
     primary: 'See your runs',
-    where: '/lab/new, Rules step: Rules on confidence when the newest finished run of the job is past its 30 days of results',
+    where: '/lab/new/money, Rules step: Rules on confidence when the newest finished run of the job is past its 30 days of results',
   },
   'lab.composer.rules.failed': {
     status: 'error',
@@ -2217,7 +2458,7 @@ export const STATE_COPY = {
     statusLabel: 'Error',
     title: 'Your last run didn’t load',
     primary: 'Try again',
-    where: '/lab/new, Rules step: reading the last run of the job or its daily calls failed',
+    where: '/lab/new/money, Rules step: reading the last run of the job or its daily calls failed',
   },
   'lab.composer.universe.not-open': {
     status: 'warning',
@@ -2226,7 +2467,7 @@ export const STATE_COPY = {
     title: 'Can’t build this list',
     description: 'Pick stocks one by one in My list.',
     primary: 'Use My list',
-    where: '/lab/new, Stocks step: a rule kind picked while the resolver is not open (404)',
+    where: '/lab/new/money, Stocks step: a rule kind picked while the resolver is not open (404)',
   },
   'lab.composer.universe.failed': {
     status: 'error',
@@ -2235,7 +2476,7 @@ export const STATE_COPY = {
     title: 'The list didn’t load',
     description: 'Your other choices are kept.',
     primary: 'Try again',
-    where: '/lab/new, Stocks step: resolving a rule kind failed',
+    where: '/lab/new/money, Stocks step: resolving a rule kind failed',
   },
   // ---------- end of lab.composer.* (composer unit) ----------
 
