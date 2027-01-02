@@ -1163,7 +1163,7 @@ test('a file is passed on as it comes, with what the backend says of it, and a r
   read = 0; cut = true
   const half = await relay(() => new Response(body(), { headers }))
   await assert.rejects(half.response.arrayBuffer())
-  for (const [status, wait, words] of [[410, null, 'This file is no longer kept.'], [409, null, 'This file is not ready yet. Try again when the run has ended.'], [429, '5', 'You asked for too many files at once. Try again in 5 seconds.'], [503, '1', 'This file cannot be sent now. Try again in 1 second.'], [500, null, 'This file cannot be sent now. Try again in a minute.'], [404, null, 'This file does not exist.']]) {
+  for (const [status, wait, words] of [[410, null, 'This file is no longer kept.'], [409, null, 'This file is not there yet. It comes when the run ends with a result.'], [429, '5', 'You asked for too many files at once. Try again in 5 seconds.'], [503, '1', 'This file cannot be sent now. Try again in 1 second.'], [500, null, 'This file cannot be sent now. Try again in a minute.'], [404, null, 'This file does not exist.']]) {
     const { response: refused } = await relay(() => Response.json({ detail: 'private' }, { status, headers: wait ? { 'Retry-After': wait } : {} }))
     assert.deepEqual([refused.status, await refused.text(), refused.headers.get('Retry-After'), refused.headers.get('Content-Type')], [status, words, wait, 'text/plain; charset=utf-8'])
   }
@@ -1189,7 +1189,11 @@ test('a file of a question is asked for the account of the session, and a link g
   assert.deepEqual(await said(refuses(409, { reason: 'files_expired' })), [409, 'This file is no longer kept.', 1])
   assert.deepEqual(await said(refuses(409, { reason: 'source_withdrawn' })), [409, 'This file is not available: the source of its figures took back the right to share them.', 1])
   // A name that is no file, a reader without the feature and nobody at all: the backend hears nothing.
-  assert.deepEqual(await said({}, 'secrets.json'), [404, 'This file does not exist.', 0])
+  for (const name of ['secrets.json', 'question.json?account_id=other&x=', 'question.json#x', 'question.json%3Fx'])
+    assert.deepEqual(await said({}, name), [404, 'This file does not exist.', 0], name)
+  assert.deepEqual(await said({ status: 'closing' }), [403, 'Your account is closed. Open the site to see until when you can keep it.', 0])
+  const later = await ask({ accessReject: 503 })
+  assert.deepEqual([later.response.status, later.response.headers.get('Retry-After'), later.sent.length], [503, '17', 0])
   assert.deepEqual(await said({ features: {} }), [404, 'This file does not exist.', 0])
   assert.deepEqual(await said({ anonymous: true }), [401, 'Sign in again to get this file.', 0])
 })

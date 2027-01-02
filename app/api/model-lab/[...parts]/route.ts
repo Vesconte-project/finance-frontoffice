@@ -77,7 +77,11 @@ async function answer(request: NextRequest, parts: string[], body: unknown, sess
 async function questionFile(path: string): Promise<Response> {
   try {
     const access = await surfaceAccess('/api/model-lab/[...parts]')
-    if (access.state !== 'open') throw new PlatformError(access.signedOut ? 401 : access.state === 'closed' ? 404 : 503)
+    if (access.state !== 'open') {
+      if (access.signedOut) throw new PlatformError(401)
+      if (access.state === 'closed') throw access.closing ? new PlatformError(403, null, ACCOUNT_CLOSING) : new PlatformError(404)
+      throw new PlatformError(503, access.retryAfter)
+    }
     // The invented world of the tests has no files behind its list.
     if (!access.session) throw new PlatformError(404)
     return fileAnswer(await access.session.request(`${path}?account_id=${access.session.account.id}`))
@@ -88,7 +92,8 @@ async function questionFile(path: string): Promise<Response> {
 
 async function route(request: NextRequest, context: { params: Promise<{ parts: string[] }> }) {
   const { parts } = await context.params, file = `/model-lab/${parts.slice(1).join('/')}`
-  if (request.method === 'GET' && parts[0] === QUESTION && isFile(file)) return questionFile(file)
+  // A step is a name and nothing more: one that hides a query of its own could name another account.
+  if (request.method === 'GET' && parts[0] === QUESTION && isFile(file)) return parts.every((part) => /^[\w.-]+$/.test(part)) ? questionFile(file) : fileRefusal(new PlatformError(404))
   try {
     // Before the body is read: outside the feature this route does not exist.
     const access = await surfaceAccess('/api/model-lab/[...parts]')
