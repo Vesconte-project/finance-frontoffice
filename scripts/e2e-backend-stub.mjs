@@ -413,6 +413,8 @@ const searchRows = () => [
   ...instrumentProbabilitiesRows(),
   ...instrumentListedRows(),
 ]
+/** A ticker with fixtures of its own, or a fund of the list. finance-backend answers for its events, filings, payouts and multiples with no rows where it has none, never with a 404. */
+const isListing = (ticker) => isFixtureTicker(ticker) || searchRows().some(({ id, kind }) => kind === 'fund' && id === ticker)
 
 // Reads per ticker, for request budgets (`GET /__qa/calls?ticker=QAQ` returns and clears that
 // ticker's; `?instrument=` those of its /v1/instruments reads), as scripts/qa-ticker-backend.mjs keeps them. Per ticker, so parallel specs do not mix.
@@ -635,7 +637,7 @@ const server = createServer((request, response) => {
   // Synthetic ticker pages (QAS, QAM, QAL) for hero layout checks. Real symbols
   // stay unavailable, as before.
   const eventsRoute = path.match(/^\/v1\/tickers\/([^/]+)\/events$/)
-  if (eventsRoute && isFixtureTicker(decodeURIComponent(eventsRoute[1]))) {
+  if (eventsRoute && isListing(decodeURIComponent(eventsRoute[1]))) {
     send(response, 200, tickerEventsFixture(decodeURIComponent(eventsRoute[1])))
     return
   }
@@ -686,14 +688,14 @@ const server = createServer((request, response) => {
   }
 
   const metricsRoute = path.match(/^\/v1\/tickers\/([^/]+)\/market-metrics$/)
-  if (metricsRoute && isFixtureTicker(decodeURIComponent(metricsRoute[1]))) {
+  if (metricsRoute && isListing(decodeURIComponent(metricsRoute[1]))) {
     const ticker = decodeURIComponent(metricsRoute[1])
     sendTickerRead(response, url, 'market-metrics', ticker, tickerMarketMetricsFixture(ticker, url.searchParams.get('metric')))
     return
   }
 
   const disclosuresRoute = path.match(/^\/v1\/tickers\/([^/]+)\/disclosures$/)
-  if (disclosuresRoute && isFixtureTicker(decodeURIComponent(disclosuresRoute[1]))) {
+  if (disclosuresRoute && isListing(decodeURIComponent(disclosuresRoute[1]))) {
     send(response, 200, tickerDisclosuresFixture(decodeURIComponent(disclosuresRoute[1])))
     return
   }
@@ -705,7 +707,7 @@ const server = createServer((request, response) => {
   }
 
   const actionsRoute = path.match(/^\/v1\/tickers\/([^/]+)\/corporate-actions$/)
-  if (actionsRoute && isFixtureTicker(decodeURIComponent(actionsRoute[1]))) {
+  if (actionsRoute && isListing(decodeURIComponent(actionsRoute[1]))) {
     const ticker = decodeURIComponent(actionsRoute[1])
     sendTickerRead(response, url, 'corporate-actions', ticker, tickerCorporateActionsFixture(ticker))
     return
@@ -721,9 +723,9 @@ const server = createServer((request, response) => {
     return
   }
 
-  // Nothing is said of most funds of the list but their lists and prices.
+  // Nothing is said of most funds of the list but their lists and prices, and that they have no events, filings, payouts or multiples of their own.
   const silent = path.match(/^\/v1\/tickers\/([^/]+)\//)?.[1]
-  if (silent && !isFixtureTicker(decodeURIComponent(silent)) && searchRows().some(({ id, kind }) => kind === 'fund' && id === decodeURIComponent(silent))) {
+  if (silent && !isFixtureTicker(decodeURIComponent(silent)) && isListing(decodeURIComponent(silent))) {
     send(response, 404, { detail: 'not_found' })
     return
   }

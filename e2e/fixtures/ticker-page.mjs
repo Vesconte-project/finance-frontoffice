@@ -43,6 +43,7 @@ const FIXTURE_TICKERS = {
   // Revenue growth edge cases: a base of zero, a short fiscal year, a change of reporting currency.
   QAGX: { name: 'Qa Growth Edge Cases plc', price: 12.6, change: 0.1, changePercent: 0.8, marketCapText: '3400000000' },
   QAFLC: { name: 'Qa Large Companies ETF', price: 135.55, change: 0.57, changePercent: 0.42, marketCapText: null, assetType: 'etf' },
+  QAFLB: { name: 'Qa Long Bonds ETF', price: 92.4, change: 0.12, changePercent: 0.13, marketCapText: null, assetType: 'etf' },
   // In the search list, with no list of holdings: its page says what its source does of them (instrument-funds.mjs).
   QAFNL: { name: 'Qa Unlisted Holdings ETF', price: 41.2, change: 0.1, changePercent: 0.24, marketCapText: null, assetType: 'etf' },
   // A fund whose prices are in pence: what its page reads bar by bar is as the exchange quotes it.
