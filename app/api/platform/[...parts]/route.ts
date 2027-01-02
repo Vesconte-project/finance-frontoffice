@@ -2,13 +2,16 @@ import { auth } from '@clerk/nextjs/server'
 import { NextRequest, NextResponse } from 'next/server'
 import { isLockedDetail } from '@/lib/account/closing'
 import { modelLabMode } from '@/lib/model-lab/mode'
-import { AS_OF, createPlatformClient, fileHeaders, isAccountClosing, isReverificationHint, PlatformError } from '@/lib/platform-client'
+import { AS_OF, createPlatformClient, isAccountClosing, isFile, isReverificationHint, PlatformError } from '@/lib/platform-client'
 import { backendOriginHeaders } from '@/lib/backend-origin'
 import { parseToolRefusal } from '@/lib/assistant/tools-client'
+import { fileAnswer, fileRefusal } from '@/lib/file-answer'
 import { fromElsewhere } from '@/lib/own-page'
 
 export const runtime = 'nodejs'
 export const dynamic = 'force-dynamic'
+/** A file is sent through this function until its last byte. */
+export const maxDuration = 300
 
 /** Why the backend refuses to delete the account or something of the Lab, and to bring it back (finance-backend `app/removals`), by status. */
 const REMOVAL_REASONS: Readonly<Record<number, readonly unknown[]>> = {
@@ -41,6 +44,8 @@ async function proxy(request: NextRequest, context: { params: Promise<{ parts: s
   const { parts } = await context.params
   // On made-up data the Lab has no session and no backend: its own world answers for what it holds.
   const onFixtures = parts[0] === 'removals' && modelLabMode() === 'fixtures'
+  const ofFile = request.method === 'GET' && isFile('/' + parts.join('/'))
+  if (!session.userId && ofFile) return fileRefusal(new PlatformError(401))
   if (!session.userId && !onFixtures) return NextResponse.json({ error: 'Authentication required' }, { status: 401,
     headers: { 'Cache-Control': 'private, no-store' } })
   try {
@@ -72,10 +77,12 @@ async function proxy(request: NextRequest, context: { params: Promise<{ parts: s
       originHeaders: backendOriginHeaders })
     const upstream = await client(path, { method: request.method, body,
       idempotencyKey: request.headers.get('idempotency-key') || undefined })
+    if (isFile(path)) return fileAnswer(upstream)
     return new NextResponse(upstream.body, { status: upstream.status, headers: {
       'Content-Type': upstream.headers.get('content-type') || 'application/json',
-      'Cache-Control': 'private, no-store', [AS_OF]: String(began ?? Date.now()), ...fileHeaders(upstream.headers) } })
+      'Cache-Control': 'private, no-store', [AS_OF]: String(began ?? Date.now()) } })
   } catch (error) {
+    if (ofFile) return fileRefusal(error)
     const status = error instanceof PlatformError ? error.status : error instanceof SyntaxError ? 422 : 502
     const body = error instanceof PlatformError ? passedOn(error, parts[0]) : null
     return NextResponse.json(body ?? { error: 'Platform request refused or unavailable' }, { status,

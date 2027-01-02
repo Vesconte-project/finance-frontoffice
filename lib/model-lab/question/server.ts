@@ -14,8 +14,6 @@ import { QuestionError, queryText, questionApi, type QuestionApi, type Send } fr
 import type { Viewer } from '../contract'
 import type { Coins } from './types'
 
-const failure = (error: unknown) => error instanceof PlatformError ? new QuestionError(error.status, error.retryAfter, error.detail && typeof error.detail === 'object' ? (error.detail as Record<string, unknown>) : null) : new ModelLabError('upstream')
-
 /** The platform, on the session of the request. Nothing is renamed: the keys of a question are data. */
 function platformSend(session: PlatformSession): Send {
   const account = session.account.id
@@ -24,7 +22,8 @@ function platformSend(session: PlatformSession): Send {
       const response = await session.request(`/model-lab${path}${queryText(method === 'GET' ? { ...query, account_id: account } : query)}`, { method, ...(body ? { body: { account_id: account, ...body } } : {}), idempotencyKey: key })
       return await response.json()
     } catch (error) {
-      throw failure(error)
+      if (error instanceof PlatformError) throw new QuestionError(error.status, error.retryAfter, error.detail && typeof error.detail === 'object' ? (error.detail as Record<string, unknown>) : null)
+      throw new ModelLabError('upstream')
     }
   }
 }
@@ -35,15 +34,11 @@ export async function questionSend(session: PlatformSession | null): Promise<Sen
   return platformSend(session)
 }
 
-/** One file of an answer, as the platform sends it: its body is not read here. */
+/** One file of an answer, as the platform sends it: its body is not read here. A refusal is the platform's own (`lib/file-answer.ts`). */
 export async function questionFile(session: PlatformSession | null, testId: string, name: string): Promise<Response> {
   if (modelLabMode() === 'fixtures') return exampleFile(name)
-  if (!session) throw new ModelLabError('unavailable')
-  try {
-    return await session.request(`/model-lab/tests/${testId}/files/${name}${queryText({ account_id: session.account.id })}`)
-  } catch (error) {
-    throw failure(error)
-  }
+  if (!session) throw new PlatformError(503)
+  return session.request(`/model-lab/tests/${testId}/files/${name}${queryText({ account_id: session.account.id })}`)
 }
 
 export const coinsOf = (viewer: Viewer): Coins => (viewer.quota.remaining === null ? null : { remaining: viewer.quota.remaining, unit: viewer.quota.unit })

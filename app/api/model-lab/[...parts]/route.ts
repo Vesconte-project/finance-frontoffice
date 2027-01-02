@@ -6,13 +6,16 @@ import { openModelLab } from '@/lib/model-lab/server'
 import type { Method } from '@/lib/model-lab/question/api'
 import { asksForFile, bodyLimit, passQuestion } from '@/lib/model-lab/question/passage'
 import { questionFile, questionSend } from '@/lib/model-lab/question/server'
-import { fileHeaders } from '@/lib/platform-client'
+import { fileAnswer, fileRefusal } from '@/lib/file-answer'
+import { PlatformError } from '@/lib/platform-client'
 import type { PlatformSession } from '@/lib/platform-server'
 import { fromElsewhere } from '@/lib/own-page'
 import { openFeatures, surfaceAccess } from '@/lib/surface-access'
 
 export const runtime = 'nodejs'
 export const dynamic = 'force-dynamic'
+/** A file is sent through this function until its last byte. */
+export const maxDuration = 300
 
 const MAX_BODY_BYTES = 65536
 /** A question has its own passage: nothing in it is renamed, and it carries a whole question. */
@@ -70,7 +73,24 @@ async function answer(request: NextRequest, parts: string[], body: unknown, sess
   }
 }
 
+/** One file of an answer. A link opens it, so what comes is the file, or a sentence that says why there is none. */
+async function sendFile(testId: string, name: string): Promise<Response> {
+  try {
+    const access = await surfaceAccess('/api/model-lab/[...parts]')
+    if (access.state !== 'open') {
+      if (access.signedOut) throw new PlatformError(401)
+      if (access.state === 'closed') throw access.closing ? new PlatformError(403, null, ACCOUNT_CLOSING) : new PlatformError(404)
+      throw new PlatformError(503, access.retryAfter)
+    }
+    return fileAnswer(await questionFile(access.session, testId, name))
+  } catch (error) {
+    return fileRefusal(error)
+  }
+}
+
 async function route(request: NextRequest, context: { params: Promise<{ parts: string[] }> }) {
+  const { parts } = await context.params
+  if (parts[0] === QUESTION && asksForFile(request.method, parts)) return sendFile(parts[2], parts[4])
   try {
     // Before the path or the body is read: outside the feature this route does not exist.
     const access = await surfaceAccess('/api/model-lab/[...parts]')
@@ -83,13 +103,8 @@ async function route(request: NextRequest, context: { params: Promise<{ parts: s
       return failure(new ModelLabError('unavailable', access.retryAfter))
     }
     if (fromElsewhere(request)) return NextResponse.json({ error: 'Request refused.' }, { status: 403, headers: HEADERS })
-    const { parts } = await context.params
     const forQuestion = parts[0] === QUESTION
     const body = await readBody(request, forQuestion ? bodyLimit(parts) : MAX_BODY_BYTES)
-    if (forQuestion && asksForFile(request.method, parts)) {
-      const file = await questionFile(access.session, parts[2], parts[4])
-      return new NextResponse(file.body, { headers: { ...HEADERS, 'Content-Type': file.headers.get('Content-Type') ?? 'application/octet-stream', ...fileHeaders(file.headers) } })
-    }
     if (forQuestion) {
       const passed = await passQuestion(await questionSend(access.session), { method: request.method as Method, parts, query: request.nextUrl.searchParams, body, key: request.headers.get('idempotency-key') })
       return NextResponse.json(passed.body, { status: passed.status, headers: { ...HEADERS, ...(passed.retryAfter ? { 'Retry-After': String(passed.retryAfter) } : {}) } })

@@ -35,6 +35,7 @@ const built = createRequire(import.meta.url)
 const { standingRemoval } = built('../.test-build/lib/account/removals.js')
 const { readRemovals } = built('../.test-build/lib/removals.js')
 const ownPage = load('lib/own-page.ts', {}, {})
+const fileAnswers = platform => load('lib/file-answer.ts', { './platform-client': platform }, {})
 /** The Lab reads the backend, so its made-up worlds answer nothing here. */
 const labMode = { modelLabMode: () => 'backend' }
 
@@ -137,7 +138,7 @@ function setup(options = {}) {
   const research = load('lib/ai-research.ts', { 'server-only': {}, './personal-server': personal }, env, fetch)
   const next = { NextResponse: class extends Response { static json(body, init) { return Response.json(body, init) } } }
   const auth = { getViewerUserId: async () => options.anonymous ? null : 'user_synthetic001' }
-  const imports = { 'next/server': next, '@/lib/auth': auth, '@/lib/personal-server': personal, '@/lib/own-page': ownPage }
+  const imports = { 'next/server': next, '@/lib/auth': auth, '@/lib/personal-server': personal, '@/lib/file-answer': fileAnswers(platform), '@/lib/own-page': ownPage }
   const watch = load('app/api/watchlist/route.ts', { ...imports, '@/lib/watchlist': watchlist }, env, fetch)
   const ingest = load('lib/analytics-ingest.ts', {}, env, fetch)
   const analytics = load('app/api/analytics/event/route.ts', { ...imports, '@/lib/account/closing': closing, '@/lib/analytics-ingest': ingest,
@@ -1108,7 +1109,7 @@ test('the relay passes on only what the page acts on, and flattens the rest', as
     const platform = load('lib/platform-client.ts', { './retry-policy': load('lib/retry-policy.ts', {}), './account/closing': closing, './assistant/tool-names': load('lib/assistant/tool-names.ts', {}) }, {},
       async () => Response.json(body, { status, headers }))
     const route = load('app/api/platform/[...parts]/route.ts', { 'next/server': { NextResponse: class extends Response { static json(value, init) { return Response.json(value, init) } } },
-      '@/lib/own-page': ownPage, '@/lib/platform-client': platform, '@/lib/account/closing': closing, '@/lib/model-lab/mode': labMode, '@/lib/assistant/tools-client': toolsClient(platform), '@/lib/backend-origin': { backendOriginHeaders: async () => ({}) },
+      '@/lib/own-page': ownPage, '@/lib/file-answer': fileAnswers(platform), '@/lib/platform-client': platform, '@/lib/account/closing': closing, '@/lib/model-lab/mode': labMode, '@/lib/assistant/tools-client': toolsClient(platform), '@/lib/backend-origin': { backendOriginHeaders: async () => ({}) },
       '@clerk/nextjs/server': { auth: async () => ({ userId: 'user_synthetic001', getToken: async () => 'synthetic' }) } },
     { BACKEND_BASE_URL: 'https://backend.example.invalid' })
     const request = { method: 'POST', headers: new Headers(), nextUrl: new URL('https://example.invalid/'), body: null }
@@ -1148,7 +1149,7 @@ test('on made-up data the Lab’s world answers for what it holds, and only the 
     const platform = load('lib/platform-client.ts', { './retry-policy': load('lib/retry-policy.ts', {}), './account/closing': closing, './assistant/tool-names': load('lib/assistant/tool-names.ts', {}) }, {},
       async url => { sent.push(new URL(url).pathname); return Response.json({ from: 'backend' }) })
     const route = load('app/api/platform/[...parts]/route.ts', { 'next/server': { NextResponse: class extends Response { static json(value, init) { return Response.json(value, init) } } },
-      '@/lib/own-page': ownPage, '@/lib/platform-client': platform, '@/lib/account/closing': closing, '@/lib/assistant/tools-client': toolsClient(platform), '@/lib/backend-origin': { backendOriginHeaders: async () => ({}) },
+      '@/lib/own-page': ownPage, '@/lib/file-answer': fileAnswers(platform), '@/lib/platform-client': platform, '@/lib/account/closing': closing, '@/lib/assistant/tools-client': toolsClient(platform), '@/lib/backend-origin': { backendOriginHeaders: async () => ({}) },
       '@/lib/model-lab/mode': { modelLabMode: () => mode },
       '@/lib/model-lab/server': { answerFixtureRemoval: async (path, read) => { asked.push([Array.from(path), { ...read }]); return made() } },
       '@clerk/nextjs/server': { auth: async () => ({ userId, getToken: async () => (userId ? 'synthetic' : null) }) } },
@@ -1469,17 +1470,20 @@ test('a file goes through both local routes as it comes, and one that is cut is 
     const closing = load('lib/account/closing.ts', {})
     const platform = load('lib/platform-client.ts', { './retry-policy': load('lib/retry-policy.ts', {}), './account/closing': closing, './assistant/tool-names': load('lib/assistant/tool-names.ts', {}) }, {}, async () => file())
     const NextResponse = class extends Response { static json(value, init) { return Response.json(value, init) } }
-    const relay = load('app/api/platform/[...parts]/route.ts', { 'next/server': { NextResponse }, '@/lib/own-page': ownPage, '@/lib/platform-client': platform, '@/lib/account/closing': closing, '@/lib/model-lab/mode': labMode,
+    const relay = load('app/api/platform/[...parts]/route.ts', { 'next/server': { NextResponse }, '@/lib/own-page': ownPage, '@/lib/file-answer': fileAnswers(platform), '@/lib/platform-client': platform, '@/lib/account/closing': closing, '@/lib/model-lab/mode': labMode,
       '@/lib/assistant/tools-client': toolsClient(platform), '@/lib/backend-origin': { backendOriginHeaders: async () => ({}) }, '@clerk/nextjs/server': { auth: async () => ({ userId: 'user_synthetic001', getToken: async () => 'synthetic' }) } },
     { BACKEND_BASE_URL: 'https://backend.example.invalid' })
     const asked = []
-    const lab = load('app/api/model-lab/[...parts]/route.ts', { 'next/server': { NextResponse }, '@/lib/own-page': ownPage, '@/lib/platform-client': platform, '@/lib/account/closing': closing,
+    const lab = load('app/api/model-lab/[...parts]/route.ts', { 'next/server': { NextResponse }, '@/lib/own-page': ownPage, '@/lib/file-answer': fileAnswers(platform), '@/lib/platform-client': platform, '@/lib/account/closing': closing,
       '@/lib/surface-access': { surfaceAccess: async () => ({ state: 'open', session: 'the session' }) }, '@/lib/model-lab/contract': load('lib/model-lab/contract.ts', {}), '@/lib/model-lab/server': {}, '@/lib/model-lab/bff': {},
-      '@/lib/model-lab/question/passage': built('../.test-build/lib/model-lab/question/passage.js'), '@/lib/model-lab/question/server': { questionFile: async (...call) => { asked.push(call); return file() } } })
+      '@/lib/model-lab/question/passage': built('../.test-build/lib/model-lab/question/passage.js'), '@/lib/model-lab/question/server': { questionSend: async () => async () => assert.fail('asked'), questionFile: async (...call) => { asked.push(call); return file() } } })
     const request = { method: 'GET', headers: new Headers(), nextUrl: new URL(`https://example.invalid/?account_id=${id}`), body: null }
     const answers = [await relay.GET(request, { params: Promise.resolve({ parts: ['artifacts', id, 'content'] }) }), await lab.GET(request, { params: Promise.resolve({ parts: ['question', 'tests', id, 'files', 'cases.ndjson'] }) })]
     // The account of the address is not passed on: it is the session's.
     assert.deepEqual(asked, [['the session', id, 'cases.ndjson']])
+    // One that hides a query of its own in a step would name another account: it is no file, and is never asked for.
+    for (const parts of [[id, 'files', `cases.ndjson?account_id=${id}&x=`], [`${id}/answer?account_id=${id}&x=`, 'files', 'cases.ndjson']]) assert.equal((await lab.GET(request, { params: Promise.resolve({ parts: ['question', 'tests', ...parts] }) })).status, 404)
+    assert.equal(asked.length, 1)
     return answers
   }
   for (const answer of await through(() => new Response('{"at":1}\n', { headers: { ...sent, 'Content-Length': '9' } }))) {

@@ -188,7 +188,8 @@ export default function NativeComparison() {
         <div><h3 className="mb-3 font-medium">Execution events</h3><ol className="space-y-2">{evidence.value.events.map((event, i) => <li key={i}>{event.event_type.replaceAll('_', ' ')} · {new Date(event.created_at).toLocaleString()}</li>)}</ol></div>
         <div><h3 className="mb-3 font-medium">Artefacts</h3><ul className="space-y-4">{evidence.value.artifacts.map(artifact => <li key={artifact.id} className="space-y-2">
           <p>{artifact.kind.replaceAll('_', ' ')} · {artifact.size_bytes.toLocaleString()} bytes</p><p className="break-all text-xs">SHA-256: {artifact.sha256}</p>
-          <a className={buttonClass({ variant: 'secondary' })} href={`/api/platform/artifacts/${artifact.id}/content?account_id=${current.account.id}`} download>Download artefact</a>
+          {/* It saves itself as a file. In a tab of its own, one that does not come says why. */}
+          <a className={buttonClass({ variant: 'secondary' })} href={`/api/platform/artifacts/${artifact.id}/content?account_id=${current.account.id}`} target="_blank" rel="noreferrer">Download artefact</a>
         </li>)}</ul></div>
       </section>}
     </>}

@@ -120,7 +120,7 @@ export default function ResultActions({ of, version, canCompare }: Props) {
             {files === 'reading' ? <p className={styles.fine}>{RESULT.filesReading}</p> : files === 'failed' ? <p className={styles.fine}>{RESULT.filesFailed}</p> : (
                 <ul className={styles.files}>
                   {files.items.map((file) => (
-                    <li key={file.name}><a className={styles.quiet} href={fileHref(of.test_id, file.name)} download={file.name}>{FILE_WORDS[file.name] ?? file.name}</a><span className={styles.fine}>{fileText(file)}</span></li>
+                    <li key={file.name}>{/* The answer saves itself as a file. In a tab of its own, one that does not come says why. */}<a className={styles.quiet} href={fileHref(of.test_id, file.name)} target="_blank" rel="noreferrer">{FILE_WORDS[file.name] ?? file.name}</a><span className={styles.fine}>{fileText(file)}</span></li>
                   ))}
                   {files.left_out.map((file) => <li key={file.name}><span>{FILE_WORDS[file.name] ?? file.name}</span><span className={styles.fine}>{UNAVAILABLE_WORDS[file.code]}</span></li>)}
                 </ul>

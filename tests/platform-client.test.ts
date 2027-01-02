@@ -1,8 +1,9 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import {randomBytes} from 'node:crypto'
+import { fileAnswer, fileRefusal } from '../lib/file-answer'
 import { questionApi, type Send } from '../lib/model-lab/question/api'
-import { createPlatformClient, fileHeaders, isAccountClosing, isReverificationHint, PlatformError } from '../lib/platform-client'
+import { createPlatformClient, isAccountClosing, isReverificationHint, PlatformError } from '../lib/platform-client'
 
 test('native requests contain only a fresh session token and omit cookies', async () => {
   let count = 0
@@ -250,9 +251,18 @@ test('a file goes on for as long as it needs, and every other answer has its lim
   assert.equal(signals.length, before)
 })
 
-test('a local route says of a file what the backend said, and no length that its bytes do not have', () => {
-  const sent = { 'Content-Disposition': 'attachment; filename="answer.json"', 'Content-Length': '1083', 'X-Content-SHA256': 'aa', 'Set-Cookie': 'private' }
-  assert.deepEqual(fileHeaders(new Headers(sent)), { 'Content-Disposition': sent['Content-Disposition'], 'X-Content-Type-Options': 'nosniff', 'Content-Length': '1083', 'X-Content-SHA256': 'aa' })
-  assert.equal(fileHeaders(new Headers({ ...sent, 'Content-Encoding': 'gzip' }))['Content-Length'], undefined)
-  assert.deepEqual(fileHeaders(new Headers({ 'Content-Length': '12' })), {})
+test('a file goes on with what the backend said of it, and no length that its bytes do not have', async () => {
+  const sent = { 'Content-Type': 'application/json', 'Content-Disposition': 'attachment; filename="answer.json"', 'Content-Length': '1083', 'X-Content-SHA256': 'aa' }
+  const of = (headers: Record<string, string>) => Object.fromEntries(fileAnswer(new Response('{}', { headers })).headers)
+  assert.deepEqual(of({ ...sent, 'Server-Timing': 'private' }), { 'cache-control': 'private, no-store', 'content-disposition': sent['Content-Disposition'], 'content-length': '1083', 'content-type': 'application/json', 'x-content-sha256': 'aa', 'x-content-type-options': 'nosniff' })
+  assert.equal(of({ ...sent, 'Content-Encoding': 'gzip' })['content-length'], undefined)
+})
+
+test('a file that does not come says why, and when to ask again', async () => {
+  const said = async (error: unknown) => { const answer = fileRefusal(error); assert.match(answer.headers.get('Content-Type')!, /^text\/plain/); return [answer.status, await answer.text(), answer.headers.get('Retry-After')] }
+  assert.deepEqual(await said(new PlatformError(429, 10)), [429, 'You asked for too many files at once. Try again in 10 seconds.', '10'])
+  assert.deepEqual(await said(new PlatformError(503, 10)), [503, 'This file cannot be sent now. Try again in 10 seconds.', '10'])
+  assert.deepEqual(await said(new PlatformError(409, null, { reason: 'source_withdrawn' })), [409, 'This file is not available: the source of its figures took back the right to share them.', null])
+  assert.deepEqual(await said(new PlatformError(409, null, { reason: 'files_expired' })), [409, 'This file is no longer kept.', null])
+  assert.deepEqual(await said(Error('private')), [502, 'This file cannot be sent now. Try again in a minute.', null])
 })

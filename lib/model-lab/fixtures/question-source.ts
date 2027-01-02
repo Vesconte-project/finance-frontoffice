@@ -1,5 +1,6 @@
 import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
+import { PlatformError } from '../../platform-client'
 import { ModelLabError } from '../contract'
 import { QuestionError, type Send } from '../question/api'
 
@@ -95,7 +96,7 @@ const pattern = (route: string) => new RegExp(`^${route.replace(/^(?:GET|POST|PA
 
 /** One file of an answer. What it holds is no example of the contract, and nothing reads it. */
 export function exampleFile(name: string): Response {
-  if (!(example('files') as { items: readonly { name: string }[] }).items.some((file) => file.name === name)) throw new ModelLabError('not-found')
+  if (!(example('files') as { items: readonly { name: string }[] }).items.some((file) => file.name === name)) throw new PlatformError(404)
   return new Response(`{"example":"${name}"}\n`, { headers: { 'Content-Type': name.endsWith('.json') ? 'application/json' : 'application/x-ndjson', 'Content-Disposition': `attachment; filename="${name}"` } })
 }
 

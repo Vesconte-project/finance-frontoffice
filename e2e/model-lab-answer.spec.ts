@@ -124,7 +124,7 @@ test('keep, download, and a question that follows', async ({ page }) => {
   const files = page.locator('[data-files]')
   await expect(files).toContainText('393 lines')
   await expect(files).toContainText('1 KB')
-  const coming = page.waitForEvent('download')
+  const coming = page.waitForEvent('popup').then((tab) => tab.waitForEvent('download'))
   await files.getByRole('link', { name: 'Every case' }).click()
   const file = await coming
   expect(new URL(file.url()).pathname).toBe(`/api/model-lab/question/tests/${TEST.number}/files/cases.ndjson`)

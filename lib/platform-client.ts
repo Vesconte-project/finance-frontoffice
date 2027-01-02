@@ -56,16 +56,10 @@ const reads = new RegExp(`^/(?:me|accounts/${uuid}/access|research/jobs(?:/${uui
 const writes = new RegExp(`^/(?:billing/(?:checkout|portal)|research/jobs(?:/${uuid}/cancel)?|watchlist|removals(?:/${uuid}/undo)?|ai/(?:tools/(?:${TOOL_NAMES.join('|')})|connections/${uuid}/(?:block|allow))|model-lab/(?:quotes|drafts/open|runs|alerts/read|universes/resolve|models/${uuid}-v[0-9]{3}/(?:propose|withdraw)|runs/${uuid}/cancel|tests/${uuid}/variants/v[0-9]{3}/(?:keep|holdout/open)|theses/${uuid}/share|ask|data-asked-for|questions/${uuid}/share|tests/${uuid}/(?:keep|final-test)))$`)
 const patches = new RegExp(`^/model-lab/questions/${uuid}$`)
 /** What answers with a file, in pieces: it may take longer than any other answer. */
-const file = new RegExp(`^/(?:artifacts/${uuid}/content|model-lab/tests/${uuid}/files/.+)$`)
+const files = new RegExp(`^/(?:artifacts/${uuid}/content|model-lab/tests/${uuid}/files/.+)$`)
+/** Whether a path answers the bytes of a file. */
+export const isFile = (path: string): boolean => files.test(path.split('?')[0])
 const finalTest = new RegExp(`^/model-lab/tests/${uuid}/final-test$`)
-
-/** What a local route says of a file that it passes on: what the backend said, and never a length that the bytes do not have. */
-export function fileHeaders(from: Headers): Record<string, string> {
-  const said = from.get('Content-Disposition')
-  if (!said) return {}
-  const length = from.get('Content-Encoding') ? null : from.get('Content-Length'), hash = from.get('X-Content-SHA256')
-  return { 'Content-Disposition': said, 'X-Content-Type-Options': 'nosniff', ...(length ? { 'Content-Length': length } : {}), ...(hash ? { 'X-Content-SHA256': hash } : {}) }
-}
 
 export function createPlatformClient({ baseUrl, getToken, fetcher = fetch, originHeaders }: Options) {
   let base: string
@@ -99,7 +93,7 @@ export function createPlatformClient({ baseUrl, getToken, fetcher = fetch, origi
       if (options.idempotencyKey) headers['Idempotency-Key'] = options.idempotencyKey
       let response: Response
       // Of a file the limit is on the time until it begins: what goes out after that can take as long as it needs.
-      const late = file.test(route) ? new AbortController() : null
+      const late = files.test(route) ? new AbortController() : null
       const limit = late && setTimeout(() => late.abort(), 35000)
       try {
         response = await fetcher(`${base}${prefix}${path}`, {
