@@ -296,7 +296,7 @@ test('a failed events load offers Try again and recovers', async ({ page }) => {
 })
 
 for (const viewport of [{ width: 1440, height: 900 }, { width: 390, height: 844 }]) {
-  test(`an event on the chart says its kind, its moment and its title, and no move of the price (${viewport.width}px)`, async ({ page }) => {
+  test(`an event on the chart says its kind, its moment and its title, and the move of its session (${viewport.width}px)`, async ({ page }) => {
     await page.setViewportSize(viewport)
     const { errors, watchConsole } = trackErrors(page)
     const { dialog } = await openExpandedChart(page, watchConsole)
@@ -312,7 +312,9 @@ for (const viewport of [{ width: 1440, height: 900 }, { width: 390, height: 844 
     await dialog.getByRole('button', { name: 'Previous event' }).click()
     await expect(said).toHaveText('ResultsJul 30, 2026 · 16:30, New York time')
     await expect(card).toContainText('Results for 2026Q3')
-    await expect(card).toContainText('20:30 UTC · hour given by the source · read on Jul 30, 2026')
+    await expect(card).toContainText('After the close')
+    await expect(card).toContainText('−10.0% close of Jul 30 to close of Jul 31')
+    await expect(card).toContainText('20:30 UTC · XNYS · hour given by the source · read on Jul 30, 2026')
     expect(errors).toEqual([])
   })
 }
