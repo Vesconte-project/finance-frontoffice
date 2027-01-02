@@ -363,7 +363,7 @@ export const RESULT = {
  
   restStays: 'The numbers of the answer stay.',
   tryAgain: 'Try again', cancel: 'Cancel', close: 'Close', save: 'Save', newName: 'Name of the question', renameTitle: 'Rename the question', renameFailed: 'The name was not saved. Press Save again.',
-  filesTitle: 'Download the files', filesReading: 'Reading the files.', filesFailed: 'The files did not load.', filesMinute: 'Each link stays open for 1 minute.',
+  filesTitle: 'Download the files', filesReading: 'Reading the files.', filesFailed: 'The files did not load.',
 } as const
 
 /** `Mar 1990 to Nov 2022`. */

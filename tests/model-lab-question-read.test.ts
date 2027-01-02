@@ -46,7 +46,7 @@ test('every example of the contract is read, whole and unchanged', () => {
 test('the examples are the files of the contract, with the fields as the backend sends them now, and three states of its next version', () => {
   const all = createHash('sha256')
   for (const file of readdirSync(FOLDER).sort()) all.update(file).update(readFileSync(join(FOLDER, file)))
-  assert.equal(all.digest('hex'), 'b8e41f3bed17a355e8f682a573e58ceb48aadadb38b96be5e85efc82236b5ce8')
+  assert.equal(all.digest('hex'), '6d10b895e633ac118596cb2d7b50d09babaa184e69da13bf697147cfc547682f')
 })
 
 test('a code or a unit that the page does not know is refused, and so is a missing field or one of a wrong kind', () => {

@@ -60,7 +60,6 @@ export default function ResultActions({ of, version, canCompare }: Props) {
     setShared(now)
     return now ? RESULT.sharedSaid : RESULT.unsharedSaid
   })
-  // The addresses end after a minute, so they are asked for at the press.
   function readFiles() {
     setFiles('reading')
     question.files(of.test_id).then(setFiles, () => setFiles('failed'))
@@ -119,15 +118,13 @@ export default function ResultActions({ of, version, canCompare }: Props) {
           <h2 id={`${id}-files`} className="text-card-title pr-10">{RESULT.filesTitle}</h2>
           <div aria-live="polite" className="py-3">
             {files === 'reading' ? <p className={styles.fine}>{RESULT.filesReading}</p> : files === 'failed' ? <p className={styles.fine}>{RESULT.filesFailed}</p> : (
-              <>
-                <p className={styles.fine}>{RESULT.filesMinute}</p>
-                <ul className={`${styles.files} mt-3`}>
+                <ul className={styles.files}>
                   {files.items.map((file) => (
-                    <li key={file.name}><a className={styles.quiet} href={file.url} download={file.name} rel="noreferrer">{FILE_WORDS[file.name] ?? file.name}</a><span className={styles.fine}>{sizeText(file.bytes)}</span></li>
+                    <li key={file.name}>{/* The answer saves itself as a file. In a tab of its own, one that does not come can say why. */}
+                      <a className={styles.quiet} href={`/api/model-lab/question/tests/${of.test_id}/files/${file.name}`} target="_blank" rel="noreferrer">{FILE_WORDS[file.name] ?? file.name}</a>{file.bytes === null ? null : <span className={styles.fine}>{sizeText(file.bytes)}</span>}</li>
                   ))}
                   {files.left_out.map((file) => <li key={file.name}><span>{FILE_WORDS[file.name] ?? file.name}</span><span className={styles.fine}>{UNAVAILABLE_WORDS[file.code]}</span></li>)}
                 </ul>
-              </>
             )}
           </div>
           <div className="flex flex-wrap gap-2">

@@ -120,7 +120,7 @@ test('keep, download, and a question that follows', async ({ page }) => {
   await expect(page.getByRole('button', { name: 'Kept', exact: true })).toHaveAttribute('aria-pressed', 'true')
   await page.getByRole('button', { name: 'More', exact: true }).click()
   await page.getByRole('menuitem', { name: 'Download' }).click()
-  await expect(page.getByRole('link', { name: 'Every case' })).toHaveAttribute('href', 'https://files.example/cases.ndjson')
+  await expect(page.getByRole('link', { name: 'Every case' })).toHaveAttribute('href', `/api/model-lab/question/tests/${TEST.number}/files/cases.ndjson`)
   await page.keyboard.press('Escape')
   await expect(page.getByRole('button', { name: 'More', exact: true })).toBeFocused()
   // The Ask page opens with the same move, and nothing of the question is in its address.

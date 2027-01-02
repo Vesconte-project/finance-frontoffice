@@ -31,7 +31,7 @@ const IN_PERSON: Readonly<Record<string, [marks: number, what: string]>> = {
   'components/model-lab/run/HoldOutRunning.tsx': [1, 'cancels a hold-out'],
   'components/model-lab/run/KeepVariant.tsx': [1, 'keeps a variant'],
   'components/model-lab/thesis/ShareWithAdmins.tsx': [1, 'shares a thesis'],
-  'components/research/NativeComparison.tsx': [4, 'subscribes, opens the subscription, cancels a comparison, downloads'],
+  'components/research/NativeComparison.tsx': [3, 'subscribes, opens the subscription, cancels a comparison'],
   'components/watched/OpenCompany.tsx': [1, 'takes the company out of the watchlist'],
 }
 /**

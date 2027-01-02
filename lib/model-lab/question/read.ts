@@ -331,9 +331,9 @@ export const readCases: typeof cases = (v, at) => {
   for (const row of read.rows) for (const key of Object.keys(row)) if (!keys.has(key)) refuse(`${at}.rows.${key}`, 'has no column')
   return read
 }
-/** `GET /tests/{test_id}/files`. */
+/** `GET /tests/{test_id}/files`. The lines of a `.ndjson` are opened on their way, so nobody knows how long it is before it came. */
 export const readFiles = obj({
-  items: list(obj({ name: str, rows: optionalNum, bytes: num, sha256: str, url: str, url_ends_at: moment })), left_out: list(obj({ name: str, code: oneOf(['source_withdrawn', 'files_expired']) })), expire_at: orNull(moment),
+  items: list(obj({ name: str, rows: optionalNum, bytes: orNull(num), sha256: orNull(str) })), left_out: list(obj({ name: str, code: oneOf(['source_withdrawn', 'files_expired']) })), expire_at: orNull(moment),
 })
 /** `GET /questions/{question_id}`. */
 export const readQuestion = obj({ id: uuid, title: str, said: str, short_name: str, created_at: moment, shared_at: orNull(moment), kept_at: orNull(moment), can: list(oneOf(CAN)), tries: obj(triesTable) })

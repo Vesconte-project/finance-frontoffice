@@ -23,7 +23,7 @@ function codeOf(file) {
 
 function load(file, imports, env, fetch, globals = {}) {
   const exports = {}
-  runInNewContext(codeOf(file), { exports, process: { env }, fetch, AbortSignal, TextEncoder, TextDecoder,
+  runInNewContext(codeOf(file), { exports, process: { env }, fetch, AbortSignal, AbortController, TextEncoder, TextDecoder,
     URL, URLSearchParams, Response, Request, Headers, ReadableStream, Date, SyntaxError, Buffer, setTimeout, clearTimeout, ...globals,
     require(name) { assert.ok(Object.hasOwn(imports, name), `Unexpected import: ${name}`); return imports[name] },
   }, { filename: file })
@@ -85,6 +85,7 @@ function setup(options = {}) {
     assert.equal(parsed.searchParams.get('account_id'), account)
     if (options.reject) return Response.json({ detail: 'private upstream text' },
       { status: options.reject, headers: { 'Retry-After': '17' } })
+    if (parsed.pathname.includes('/files/')) return options.file(parsed.pathname)
     if (init.body) {
       const body = JSON.parse(init.body)
       for (const key of ['userId', 'user_id', 'owner_user_id', 'anonymous_id', 'session_id']) assert.equal(body[key], undefined)
@@ -144,7 +145,7 @@ function setup(options = {}) {
     '@/lib/measurement': { BROWSER_MEASUREMENT: options.measured ?? false },
     '@/lib/observability/vercel-log': { logTelemetryEvent: event => logs.push(event) } }, env, fetch)
   const opened = [], asked = []
-  const lab = load('app/api/model-lab/[...parts]/route.ts', { ...imports, '@/lib/surface-access': surface, '@/lib/account/closing': closing,
+  const lab = load('app/api/model-lab/[...parts]/route.ts', { '@/lib/file-answer': load('lib/file-answer.ts', { './platform-client': platform }), ...imports, '@/lib/surface-access': surface, '@/lib/account/closing': closing, '@/lib/platform-client': platform,
     '@/lib/model-lab/contract': load('lib/model-lab/contract.ts', {}, env, fetch),
     '@/lib/model-lab/server': { openModelLab: async session => { opened.push(session); return { source: {} } } },
     '@/lib/model-lab/bff': { handleModelLabRequest: async () => options.labAnswer ?? { status: 200, body: { ok: true } } },
@@ -176,7 +177,7 @@ function setup(options = {}) {
   const { default: watchlistPage } = load('app/(app)/dashboard/watchlist/page.tsx', watchlistImports, env, fetch)
   const navigation = load('app/api/navigation/route.ts', { ...imports,
     '@/lib/navigation': { openFeatureLinks: () => surface.openLinks([{ label: 'Gated', href: '/gated' }]) } }, env, fetch)
-  const relay = load('app/api/platform/[...parts]/route.ts', { ...imports, '@/lib/platform-client': platform, '@/lib/account/closing': closing, '@/lib/model-lab/mode': labMode,
+  const relay = load('app/api/platform/[...parts]/route.ts', { '@/lib/file-answer': load('lib/file-answer.ts', { './platform-client': platform }), ...imports, '@/lib/platform-client': platform, '@/lib/account/closing': closing, '@/lib/model-lab/mode': labMode,
     '@/lib/assistant/tools-client': toolsClient(platform),
     '@/lib/backend-origin': { backendOriginHeaders: async () => ({}) },
     '@clerk/nextjs/server': { auth: async () => ({ userId: 'user_synthetic001', getToken: async () => token }) } }, env, fetch)
@@ -1107,7 +1108,7 @@ test('the relay passes on only what the page acts on, and flattens the rest', as
     const closing = load('lib/account/closing.ts', {})
     const platform = load('lib/platform-client.ts', { './retry-policy': load('lib/retry-policy.ts', {}), './account/closing': closing, './assistant/tool-names': load('lib/assistant/tool-names.ts', {}) }, {},
       async () => Response.json(body, { status, headers }))
-    const route = load('app/api/platform/[...parts]/route.ts', { 'next/server': { NextResponse: class extends Response { static json(value, init) { return Response.json(value, init) } } },
+    const route = load('app/api/platform/[...parts]/route.ts', { '@/lib/file-answer': load('lib/file-answer.ts', { './platform-client': platform }), 'next/server': { NextResponse: class extends Response { static json(value, init) { return Response.json(value, init) } } },
       '@/lib/own-page': ownPage, '@/lib/platform-client': platform, '@/lib/account/closing': closing, '@/lib/model-lab/mode': labMode, '@/lib/assistant/tools-client': toolsClient(platform), '@/lib/backend-origin': { backendOriginHeaders: async () => ({}) },
       '@clerk/nextjs/server': { auth: async () => ({ userId: 'user_synthetic001', getToken: async () => 'synthetic' }) } },
     { BACKEND_BASE_URL: 'https://backend.example.invalid' })
@@ -1140,6 +1141,63 @@ test('the relay passes on only what the page acts on, and flattens the rest', as
   ]) assert.deepEqual(await relay(status, body, parts), [status, FLAT, null], JSON.stringify([status, body, parts]))
 })
 
+test('a file is passed on as it comes, with what the backend says of it, and a refusal is a sentence', async () => {
+  const id = randomUUID(), parts = ['artifacts', id, 'content']
+  const relay = async (answer, userId = 'user_synthetic001') => {
+    const closing = load('lib/account/closing.ts', {}), timers = []
+    const platform = load('lib/platform-client.ts', { './retry-policy': load('lib/retry-policy.ts', {}), './account/closing': closing, './assistant/tool-names': load('lib/assistant/tool-names.ts', {}) }, {}, async (url, { signal }) => { timers.push(signal, String(url)); return answer() })
+    const route = load('app/api/platform/[...parts]/route.ts', { '@/lib/file-answer': load('lib/file-answer.ts', { './platform-client': platform }), 'next/server': { NextResponse: class extends Response { static json(value, init) { return Response.json(value, init) } } },
+      '@/lib/own-page': ownPage, '@/lib/platform-client': platform, '@/lib/account/closing': closing, '@/lib/model-lab/mode': labMode, '@/lib/assistant/tools-client': toolsClient(platform), '@/lib/backend-origin': { backendOriginHeaders: async () => ({}) },
+      '@clerk/nextjs/server': { auth: async () => ({ userId, getToken: async () => 'synthetic' }) } }, { BACKEND_BASE_URL: 'https://backend.example.invalid' })
+    return { response: await route.GET({ method: 'GET', headers: new Headers(), nextUrl: new URL(`https://example.invalid/?account_id=${id}`), body: null }, { params: Promise.resolve({ parts }) }), timers }
+  }
+  let read = 0, cut = false
+  const body = () => new ReadableStream({ pull(controller) { read += 1; if (read === 3 && cut) controller.error(new Error('cut')); else if (read === 3) controller.close(); else controller.enqueue(new Uint8Array([read])) } }, { highWaterMark: 0 })
+  const headers = { 'Content-Type': 'application/zip', 'Content-Length': '2', 'Content-Disposition': 'attachment; filename="run.zip"', 'X-Content-SHA256': 'ab', 'X-Private': 'no' }
+  const { response, timers } = await relay(() => new Response(body(), { headers }))
+  assert.equal(read, 0, 'nothing of it is read before the browser asks')
+  assert.deepEqual([...Object.keys(headers)].map((name) => response.headers.get(name)), ['application/zip', '2', 'attachment; filename="run.zip"', 'ab', null])
+  assert.equal(timers[1], `https://backend.example.invalid/v1/artifacts/${id}/content?account_id=${id}`)
+  assert.deepEqual([...new Uint8Array(await response.arrayBuffer())], [1, 2])
+  // A file that is cut on its way is an error here too, never a short file.
+  read = 0; cut = true
+  const half = await relay(() => new Response(body(), { headers }))
+  await assert.rejects(half.response.arrayBuffer())
+  for (const [status, wait, words] of [[410, null, 'This file is no longer kept.'], [409, null, 'This file is not there yet. It comes when the run ends with a result.'], [429, '5', 'You asked for too many files at once. Try again in 5 seconds.'], [503, '1', 'This file cannot be sent now. Try again in 1 second.'], [500, null, 'This file cannot be sent now. Try again in a minute.'], [404, null, 'This file does not exist.']]) {
+    const { response: refused } = await relay(() => Response.json({ detail: 'private' }, { status, headers: wait ? { 'Retry-After': wait } : {} }))
+    assert.deepEqual([refused.status, await refused.text(), refused.headers.get('Retry-After'), refused.headers.get('Content-Type')], [status, words, wait, 'text/plain; charset=utf-8'])
+  }
+  // Nobody is signed in: the tab that the link opened says so in words too, and the backend hears nothing.
+  const nobody = await relay(() => assert.fail('asked'), null)
+  assert.deepEqual([nobody.response.status, await nobody.response.text(), nobody.response.headers.get('X-Content-Type-Options')], [401, 'Sign in again to get this file.', 'nosniff'])
+})
+
+test('a file of a question is asked for the account of the session, and a link gets a file or a sentence', async () => {
+  const id = randomUUID(), open = { features: authorized }
+  const ask = async (options, name = 'cases.ndjson') => {
+    const c = setup({ ...open, ...options }), parts = ['question', 'tests', id, 'files', name]
+    const response = await c.lab.GET({ method: 'GET', headers: new Headers(), nextUrl: new URL(`https://example.invalid/api/model-lab/${parts.join('/')}?account_id=other`) }, { params: Promise.resolve({ parts }) })
+    return { response, sent: c.calls.filter(({ url }) => String(url).includes('/files/')).map(({ url }) => String(url)), account: c.account }
+  }
+  const came = await ask({ file: () => new Response('{"a":1}\n', { headers: { 'Content-Type': 'application/x-ndjson', 'Content-Disposition': 'attachment; filename="cases.ndjson"', 'X-Private': 'no' } }) })
+  // The account that the browser names is never sent on.
+  assert.deepEqual(came.sent.map((url) => new URL(url).search), [`?account_id=${came.account}`])
+  assert.deepEqual([came.response.status, await came.response.text(), ...['Content-Type', 'Content-Disposition', 'X-Content-Type-Options', 'X-Private'].map((name) => came.response.headers.get(name))],
+    [200, '{"a":1}\n', 'application/x-ndjson', 'attachment; filename="cases.ndjson"', 'nosniff', null])
+  const said = async (options, ...more) => { const { response, sent } = await ask(options, ...more); return [response.status, await response.text(), sent.length] }
+  const refuses = (status, detail) => ({ file: () => Response.json({ detail }, { status }) })
+  assert.deepEqual(await said(refuses(409, { reason: 'files_expired' })), [409, 'This file is no longer kept.', 1])
+  assert.deepEqual(await said(refuses(409, { reason: 'source_withdrawn' })), [409, 'This file is not available: the source of its figures took back the right to share them.', 1])
+  // A name that is no file, a reader without the feature and nobody at all: the backend hears nothing.
+  for (const name of ['secrets.json', 'question.json?account_id=other&x=', 'question.json#x', 'question.json%3Fx'])
+    assert.deepEqual(await said({}, name), [404, 'This file does not exist.', 0], name)
+  assert.deepEqual(await said({ status: 'closing' }), [403, 'Your account is closed. Open the site to see until when you can keep it.', 0])
+  const later = await ask({ accessReject: 503 })
+  assert.deepEqual([later.response.status, later.response.headers.get('Retry-After'), later.sent.length], [503, '17', 0])
+  assert.deepEqual(await said({ features: {} }), [404, 'This file does not exist.', 0])
+  assert.deepEqual(await said({ anonymous: true }), [401, 'Sign in again to get this file.', 0])
+})
+
 test('on made-up data the Lab’s world answers for what it holds, and only the backend for the rest', async () => {
   const id = randomUUID()
   const relay = async (mode, userId, made, parts = ['removals'], body = { kind: 'run', id }, site = 'same-origin') => {
@@ -1147,7 +1205,7 @@ test('on made-up data the Lab’s world answers for what it holds, and only the 
     const closing = load('lib/account/closing.ts', {})
     const platform = load('lib/platform-client.ts', { './retry-policy': load('lib/retry-policy.ts', {}), './account/closing': closing, './assistant/tool-names': load('lib/assistant/tool-names.ts', {}) }, {},
       async url => { sent.push(new URL(url).pathname); return Response.json({ from: 'backend' }) })
-    const route = load('app/api/platform/[...parts]/route.ts', { 'next/server': { NextResponse: class extends Response { static json(value, init) { return Response.json(value, init) } } },
+    const route = load('app/api/platform/[...parts]/route.ts', { '@/lib/file-answer': load('lib/file-answer.ts', { './platform-client': platform }), 'next/server': { NextResponse: class extends Response { static json(value, init) { return Response.json(value, init) } } },
       '@/lib/own-page': ownPage, '@/lib/platform-client': platform, '@/lib/account/closing': closing, '@/lib/assistant/tools-client': toolsClient(platform), '@/lib/backend-origin': { backendOriginHeaders: async () => ({}) },
       '@/lib/model-lab/mode': { modelLabMode: () => mode },
       '@/lib/model-lab/server': { answerFixtureRemoval: async (path, read) => { asked.push([Array.from(path), { ...read }]); return made() } },
