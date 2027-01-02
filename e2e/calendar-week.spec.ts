@@ -272,7 +272,7 @@ test('releases and meetings have their name, and say when once they are opened',
     const row = (name: string) => calendar.getByRole('button', { name, exact: true }).filter({ visible: true })
     if (width < 1024) await calendar.getByRole('button', { name: /^Thursday, / }).click()
     // The list says who, never when.
-    for (const name of ['Economic release: Synthetic labour release', 'Economic release: Synthetic growth report', 'Economic release: Synthetic growth report, full figures', 'Central bank meeting: Synthetic Central Bank of the Northern Islands']) await expect(row(name)).toBeVisible()
+    for (const name of ['Economic release: Synthetic labour release New day', 'Economic release: Synthetic growth report', 'Economic release: Synthetic growth report, full figures', 'Central bank meeting: Synthetic Central Bank of the Northern Islands']) await expect(row(name)).toBeVisible()
     await expect(calendar.getByText(/New York time|Stockholm time/)).toHaveCount(0)
     // A long name takes another line. It is never cut: the end is what tells the full figures from the first estimate.
     for (const name of await calendar.getByText(/^Synthetic (growth report, full figures|Central Bank of the Northern Islands)$/).filter({ visible: true }).all()) expect(await name.evaluate((node) => node.scrollWidth - node.clientWidth)).toBeLessThanOrEqual(0)
@@ -281,6 +281,11 @@ test('releases and meetings have their name, and say when once they are opened',
     await row('Central bank meeting: Synthetic Central Bank of the Northern Islands').press('Enter')
     await expect(calendar.getByText(/^Central bank meeting · [A-Z][a-z]{2} \d{1,2}, 20\d\d · 09:30, Stockholm time · the day may still move$/)).toBeVisible()
     await expect(calendar.getByText(/^0[78]:30 UTC · hour given by the source · read on /)).toBeVisible()
+    // Only one that was opened says from which day.
+    await expect(calendar.getByText(/Now 7 days later/)).toHaveCount(0)
+    await row('Economic release: Synthetic labour release New day').click()
+    await expect(calendar.locator('[data-event-change]').filter({ visible: true })).toHaveText(/^Now 7 days later: it was [A-Z][a-z]{2} \d{1,2}, 20\d\d\. We saw the change on [A-Z][a-z]{2} \d{1,2}, 20\d\d$/)
+    await fits(page, width)
     await row('Economic release: Synthetic growth report, full figures').click()
     await expect(calendar.getByText(/^Economic release · .+ · 08:30, New York time$/)).toBeVisible()
     await expect(calendar.getByRole('link', { name: 'Open company' })).toHaveCount(0)

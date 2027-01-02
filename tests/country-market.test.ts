@@ -305,7 +305,7 @@ test('beside a day is what came out after the price before it, and a day nobody 
   const rows = [event('2020-03-13', 'On the day before'), event('2020-03-14', 'Qa prices'), { ...event('2020-03-16', 'Qa Reserve', 'rate_change'), figure: { text: '1.25%', small: null } }, { ...event('2020-03-16', 'Qa jobs'), figure: { text: '4.1%', small: null } }, { ...event('2020-03-16', 'Qa sales'), figure: { text: '9%', small: 'today', late: true } }, event('2020-03-16', 'Still to come', 'release', { state: 'to_come' }), event('2020-03-16', 'Never came', 'release', { state: 'due' })]
   const days = daysOf({ ...NO_EVENTS, of, rows }, steps)
   assert.deepEqual(days.up.map(({ title, quiet }: Json) => [title, quiet ?? false]), [['Qa prices, Qa Reserve rate to 1.25%, Qa jobs 4.1% and Qa sales', false], ['', false], ['No report recorded', true]])
-  assert.deepEqual(days.notes, ['Beside each day, what came out: reports since Jan 10, 2020 and rate changes since Jan 2, 2015.'])
+  assert.deepEqual(days.notes, ['Beside each day, what came out: reports since Jan 10, 2020 and rate changes since Jan 2, 2015.', 'What came out after the close stands on its own day, and can only move the next one.'])
   // Where the older ones were not sent, they are not said to be known.
   assert.match(daysOf({ ...NO_EVENTS, of, rows, more: true }, steps).notes[0], /reports since Mar 13, 2020 and rate changes since Mar 13, 2020/)
   assert.deepEqual([daysOf(null, steps).notes, daysOf(null, steps).up[0].title], [[], ''])

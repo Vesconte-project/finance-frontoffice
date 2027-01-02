@@ -39,7 +39,7 @@ import {
   getTickerPageSummary,
   type SymbolCoverageRow,
 } from '@/lib/ticker-data'
-import { nextResults } from '@/lib/event-research'
+import { nextResults, takenOutResults } from '@/lib/event-research'
 import { scorecardFromTickerSummary } from '@/lib/ticker-page-scorecard'
 import { canonicalTickerStats, marketCapCurrency, marketCapFromText } from '@/lib/ticker-page-stats'
 import type { TickerTabProps } from '@/lib/instruments/page'
@@ -407,7 +407,7 @@ export default async function CompanyOverview({ ticker, searchParams }: TickerTa
         dailyResolution={dailyOhlcResult.resolution ?? null}
         displayOhlc={displayOhlcPromise}
         marketCap={marketCapValue}
-        nextResults={nextResults(tickerSummary.nextEarnings)}
+        nextResults={nextResults(tickerSummary.nextEarnings) ?? takenOutResults(tickerSummary.earningsTakenOut)}
         relatedAssets={relatedAssetsPromise}
         relationshipsGate={relationshipsGate}
         scorecard={scorecard}

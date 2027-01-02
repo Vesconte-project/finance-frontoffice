@@ -81,7 +81,7 @@ export function readIndicatorStudy(payload: unknown, id: string): IndicatorStudy
 const figure: Read<ReleaseFigure> = (value, where) => { const raw = object(value, where); return { value: number(raw.value, `${where}.value`), early: flag(raw.early, `${where}.early`) } }
 const nextOf: Read<NextRelease> = (value, where) => {
   const raw = object(value, where)
-  return { when: readWhen(raw.when) ?? refuse(`${where}.when`), period: month(raw.period, `${where}.period`), again: flag(raw.again, `${where}.again`) }
+  return { when: readWhen(raw.when, raw) ?? refuse(`${where}.when`), period: month(raw.period, `${where}.period`), again: flag(raw.again, `${where}.again`) }
 }
 
 /** What it published since its releases are followed, and what comes next. Null when nothing of it is held. */

@@ -1,5 +1,5 @@
 import type { AuditMetric, VariantEnvelope, AuditTest, DetailRowFilter, DetailTiming, ExecutionMode, RowFilterCode, RowFilterReason, TimingAt, TimingBar, TimingInput, TimingInstantField, TimingPart, TimingResolution, TimingRole, TimingStop } from './contract'
-import { placeTime } from '../when'
+import { PART, placeTime } from '../when'
 
 /*
  * Run page blocks 5 (Why) and 7 (Data): how served rows are laid out, and their words.
@@ -101,7 +101,9 @@ const DECISION_WORDS: Readonly<Record<string, string>> = { observation_timestamp
 
 /* ---------- L1, timing contract v2 (finance-backend `app/model_lab_timing.py`, version 2) ---------- */
 
-const PART_WORDS: Readonly<Record<TimingPart, string>> = { pre: 'Before the open', open: 'At the open', regular: 'During the session', close: 'At the close', post: 'After the close', night: 'Overnight' }
+const PART_WORDS: Readonly<Record<Exclude<TimingPart, 'night'>, string>> = { pre: PART.before_open, open: 'At the open', regular: PART.during, close: 'At the close', post: PART.after_close }
+/** The night is after one close and before the next open: its hour says which of the two is near. */
+const partWords = (part: TimingPart, clock: string | null) => (part !== 'night' ? PART_WORDS[part] : clock === null ? 'Outside the session' : clock < '12:00' ? PART.before_open : PART.after_close)
 const RESOLUTION_WORDS: Readonly<Record<TimingResolution, string>> = { day: 'Date only', second: 'To the second', unknown: 'Time not known' }
 export const INSTANT_WORDS: Readonly<Record<TimingInstantField, string>> = { measuredAt: 'Measured', publishedAt: 'Published', availableAt: 'Available', decidedAt: 'Decided', tradedAt: 'Traded' }
 const FREQUENCY_UNITS: Readonly<Record<string, readonly [string, string]>> = { s: ['Second', 'second'], m: ['Minute', 'minute'], h: ['Hourly', 'hour'], d: ['Daily', 'day'], w: ['Weekly', 'week'] }
@@ -136,7 +138,7 @@ export function timingClocks(timing: DetailTiming): readonly ClockRow[] | null {
   return (Object.keys(INSTANT_WORDS) as TimingInstantField[]).map((field) => {
     const c = instants[field]
     const clock = c.localTime && c.timezone && `${c.localTime}, ${placeTime(c.timezone)}`
-    const when = [c.part ? PART_WORDS[c.part] : null, clock].filter(Boolean).join(' · ')
+    const when = [c.part ? partWords(c.part, c.localTime) : null, clock].filter(Boolean).join(' · ')
     return { field, label: INSTANT_WORDS[field], when: when || null, resolution: RESOLUTION_WORDS[c.resolution], convention: c.resolution === 'day' && c.localTime !== null }
   })
 }

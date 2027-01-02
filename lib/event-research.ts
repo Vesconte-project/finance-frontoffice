@@ -71,7 +71,7 @@ export function normalizeEarningsHistory(rows: EarningsHistoryRow[]): EarningsHi
 
 /** When the next results are, from the summary: the backend names the ones that are next. Null when none are to come. */
 export function nextResults(row: NextEarningsRow | null): When | null {
-  const when = readWhen(row?.when)
+  const when = readWhen(row?.when, row)
   return when?.state === 'to_come' ? when : null
 }
 
@@ -79,4 +79,10 @@ export function nextResults(row: NextEarningsRow | null): When | null {
 export function hasFilings(rows: readonly { domain: string; documentUrl?: string | null; occursAt: string | null }[]): boolean {
   const today = new Date().toISOString().slice(0, 10)
   return rows.some((row) => row.domain === 'filings' && row.documentUrl && row.occursAt && row.occursAt.slice(0, 10) <= today)
+}
+
+/** The results that left the calendar of their source, until their day ends. The backend names them only where none are to come. */
+export function takenOutResults(row: NextEarningsRow | null | undefined): When | null {
+  const when = readWhen(row?.when, row)
+  return when?.state === null && when.plan?.off ? when : null
 }

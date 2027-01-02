@@ -234,10 +234,11 @@ export type AtlasInfluenceArrow = {
   reportDays: number
   h1: number | null
   h2: number | null
-  isNew: boolean
+  /** Null when the week of a year before was made by another rule: nobody can say. */
+  isNew: boolean | null
 }
 export type AtlasInfluenceReason = 'needs_two_years' | 'no_report_dates'
-export type AtlasInfluence = { asOf: string | null; tested: boolean; reason: AtlasInfluenceReason | null; arrows: AtlasInfluenceArrow[] }
+export type AtlasInfluence = { asOf: string | null; tested: boolean; reason: AtlasInfluenceReason | null; /** Whether the rule of today, the first session after each result, made them. */ arrowsByThisRule: boolean | null; arrows: AtlasInfluenceArrow[] }
 
 function parseBasket(value: unknown): AtlasBasket | null {
   const raw = record(value)
@@ -245,6 +246,8 @@ function parseBasket(value: unknown): AtlasBasket | null {
   if (!raw || !basket) return null
   return { basket, label: text(raw.label) ?? basket, zoneId: text(raw.zoneId), members: symbols(raw.members) }
 }
+
+const yesOrNo = (value: unknown): boolean | null => (typeof value === 'boolean' ? value : null)
 
 export function parseInfluence(value: unknown): AtlasInfluence | null {
   const raw = record(value)
@@ -260,10 +263,10 @@ export function parseInfluence(value: unknown): AtlasInfluence | null {
       const t = finite(item?.t)
       const sign = finite(item?.sign)
       if (!item || !from || !to || t === null || sign === null || sign === 0 || from.basket === to.basket) continue
-      arrows.push({ from, to, sign: sign < 0 ? -1 : 1, t, reportDays: whole(item.reportDays) ?? 0, h1: finite(item.h1), h2: finite(item.h2), isNew: item.isNew === true })
+      arrows.push({ from, to, sign: sign < 0 ? -1 : 1, t, reportDays: whole(item.reportDays) ?? 0, h1: finite(item.h1), h2: finite(item.h2), isNew: typeof item.isNew === 'boolean' ? item.isNew : null })
     }
   }
-  return { asOf: date(raw.asOf), tested, reason: tested ? null : reason, arrows }
+  return { asOf: date(raw.asOf), tested, reason: tested ? null : reason, arrowsByThisRule: yesOrNo(raw.arrowsByThisRule), arrows }
 }
 
 // ------------------------------------------------------------------ compare and test
@@ -314,6 +317,7 @@ export type AtlasTest =
   | { available: false; reason: string | null }
   | {
       available: true
+      arrowsByThisRule: boolean | null
       reportDays: AtlasTestValue
       sameDayT: AtlasTestValue
       direction: 'up' | 'down' | null
@@ -341,6 +345,7 @@ export function parseTest(value: unknown): AtlasTest | null {
   if (raw.available === false) return { available: false, reason: text(raw.reason) }
   const result = {
     available: true as const,
+    arrowsByThisRule: yesOrNo(raw.arrowsByThisRule),
     reportDays: testValue(raw, 'reportDays'),
     sameDayT: testValue(raw, 'sameDayT'),
     direction: raw.direction === 'up' ? ('up' as const) : raw.direction === 'down' ? ('down' as const) : null,

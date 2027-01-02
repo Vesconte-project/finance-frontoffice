@@ -6,6 +6,7 @@ import FilterChip from '@/components/ui/FilterChip'
 import SegmentedControl from '@/components/ui/SegmentedControl'
 import { labelPosition } from '@/lib/chart-labels'
 import type { EventDetail } from '@/lib/event-details'
+import EventNotes from '@/components/ui/EventNotes'
 import TimeLeft from '@/components/ui/TimeLeft'
 import { EVENT_CATEGORY_LABEL, type EventMarker, type EventMarkerCategory } from '@/lib/event-markers'
 import {
@@ -38,6 +39,7 @@ export default function EventTimeline({
   now,
   details,
   side,
+  about = null,
 }: {
   ticker: string
   closes: TimelineClose[]
@@ -49,6 +51,8 @@ export default function EventTimeline({
   details: Record<string, EventDetail>
   /** Shown at the top of the side column: the next results. */
   side?: ReactNode
+  /** The event that `side` is about: what happened to its day is not said twice. */
+  about?: string | null
 }) {
   const [range, setRange] = useState<TimelineRange>('2Y')
   const [shown, setShown] = useState<EventMarkerCategory | 'all'>('all')
@@ -119,7 +123,7 @@ export default function EventTimeline({
       <aside className={styles.side} aria-label="Next results and the chosen event">
         {/* `side` usually comes from a server component; a keyed wrapper keeps React from asking for a key on it. */}
         <Fragment key="side">{side}</Fragment>
-        {selected ? <Reading event={selected} detail={details[selected.id]} now={now} /> : (
+        {selected ? <Reading event={selected} detail={details[selected.id]} now={now} said={selected.id === about} /> : (
           <p className={styles.empty}>No events{shown === 'all' ? '' : ' of this kind'} in this window.</p>
         )}
       </aside>
@@ -162,6 +166,13 @@ function Drawing({ geometry, selectedId }: { geometry: TimelineGeometry; selecte
           data-state={event.state}
         />
       ))}
+      {/* The day that the chosen event had, and that passed without it. */}
+      {geometry.events.filter((event) => event.id === selectedId && event.passedX !== null).map((event) => (
+        <g key={`${event.id}-passed`} className={styles.passed} data-category={event.category} data-timeline-passed="">
+          <line x1={event.passedX!} x2={event.x} y1={laneY(geometry, event.level)} y2={laneY(geometry, event.level)} />
+          <circle cx={event.passedX!} cy={laneY(geometry, event.level)} r={4} />
+        </g>
+      ))}
       {geometry.events.filter((event) => event.y !== null).map((event) => (
         <circle key={`${event.id}-at`} cx={event.x} cy={event.y!} r={3} className={styles.touch} data-category={event.category} data-selected={event.id === selectedId ? 'true' : undefined} />
       ))}
@@ -199,7 +210,7 @@ function Labels({ geometry, selectedId, onSelect }: { geometry: TimelineGeometry
   )
 }
 
-function Reading({ event, detail, now }: { event: PlacedEvent; detail?: EventDetail; now: number }) {
+function Reading({ event, detail, now, said }: { event: PlacedEvent; detail?: EventDetail; now: number; said: boolean }) {
   return (
     <div className={styles.reading} data-category={event.category} data-timeline-reading="" aria-live="polite">
       <div className={styles.readingHead}>
@@ -209,6 +220,7 @@ function Reading({ event, detail, now }: { event: PlacedEvent; detail?: EventDet
       </div>
       <p className={styles.readingTitle}>{event.title}</p>
       <time className={styles.readingDate} dateTime={event.words.stamp}>{event.words.line}</time>
+      <EventNotes words={said ? { ...event.words, change: null, lastDay: null } : event.words} line />
       {event.words.technical ? <p className={styles.technical}>{event.words.technical}</p> : null}
       {detail?.facts.length ? (
         <dl className={styles.facts} data-timeline-facts="">

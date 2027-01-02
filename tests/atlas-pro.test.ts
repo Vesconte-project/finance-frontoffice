@@ -14,6 +14,7 @@ import {
   groupKey,
   influenceArrow,
   influencePill,
+  earlierRule,
   influenceSentence,
   insidePolygon,
   loadList,
@@ -155,7 +156,8 @@ test('themes, a theme with members, and influence read defensively', () => {
     ],
   })
   assert.equal(influence?.arrows.length, 1)
-  assert.deepEqual(parseInfluence({ tested: false, reason: 'needs_two_years', arrows: [{}] }), { asOf: null, tested: false, reason: 'needs_two_years', arrows: [] })
+  assert.deepEqual([influence?.arrowsByThisRule, parseInfluence({ tested: true, arrowsByThisRule: false })?.arrowsByThisRule], [null, false])
+  assert.deepEqual(parseInfluence({ tested: false, reason: 'needs_two_years', arrows: [{}] }), { asOf: null, tested: false, reason: 'needs_two_years', arrowsByThisRule: null, arrows: [] })
 })
 
 const YEAR = { value: 0.31, low: 0.19, high: 0.42, right: 95, luck: 0.1, compared: 1, rows: 252, cases: 240 }
@@ -314,7 +316,12 @@ test('influence copy names the groups without their region', () => {
   }
   assert.equal(shortBasket('Glass_makers (Materials)'), 'Glass makers')
   assert.equal(influencePill(arrow), 'Fixture Gamma → Fixture Tools ↓ · new')
-  assert.equal(influenceSentence(arrow), 'When Fixture Gamma companies report results, Fixture Tools falls the same day, and not the other way round. Seen on 152 report days, in both years; not seen a year earlier.')
+const said = 'When Fixture Gamma companies report results, Fixture Tools falls in the first session after, and not the other way round. Seen on 152 days with results, in both years; not seen a year earlier. A result without a known hour counts over two sessions.'
+  assert.equal(influenceSentence(arrow, { arrowsByThisRule: true }), said)
+  assert.equal(influenceSentence({ ...arrow, isNew: null }, { arrowsByThisRule: true }), said.replace('; not seen a year earlier', ''))
+  // The rule before it, and an answer that does not say which, count the day of the results itself.
+  for (const arrowsByThisRule of [false, null]) assert.match(influenceSentence(arrow, { arrowsByThisRule }), /falls the same day, and .* not seen a year earlier\.$/)
+  assert.deepEqual([false, true, null].map((arrowsByThisRule) => earlierRule({ arrowsByThisRule })), ['This week was made by an earlier rule', null, null])
 })
 
 test('"Then and now" follows the prototype wording', () => {

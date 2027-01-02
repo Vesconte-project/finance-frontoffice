@@ -13,8 +13,8 @@ export type Pays = 'fixed' | 'inflation_linked' | 'floating'
 export type Buyers = { dealers: number; direct: number; indirect: number }
 export type Auction = {
   date: InstrumentDate
-  /** `tentative` can still move; `unknown` is a word of the backend that the site does not have yet. */
-  state: 'tentative' | 'scheduled' | 'held' | 'cancelled' | 'unknown'
+  /** `tentative` can still move; `withdrawn` left the calendar; `unknown` is a word of the backend that the site does not have yet. */
+  state: 'tentative' | 'scheduled' | 'held' | 'cancelled' | 'withdrawn' | 'unknown'
   /** When bidding closes. */
   when: When
   /** Still to come, or called off on a day that is not over. */
@@ -56,9 +56,11 @@ function sharesOf(buyers: Buyers): Map<keyof Buyers, number> {
 
 const money = (value: number, currency: string | null, decimals = 2) => formatInstrumentValue(value, currency ? { kind: 'money', currency, decimals } : { kind: 'index', decimals })
 
+const isOff = (state: Auction['state']) => state === 'cancelled' || state === 'withdrawn'
+
 export function auctionRow(auction: Auction, key: string): EventRow {
-  const { date, state, when, coming, pays, currency, offered, rate, cover, buyers, usual } = auction, way = pays && PAYS[pays], off = state === 'cancelled', shares = buyers && sharesOf(buyers)
-  const facts = [way?.note, off ? 'called off' : null, coming && !off && offered !== null && currency ? `${formatInstrumentValue(offered, { kind: 'money-compact', currency })} offered` : null].filter(Boolean).join(', ')
+  const { date, state, when, coming, pays, currency, offered, rate, cover, buyers, usual } = auction, way = pays && PAYS[pays], off = isOff(state), shares = buyers && sharesOf(buyers)
+  const facts = [way?.note, state === 'cancelled' && !when.plan?.off ? 'called off' : null, coming && !off && offered !== null && currency ? `${formatInstrumentValue(offered, { kind: 'money-compact', currency })} offered` : null].filter(Boolean).join(', ')
   return {
     key, date, kind: 'auction', when, coming, href: null, name: called(auction),
     note: facts ? `${facts[0].toUpperCase()}${facts.slice(1)}` : null,
@@ -72,7 +74,7 @@ export function auctionRow(auction: Auction, key: string): EventRow {
 
 /** What stands over a day of the daily chart: the auctions that it had. */
 export const auctionMarks = ({ auctions }: Pick<InstrumentEvents, 'auctions'>, day: InstrumentDate) => auctions.flatMap((auction) => {
-  if (auction.date !== day || auction.state === 'cancelled') return []
+  if (auction.date !== day || isOff(auction.state)) return []
   const note = auction.pays && PAYS[auction.pays].note
   return [`${called(auction)}${note ? `, ${note.toLowerCase()}` : ''}`]
 })

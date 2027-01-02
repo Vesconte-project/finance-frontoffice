@@ -1,6 +1,6 @@
 import { formatMoney, normalizeMoneyValue } from './currency'
 import { sectorKey, weekDays, type CalendarCategory, type CalendarEvent, type SectorKey } from './calendar-model'
-import { whenWords, type When } from './when'
+import { whenWords, type When, type WhenWords } from './when'
 
 /**
  * One week of the public calendar, ready to draw: which companies a day holds, in what
@@ -33,6 +33,10 @@ export type BoardEvent = {
   /** When it happens and where that comes from. Only of an event opened: a list says who, never when. */
   line: string
   technical: string | null
+  /** What stands under that line, and what of it is said beside the name. */
+  change: string | null
+  lastDay: string | null
+  sign: WhenWords['sign']
   /** Of one that is still to come at a known hour: that hour, for how long is left. */
   left: Pick<When, 'state' | 'at' | 'hourIs'> | null
 }
@@ -85,7 +89,7 @@ export function boardEvent(event: CalendarEvent, names: Record<string, string>, 
   const symbol = event.symbol?.toUpperCase() ?? null
   const name = symbol ? names[symbol] : undefined
   const size = event.marketCapUsd ?? null
-  const { state, at, hourIs } = event.when, { line, technical } = whenWords(event.when, event.kind)
+  const { state, at, hourIs } = event.when, { line, technical, change, lastDay, sign } = whenWords(event.when, event.kind)
   return {
     id: event.id,
     date: event.date,
@@ -101,6 +105,9 @@ export function boardEvent(event: CalendarEvent, names: Record<string, string>, 
     eps: event.category === 'earnings' ? epsText(event) : null,
     line,
     technical,
+    change,
+    lastDay,
+    sign,
     left: state === 'to_come' && at ? { state, at, hourIs } : null,
   }
 }

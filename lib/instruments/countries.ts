@@ -119,6 +119,8 @@ export type MarketDays = BigDays & { market: string; counts: string; unit: Instr
 export type NoMarketDays = { missing: MarketMissing; sources: IndicatorSources }
 export type MarketDaysAnswer = Answer<MarketDays | NoMarketDays | null>
 const IN_FORCE = '“In force” is the first day of a rate, which can be days after its decision.'
+/** The answer does not say which session of this market an event falls in, so a day never says that the event moved it. */
+const AFTER_CLOSE = 'What came out after the close stands on its own day, and can only move the next one.'
 const NONE_THEN = 'None recorded', NO_REPORT = 'No report recorded'
 /** The steps over a long stretch without prices, which are in neither list. Why there were none is not known: a holiday, a closed exchange and figures taken back look the same. */
 function leftOut(holes: LargestDays['holes']): string[] {
@@ -171,7 +173,7 @@ export function marketDays(market: CountryMarket | null, events: InstrumentEvent
     market: marketName(market), counts: `Closes since ${formatInstrumentDate(days.since)}, ${context}${inWords(money)}`,
     notes: [
       ...(starts.length ? [`Beside each day, what came out: ${starts.map(({ words, from }) => `${words} since ${formatInstrumentDate(from)}`).join(' and ')}.`] : []),
-      ...([...up, ...down].some(({ title }) => title.includes(' in force')) ? [IN_FORCE] : []), ...leftOut(days.holes),
+      ...([...up, ...down].some(({ title }) => title.includes(' in force')) ? [IN_FORCE] : []), ...([...up, ...down].some(({ title, quiet }) => title !== '' && !quiet) ? [AFTER_CLOSE] : []), ...leftOut(days.holes),
     ],
   })
 }

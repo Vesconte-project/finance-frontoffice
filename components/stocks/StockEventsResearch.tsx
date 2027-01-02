@@ -1,7 +1,7 @@
 import Link from 'next/link'
 import ResearchViewShell, { ResearchAdPlacement } from '@/components/stocks/ResearchViewShell'
 import type { CorporateActionsPayload, DisclosurePayload, EventCalendarPayload } from '@/lib/canonical-research'
-import { nextResults, normalizeEarningsHistory } from '@/lib/event-research'
+import { nextResults, normalizeEarningsHistory, takenOutResults } from '@/lib/event-research'
 import { companyEvents, eventMarker, resultsTitle, withNext } from '@/lib/event-markers'
 import type { TimelineClose } from '@/lib/event-timeline'
 import { eventDetails } from '@/lib/event-details'
@@ -12,6 +12,7 @@ import { FallsBlock, ReturnsBlock } from '@/components/instruments/times/TimesBl
 import BeingBuilt from '@/components/stocks/research/BeingBuilt'
 import ResearchChapter, { LastReported } from '@/components/stocks/research/ResearchChapter'
 import MissingValue from '@/components/ui/MissingValue'
+import EventNotes from '@/components/ui/EventNotes'
 import TimeLeft from '@/components/ui/TimeLeft'
 import { MISSING_REASON } from '@/lib/missing-value'
 import { lifecycleView, showsLastSession } from '@/lib/listing-lifecycle'
@@ -24,7 +25,7 @@ import type { Times } from '@/lib/instruments/times'
 import type { StockResearchIdentity } from '@/lib/stock-research'
 import styles from './StockEventsResearch.module.css'
 import { formatWeekday } from '@/lib/format-date'
-import { onDay, readWhen, whenWords } from '@/lib/when'
+import { dueWords, onDay, readDueBy, readWhen, whenWords } from '@/lib/when'
 
 function formatNumber(value: number | null): string {
   if (value === null || !Number.isFinite(value)) return ''
@@ -59,6 +60,9 @@ export default function StockEventsResearch({
   const earnings = data.summary.nextEarnings
   const nextWhen = nextResults(earnings)
   const next = nextWhen && eventMarker('next-results', 'earnings', resultsTitle(earnings?.fiscalPeriod), nextWhen, { resultId: earnings?.resultId })
+  // Without any to come: those that left the calendar, and the last day of the next report.
+  const taken = next ? null : takenOutResults(data.summary.earningsTakenOut), out = taken && whenWords(taken, 'results')
+  const report = next ? null : readDueBy(data.summary.nextReport), due = report && dueWords(report)
   const facts = [
     earnings?.fiscalPeriod ? { label: 'Period', value: earnings.fiscalPeriod } : null,
     earnings?.epsEstimate === null || earnings?.epsEstimate === undefined ? null : { label: 'EPS estimate', value: formatNumber(earnings.epsEstimate) },
@@ -71,8 +75,9 @@ export default function StockEventsResearch({
   // Every filed document, newest first, with plain names.
   const filings: Filing[] = (disclosures?.rows ?? [])
     .flatMap((row, index) => {
-      const when = row.domain === 'filings' && row.documentUrl && row.occursAt ? readWhen(row.when) ?? onDay(row.occursAt.slice(0, 10)) : null
-      return when ? [{ key: row.eventId ?? String(index), date: when.day, technical: whenWords(when, 'filing').technical, url: row.documentUrl!, ...describeFiling(row.documentType, row.title) }] : []
+      const when = row.domain === 'filings' && row.documentUrl && row.occursAt ? readWhen(row.when, row) ?? onDay(row.occursAt.slice(0, 10)) : null
+      const words = when && whenWords(when, 'filing')
+      return when && words ? [{ key: row.eventId ?? String(index), date: when.day, technical: [words.session, words.technical].filter(Boolean).join(' · ') || null, url: row.documentUrl!, ...describeFiling(row.documentType, row.title) }] : []
     })
     .sort((left, right) => right.date.localeCompare(left.date))
 
@@ -108,6 +113,7 @@ export default function StockEventsResearch({
           </div>
           {/* Of several days, any of which it can be, there is no weekday to say. */}
           <p className={styles.weekday}>{[next.words.lead ? null : formatWeekday(next.date, 'long'), next.words.rest].filter(Boolean).join(' · ')}</p>
+          <EventNotes words={{ ...next.words, session: null, move: null }} />
           {facts.length ? (
             <dl className={styles.facts}>
               {facts.map((fact) => (
@@ -119,10 +125,18 @@ export default function StockEventsResearch({
             </dl>
           ) : null}
         </>
+      ) : out ? (
+        <>
+          <EventNotes words={{ ...out, session: null, move: null, lastDay: out.lastDay ?? (report?.day ? due : null) }} />
+          {out.technical ? <p className={styles.technical}>{out.technical}</p> : null}
+        </>
       ) : lifecycle.state === 'ended' ? (
         <p className={styles.weekday}><MissingValue reason={MISSING_REASON.notTracked} subject="Next earnings" variant="label" /></p>
       ) : (
-        <BeingBuilt size="inline">The date of {data.ticker}’s next results is being added.</BeingBuilt>
+        <>
+          <BeingBuilt size="inline">The date of {data.ticker}’s next results is being added.</BeingBuilt>
+          {due ? <p className={report.day ? styles.weekday : styles.technical}>{due}</p> : null}
+        </>
       )}
     </section>
   )
@@ -138,7 +152,7 @@ export default function StockEventsResearch({
           actions={<Link prefetch={false} href="/calendar" className={styles.action}>Open the full calendar →</Link>}
         >
           {shown.length ? (
-            <EventTimeline ticker={data.ticker} closes={closes} events={shown} today={today} now={now} details={details} side={nextCard} />
+            <EventTimeline ticker={data.ticker} closes={closes} events={shown} today={today} now={now} details={details} side={nextCard} about={next && (shown.find((event) => event.id === next.id || (event.resultId !== null && event.resultId === next.resultId)) ?? null)?.id} />
           ) : (
             <div className={styles.withoutTimeline}>
               {nextCard}

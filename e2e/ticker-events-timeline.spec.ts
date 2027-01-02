@@ -31,6 +31,13 @@ for (const viewport of [{ width: 1440, height: 900 }, { width: 390, height: 844 
     // Next results: a compact card in the timeline's side column, with what is left until its hour.
     await expect(page.locator('#timeline #next-event[data-next-event]')).toBeVisible()
     await expect(page.locator('#next-event')).toContainText(/, 20\d\din (2 days|\d\d hours)[A-Z][a-z]+day · 16:30, New York time · expected day/)
+    // Its day changed, and its report has a last one. The reading beside the chart does not say it again.
+    const card = page.locator('#next-event'), first = page.locator('[data-timeline-reading]')
+    await expect(card.locator('[data-event-change]')).toHaveText(/^The expected day changed\. It was .+, and we have no figure from that day\. We saw the change on .+20\d\d$/)
+    await expect(card.locator('[data-event-last-day]')).toHaveText(/^By the rule of the United States, the report for the period that ended on .+ has to be filed by .+ · 7 days left$/)
+    await expect(first.locator('[data-event-notes]')).toHaveText('After the close')
+    // Where its day was before stays marked while it is open.
+    await expect(page.locator('[data-timeline-passed]').filter({ visible: true })).toHaveCount(1)
 
     // Events on the price, with a reading for the chosen one.
     const timeline = page.locator('[data-event-timeline]')
@@ -45,7 +52,7 @@ for (const viewport of [{ width: 1440, height: 900 }, { width: 390, height: 844 
     expect(kinds.length).toBeGreaterThan(0)
     expect(new Set(kinds)).toEqual(new Set(['dividends']))
 
-    // A past event says what was reported about it, and no move of the price.
+    // A past event says what was reported about it, and results the move that they can have made.
     const reading = page.locator('[data-timeline-reading]')
     const pastMarker = plot.locator('button[data-state="out"]').last()
     await pastMarker.click()
@@ -53,7 +60,7 @@ for (const viewport of [{ width: 1440, height: 900 }, { width: 390, height: 844 
     await expect(reading).toHaveText('Ex-dividend dateDividendAug 9, 2026 · ex-dividend date: whoever buys from this day on does not get itAmount per share$0.203FrequencyQuarterly')
     await timeline.getByRole('button', { name: /^Results/ }).first().click()
     await pastMarker.click()
-    await expect(reading).toHaveText('ResultsResults for 2026Q3Jul 30, 2026 · 16:30, New York time20:30 UTC · hour given by the source · read on Jul 30, 2026Period2026Q3EPS reported2EPS estimate1.8Current report ↗')
+    await expect(reading).toHaveText('ResultsResults for 2026Q3Jul 30, 2026 · 16:30, New York timeAfter the close−10.0% close of Jul 30 to close of Jul 31It was expected on Jul 28, 202620:30 UTC · XNYS · hour given by the source · read on Jul 30, 2026 · day changed 1 timePeriod2026Q3EPS reported2EPS estimate1.8Current report ↗')
 
     // Results whose day passed without a figure are not among those that happened: they touch no price.
     await plot.locator('button[data-state="due"]').click()

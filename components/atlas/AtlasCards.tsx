@@ -1,6 +1,6 @@
 'use client'
 
-import { THEME_VERDICTS, influenceSentence } from '@/lib/atlas-pro'
+import { THEME_VERDICTS, earlierRule, influenceSentence } from '@/lib/atlas-pro'
 import type { AtlasInfluence, AtlasTheme } from '@/lib/atlas-pro-model'
 import styles from './AtlasPro.module.css'
 
@@ -38,10 +38,10 @@ export function InfluenceCard({ influence }: { influence: AtlasInfluence }) {
           {influence.arrows.map((arrow) => (
             <p key={`${arrow.from.basket}>${arrow.to.basket}`}>
               <b>{arrow.from.label} → {arrow.to.label}</b><br />
-              <small>{influenceSentence(arrow)}</small>
+              <small>{influenceSentence(arrow, influence)}</small>
             </p>
           ))}
-          <p><small>Same-day evidence from prices; strong, not proof.</small></p>
+          <p><small>{earlierRule(influence) ? `${earlierRule(influence)}. ` : ''}Evidence from prices; strong, not proof.</small></p>
         </>
       ) : (
         <p>No influence between groups passes the test in the current data. It is checked every week.</p>

@@ -22,6 +22,8 @@ export type EventMarker = {
   state: When['state']
   /** When it happens, in words. */
   words: WhenWords
+  /** The day that it had before, when that one had passed: a light mark stays there. */
+  passed: string | null
   /** Of one that is still to come at a known hour: that hour, for how long is left. */
   left: Pick<When, 'state' | 'at' | 'hourIs'> | null
 }
@@ -36,6 +38,9 @@ export type EventRowLike = {
   resultId?: string | null
   kindName?: string
   when?: unknown
+  session?: unknown
+  plan?: unknown
+  dueBy?: unknown
 }
 
 /** The name of each kind that these pages have. */
@@ -53,6 +58,7 @@ export function eventMarker(id: string, category: EventMarkerCategory, title: st
   return {
     id, resultId: more.resultId ?? null, date: when.day, category, what: more.what ?? EVENT_CATEGORY_LABEL[category], title, state,
     words: whenWords(when, category === 'earnings' ? 'results' : category === 'dividends' ? 'ex_dividend' : 'split'),
+    passed: when.plan?.beforePassed ? when.plan.before : null,
     left: state === 'to_come' && at ? { state, at, hourIs } : null,
   }
 }
@@ -87,7 +93,7 @@ export function companyEvents(rows: readonly EventRowLike[]): EventMarker[] {
   for (const [key, row] of latest) {
     const kind = eventKind(row.domain, row.eventType, row.title), category = kind && eventCategory(kind), title = row.title.trim()
     if (!kind || !category || category === 'macro') continue
-    const when = readWhen(row.when)
+    const when = readWhen(row.when, row)
     if (when) events.push(eventMarker(key, category, titleOf(category, title), when, { what: row.kindName, resultId: row.resultId }))
   }
   return events.sort((a, b) => a.date.localeCompare(b.date) || a.id.localeCompare(b.id))

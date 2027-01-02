@@ -285,7 +285,7 @@ function drawFlows(context: CanvasRenderingContext2D, scene: Scene, overlay: Ove
   return pills
 }
 
-/** Influence: one group moving another on the same day around results; dashed, red down, green up (pro-spec §3c). */
+/** Influence: one group moving another after its results; dashed, red down, green up (pro-spec §3c). */
 function drawInfluence(context: CanvasRenderingContext2D, scene: Scene, overlay: Overlay, project: Project, ground: Ground): Pill[] {
   const pills: Pill[] = []
   for (const line of overlay.influence) {

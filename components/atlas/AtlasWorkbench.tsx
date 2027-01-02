@@ -205,7 +205,7 @@ function TestBody({ test, testsRun, onRun, onNote }: { test: TestState; testsRun
         </table>
         <p className={styles.dockFoot}>
           {counts?.fromCount !== null && counts?.fromCount !== undefined && counts.toCount !== null ? `${counts.fromCount} → ${counts.toCount} companies · ` : ''}
-          two years of report days · test {test.run} of this session.{' '}
+          two years of results · test {test.run} of this session.{' '}
           <button type="button" className={styles.chip} onClick={onRun}>Run again</button>{' '}
           <button type="button" className={styles.chip} onClick={onNote}>Note</button>
         </p>

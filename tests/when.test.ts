@@ -4,7 +4,7 @@ import { execFileSync } from 'node:child_process'
 import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import test from 'node:test'
-import { hasUsualHour, isToCome, KIND_NAME, onDay, readWhen, timeLeft, whenWords, type When } from '../lib/when'
+import { dueWords, hasUsualHour, isToCome, KIND_NAME, onDay, readDueBy, readWhen, timeLeft, whenWords, type Plan, type Session, type When } from '../lib/when'
 import { readRepoFile } from './copy-scan'
 
 /* When an event happens: one answer, in the same words for every kind and on every page. */
@@ -25,6 +25,78 @@ for (const { id, event, now, when, says } of examples) test(`example ${id}`, () 
   assert.ok(read)
   assert.equal(whenWords(read, event.kind).line, says.moment)
   assert.equal(timeLeft(read, Date.parse(now)), says.left)
+})
+
+type Moved = { id: string; event: { kind: string; day: string }; now: string; when: When; plan: Plan | null; dueBy: unknown; says: { moment: string | null; left: string | null; change: string | null; dueBy: string | null } }
+const MOVED = join(process.cwd(), 'tests/contracts/moved_examples.json')
+const moved = (JSON.parse(readFileSync(MOVED, 'utf8')) as { examples: Moved[] }).examples
+
+test('the examples of a day that changed are the same file as in every other repository', () => {
+  assert.equal(createHash('sha256').update(readFileSync(MOVED)).digest('hex'), 'fe883d39d252e76d288580379bffd563edfba79daf194cf71690581d27089339')
+  assert.equal(moved.length, 83)
+})
+
+for (const { id, event, now, when, plan, dueBy, says } of moved) test(`example ${id}`, () => {
+  const read = readWhen(when, { plan, dueBy }), words = whenWords(read!, event.kind), due = readDueBy(dueBy)
+  assert.equal(words.change, says.change)
+  // One that is off has no moment: its line is what happened to it.
+  assert.equal(words.line, says.moment ?? says.change)
+  assert.equal(timeLeft(read!, Date.parse(now)), says.left)
+  assert.equal(due && dueWords(due), says.dueBy)
+  assert.equal(words.lastDay, due?.day ? says.dueBy : null)
+})
+
+const SESSION: Session = { exchange: 'XNYS', partFrom: 'after_close', partTo: 'after_close', closedEarlyAt: null, before: '2026-11-17', first: '2026-11-18', last: '2026-11-18', move: { from: 50, to: 45, percent: -10 } }
+const UNKNOWN = { hour: null, at: null, hourIs: 'not_known' as const }
+const during = (session: Partial<Session>, more: Partial<When> = {}, kind = 'results', today = '2026-11-20') => whenWords(readWhen({ ...EXACT, state: 'out', dayIs: null, ...more }, { session: { ...SESSION, ...session } })!, kind, today)
+
+test('the part of the session is the one that is served', () => {
+  const part = (...given: Parameters<typeof during>) => during(...given).session
+  assert.deepEqual([part({}), part({ partFrom: 'before_open', partTo: 'before_open' }), part({ partFrom: 'during', partTo: 'during' })], ['After the close', 'Before the open', 'During the session'])
+  assert.equal(part({ closedEarlyAt: '2026-11-27T18:00:00Z' }), 'After the close: New York closed early, at 13:00')
+  assert.equal(part({ partFrom: 'no_session', partTo: 'no_session' }), 'New York was closed that day')
+  assert.equal(part({ partFrom: 'no_session', partTo: 'no_session' }, { state: 'to_come' }), 'New York is closed that day')
+  assert.equal(part({}, { hourIs: 'usual' }), 'After the close, by its usual hour')
+  const page = { hourIs: 'whole_hour' as const, until: '17:05' }
+  assert.equal(part({ partFrom: 'during' }, page), 'During the session or after the close: we only know the hour')
+  assert.equal(part({ partFrom: 'before_open', partTo: 'during' }, page), 'Before the open or during the session: we only know the hour')
+  assert.equal(part({ partFrom: 'before_open' }, UNKNOWN), 'It could be before or after the close')
+  assert.equal(part({ partFrom: 'before_close', partTo: 'before_close' }), 'Before the figure of that day was fixed')
+  assert.equal(part({ exchange: null, partFrom: null, partTo: null, before: null, first: null, last: null, move: null }), 'We do not have the opening hours of this exchange')
+  // What begins with its day has no hour to place.
+  assert.equal(part({ partFrom: 'before_open', partTo: 'before_open' }, { hour: null, hourIs: 'starts_the_day' }, 'ex_dividend'), null)
+  assert.equal(part({}, { state: null }), null)
+})
+
+test('the move is the served one, over two sessions when it can be either', () => {
+  const move = (...given: Parameters<typeof during>) => during(...given).move
+  assert.deepEqual(move({}), { percent: '−10.0%', down: true, span: 'close of Nov 17 to close of Nov 18' })
+  assert.deepEqual(move({ before: '2026-11-16', first: '2026-11-17', move: { from: 100, to: 104.2, percent: 4.2 } }, UNKNOWN), { percent: '+4.2% over two sessions', down: false, span: 'close of Nov 16 to close of Nov 18, because the hour is not known' })
+  assert.equal(move({ move: { from: 100, to: 98, percent: -1 } })!.span, 'close of Nov 17 to close of Nov 18, dividends and splits taken into account')
+  assert.deepEqual([move({ move: { from: 100, to: 99.99, percent: -0.01 } })!.percent, move({ move: { from: 100, to: 99.99, percent: -0.01 } })!.down], ['0.0%', false])
+  assert.equal(move({ move: null }, {}, 'results', '2026-11-17')!.span, 'The first session after it has not closed yet')
+  assert.equal(move({ move: null })!.span, 'We have no price of that session yet')
+  assert.deepEqual([move({}, { state: 'to_come' }), move({}, { state: 'due' }), move({ last: null })], [null, null, null])
+})
+
+test('a list says that a day changed only of a day that was given', () => {
+  const sign = (plan: Partial<Plan> | null, more: Partial<When> = {}) => whenWords(readWhen({ ...EXACT, ...more }, { plan })!, 'release').sign
+  const given = { before: '2026-11-10', beforeIs: 'scheduled' as const, times: 1 }
+  assert.deepEqual([sign(given), sign({ ...given, beforeIs: 'tentative' }), sign({ ...given, beforeIs: 'expected' }), sign(null)], ['New day', 'New day', null, null])
+  assert.deepEqual([sign(given, { state: 'out' }), sign({ off: 'called_off' }, { state: null }), sign({ off: 'taken_out' }, { state: null }), sign(null, { state: null })], [null, 'Called off', 'Taken out', 'Called off'])
+})
+
+test('an answer of before the three blocks says nothing of them, and one that cannot be read takes nothing away', () => {
+  for (const beside of [undefined, null, {}, { session: null, plan: null, dueBy: null }, { session: 'x', plan: [], dueBy: 3 }, { plan: { before: 'soon', times: 'two' }, dueBy: { what: 'form' }, session: { partFrom: 'at_night', exchange: 'XNYS' } }]) {
+    const { change, sign, session, move, lastDay, line } = whenWords(readWhen({ ...EXACT, state: 'out', dayIs: null }, beside)!, 'results')
+    assert.deepEqual({ change, sign, session, move, lastDay, line }, { change: null, sign: null, session: null, move: null, lastDay: null, line: 'Nov 17, 2026 · 16:05, New York time' })
+  }
+})
+
+test('for who wants it: the exchange, how often the day changed and how the last day is counted', () => {
+  const plan = { before: '2026-11-10', beforeIs: 'expected', times: 2 }, dueBy = { what: 'report', day: '2026-12-10', periodEnd: '2026-10-31', by: 'rule', place: 'US', count: 40, unit: 'days', state: 'to_come' }
+  assert.equal(whenWords(readWhen(EXACT, { session: SESSION, plan, dueBy })!, 'results').technical, '21:05 UTC · XNYS · hour given by the source · read on Nov 10, 2026 · day changed 2 times · last day 40 days after Oct 31, 2026, by the rule of the United States')
+  assert.match(whenWords(readWhen(EXACT, { dueBy: { what: 'report', by: 'rule', place: 'JP', why: 'country_not_read' } })!, 'results').technical!, / · We do not know the last day for this country$/)
 })
 
 test('a list sets the day apart, and the parts are the line', () => {
@@ -84,7 +156,7 @@ test('no other file has these words, and none reads an hour of its own', () => {
   assert.ok(files.length > 500)
   for (const file of files) {
     const text = readRepoFile(file)
-    for (const words of ['hour not known', 'expected day', 'we have no figure yet', 'ex-dividend date: ', 'may still move ·', 'first day in force', 'first day after the split', 'exchange time']) assert.ok(!text.includes(words), `${file}: ${words}`)
+    for (const words of ['hour not known', 'expected day', 'we have no figure yet', 'ex-dividend date: ', 'may still move ·', 'first day in force', 'first day after the split', 'exchange time', 'because the hour is not known', 'After the close', 'Taken out of the calendar', 'New day', 'We saw the change', 'size class']) assert.ok(!text.includes(words), `${file}: ${words}`)
     for (const reader of [/\btimeZonePlace\b/, /\bearningsTime\b/]) assert.ok(!reader.test(text), `${file}: ${reader}`)
   }
 })

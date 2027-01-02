@@ -154,6 +154,7 @@ test('the marks over a day name the bonds and how they pay, and none that was ca
   assert.deepEqual([marks('2026-12-08'), marks('2026-12-09')], [['10-year bond auction'], []])
   assert.deepEqual(marks('2026-12-23'), ['2-year bond auction, pays a floating rate', '5-year bond auction, pays above inflation'])
   assert.deepEqual(marks('2026-12-23', (body) => { body.events.find((one: Json) => one.date === '2026-12-23').auction.state = 'cancelled' }), ['5-year bond auction, pays above inflation'])
+  assert.deepEqual(marks('2026-12-23', (body) => { body.events.find((one: Json) => one.date === '2026-12-23').auction.state = 'withdrawn' }), ['5-year bond auction, pays above inflation'])
 })
 
 test('the drawn page names no auction that its source could not have announced', () => {

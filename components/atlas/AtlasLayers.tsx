@@ -3,7 +3,7 @@
 import type { ReactNode } from 'react'
 import SegmentedControl from '@/components/ui/SegmentedControl'
 import type { AtlasLens } from '@/lib/atlas-model'
-import type { ProFeature } from '@/lib/atlas-pro'
+import { earlierRule, type ProFeature } from '@/lib/atlas-pro'
 import type { AtlasInfluence } from '@/lib/atlas-pro-model'
 import { SymbolGlyph, type AtlasSymbol } from './atlas-symbols'
 import type { Remote } from './use-atlas-json'
@@ -105,15 +105,18 @@ function InfluenceList({ influence, lens }: { influence: Remote<AtlasInfluence>;
   if (!data.tested) return <p className={styles.layerNote}>{data.reason === 'no_report_dates' ? 'Needs report dates for these companies.' : 'Needs two years of history.'}</p>
   if (!data.arrows.length) return <p className={styles.layerNote}>No influence between groups passes the test this week.</p>
   return (
+    <>
+    {earlierRule(data) ? <p className={styles.layerNote}>{earlierRule(data)}.</p> : null}
     <ul className={styles.influenceList}>
       {data.arrows.map((arrow) => (
         <li key={`${arrow.from.basket}>${arrow.to.basket}`}>
           <span><b>{arrow.from.label}</b> → <b>{arrow.to.label}</b></span>
           <span className={arrow.sign < 0 ? styles.down : styles.up}>{arrow.sign < 0 ? '↓ pushes down' : '↑ pushes up'}</span>
-          <small>{arrow.reportDays} report days{arrow.isNew ? ' · new this year' : ''}</small>
+          <small>{arrow.reportDays} days with results{arrow.isNew ? ' · new this year' : ''}</small>
         </li>
       ))}
     </ul>
+    </>
   )
 }
 
@@ -158,7 +161,7 @@ export default function AtlasLayers(props: Props) {
         <Overlay symbol="ring" title="Fidelity ring" hint="Green when a company sits among its ties, red when the map stretched them." checked={pro && props.showFidelity} onChange={props.onFidelity} pro={pro} />
       </Row>
       <Row feature="influence" pro={pro} onLocked={onLocked}>
-        <Overlay symbol="influence" title="Influence arrows" hint="One group moves on the day another reports results, two years running." checked={pro && props.showInfluence} disabled={pro && props.lens !== 'residual'} onChange={props.onInfluence} pro={pro} />
+        <Overlay symbol="influence" title="Influence arrows" hint="One group moves after another reports results, two years running." checked={pro && props.showInfluence} disabled={pro && props.lens !== 'residual'} onChange={props.onInfluence} pro={pro} />
         {pro ? <InfluenceList influence={props.influence} lens={props.lens} /> : null}
       </Row>
     </>

@@ -26,7 +26,8 @@ import { RsiLine } from './TechnicalReadings'
 import ListingTechnicals, { useTechnicals } from './ListingTechnicals'
 import { SIGNALS_PUBLISHED } from '@/lib/signals-publication'
 import { formatDayMonth, formatFullDay } from '@/lib/format-date'
-import { whenWords, type When } from '@/lib/when'
+import { whenWords, type When, type WhenWords } from '@/lib/when'
+import { EventSign } from '@/components/ui/EventNotes'
 import MissingValue from '@/components/ui/MissingValue'
 import { MISSING_REASON } from '@/lib/missing-value'
 import { companyHref } from '@/lib/instruments/href'
@@ -34,6 +35,7 @@ import { companyHref } from '@/lib/instruments/href'
 type OverviewStat = {
   label: string
   value: string
+  sign?: WhenWords['sign']
 }
 
 type OverviewRelatedAsset = {
@@ -301,7 +303,7 @@ function ReferenceLine({ facts }: { facts: readonly OverviewStat[] }) {
   return (
     <dl className={styles.referenceLine} aria-label="Market reference" data-chart-facts="">
       {facts.map((fact) => (
-        <div key={fact.label}><dt>{fact.label}</dt><dd>{fact.value}</dd></div>
+        <div key={fact.label}><dt>{fact.label}</dt><dd>{fact.value}{fact.sign ? <> <EventSign sign={fact.sign} /></> : null}</dd></div>
       ))}
     </dl>
   )
@@ -355,7 +357,7 @@ export default function StockOverviewClient({
     // A newly listed company: when its prices start, so a short line reads as a short history.
     history.since ? { label: 'Prices since', value: formatFullDay(history.since) } : null,
     marketCap && !hasFigures ? { label: 'Market cap', value: marketCap } : null,
-    next ? { label: 'Next earnings', value: next.line } : null,
+    next ? { label: 'Next earnings', value: next.line, sign: nextResults?.state ? next.sign : null } : null,
   ].filter((fact): fact is OverviewStat => fact !== null)
 
   const timingSection = (

@@ -70,8 +70,9 @@ async function events(ticker: string, currency: string | null): Promise<FundEven
   ])
   const markers = companyEvents(happened.rows ?? [])
   const filings = (disclosures.rows ?? []).flatMap((row, index): Filing[] => {
-    const when = row.domain === 'filings' && row.documentUrl && row.occursAt ? readWhen(row.when) ?? onDay(row.occursAt.slice(0, 10)) : null
-    return when ? [{ key: row.eventId ?? String(index), date: when.day, technical: whenWords(when, 'filing').technical, url: row.documentUrl!, ...describeFiling(row.documentType, row.title) }] : []
+    const when = row.domain === 'filings' && row.documentUrl && row.occursAt ? readWhen(row.when, row) ?? onDay(row.occursAt.slice(0, 10)) : null
+    const words = when && whenWords(when, 'filing')
+    return when && words ? [{ key: row.eventId ?? String(index), date: when.day, technical: [words.session, words.technical].filter(Boolean).join(' · ') || null, url: row.documentUrl!, ...describeFiling(row.documentType, row.title) }] : []
   }).sort((one, other) => other.date.localeCompare(one.date))
   return {
     events: markers, filings, today: day(read), now: read.getTime(),

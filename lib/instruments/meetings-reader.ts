@@ -9,7 +9,7 @@ import { isToCome, type When } from '../when'
 /** A word of a closed list. One that the site does not have yet is `unknown`: it says less, and takes no list away. */
 const said = <T extends string>(...known: readonly T[]): Read<T | 'unknown'> => (value, where) => { const word = words(value, where); return known.includes(word as T) ? word as T : 'unknown' }
 const DIDS: readonly string[] = ['raised', 'cut', 'unchanged', 'mixed'] satisfies Did[]
-const stateIn = said('tentative', 'scheduled', 'held', 'cancelled')
+const stateIn = said('tentative', 'scheduled', 'held', 'cancelled', 'withdrawn')
 const unvoted: Read<Unvoted> = said('not_published', 'not_held', 'not_known', 'in_the_minutes')
 const noOutcome: Read<NoOutcome> = said('not_held', 'not_reached', 'not_proven', 'no_rate')
 const count: Read<number> = (value, where) => { const read = number(value, where); return Number.isInteger(read) && read >= 0 ? read : refuse(where) }
