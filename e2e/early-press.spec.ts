@@ -79,7 +79,7 @@ test('two different choices are both made; of one row only the last is, and noth
   await lab(page, baseURL!, 'world=runs')
   const asked: string[] = []
   page.on('request', (request) => { const url = new URL(request.url()); if (url.searchParams.has('_rsc') && !request.headers()['next-router-prefetch']) asked.push(url.search) })
-  come = await withoutScripts(page, '/lab/runs')
+  come = await withoutScripts(page, '/lab/runs?kind=money')
   await choice(page, 'Kept').click()
   await choice(page, 'Not kept').click()
   come()

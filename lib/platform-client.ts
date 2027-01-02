@@ -75,7 +75,7 @@ export function createPlatformClient({ baseUrl, getToken, fetcher = fetch, origi
     const route = path.split('?')[0]
     if (path.includes('#') || route.includes('%') || !path.startsWith('/') ||
       !(method === 'GET' ? reads.test(route) : method === 'POST'
-        ? writes.test(route) : method === 'DELETE' && route === '/watchlist')) throw new PlatformError(404)
+        ? writes.test(route) : method === 'PATCH' ? patches.test(route) : method === 'DELETE' && route === '/watchlist')) throw new PlatformError(404)
     if (method === 'GET' && options.body !== undefined) throw new PlatformError(422)
     const requiresKey = method === 'POST' && ['/billing/checkout', '/billing/portal', '/research/jobs', '/model-lab/runs'].includes(route) || (method === 'POST' && finalTest.test(route))
     if ((requiresKey && !options.idempotencyKey) || (options.idempotencyKey &&

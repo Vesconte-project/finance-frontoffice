@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import {randomBytes} from 'node:crypto'
+import { questionApi, type Send } from '../lib/model-lab/question/api'
 import { createPlatformClient, isAccountClosing, isReverificationHint, PlatformError } from '../lib/platform-client'
 
 test('native requests contain only a fresh session token and omit cookies', async () => {
@@ -106,6 +107,24 @@ test('the Model Lab routes are a closed list and runs need an idempotency key', 
   await client(`/model-lab/models/${id}-v002/propose`, { method: 'POST', body: {} })
   await client(`/model-lab/models/${id}-v002/withdraw`, { method: 'POST', body: {} })
   await assert.rejects(client('/model-lab/runs', { method: 'POST', body: {} }), PlatformError)
+})
+
+test('every call about a question is in the closed list, to rename one too', async () => {
+  const id = '20e9196c-1533-5d97-9d8b-3acd2044f724', sent: string[] = []
+  const client = createPlatformClient({ baseUrl: 'https://api.example.com', getToken: async () => 'fixture',
+    fetcher: async (url, options) => { sent.push(`${options?.method} ${new URL(String(url)).pathname}`); return new Response('{}') } })
+  const send: Send = async (method, path, { body, key }) => { await client(`/model-lab${path}`, { method, body, idempotencyKey: key }); throw Error('sent') }
+  const api = questionApi(send), key = 'a-key-of-this-run'
+  const calls: Readonly<Record<keyof typeof api, () => Promise<unknown>>> = {
+    start: () => api.start(), explore: () => api.explore('currency:euro'), ask: () => api.ask({ question: null, from: null, dropped: [], typed: null, moves: [] }), count: () => api.count(id), measures: () => api.measures({}),
+    askForData: () => api.askForData({ text: 'storms', question_id: null }), submit: () => api.submit({ question: null, from: null, cost: 1 }, key), run: () => api.run(id), questionRun: () => api.questionRun(id), cancel: () => api.cancel(id),
+    answer: () => api.answer(id), drawing: () => api.drawing(id), cases: () => api.cases(id), thingsNotUsed: () => api.thingsNotUsed(id), files: () => api.files(id), finalTest: () => api.finalTest(id), runFinalTest: () => api.runFinalTest(id, { version: 1, cost: 1 }, key),
+    questions: () => api.questions(), question: () => api.question(id), rename: () => api.rename(id, 'A name'), share: () => api.share(id, true), keep: () => api.keep(id, 1, true),
+  }
+  for (const [name, call] of Object.entries(calls)) await assert.rejects(call(), /^Error: sent$/, name)
+  assert.equal(sent.length, Object.keys(calls).length)
+  assert.ok(sent.includes(`PATCH /v1/model-lab/questions/${id}`))
+  for (const path of ['/model-lab/runs', `/model-lab/tests/${id}/answer`, '/me', `/ai-research/runs/${id}`]) await assert.rejects(client(path, { method: 'PATCH', body: {} }), (error: unknown) => error instanceof PlatformError && error.status === 404, path)
 })
 
 test('Model Lab paths outside the closed list never fetch', async () => {

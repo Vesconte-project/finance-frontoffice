@@ -146,7 +146,7 @@
   "components/model-lab/models/ProposeModel.tsx": 6,
   "components/model-lab/panel-board/PanelViews.tsx": 2,
   "components/model-lab/question/answer/AskNext.tsx": 1,
-  "components/model-lab/question/answer/AskWith.tsx": 2,
+  "components/model-lab/question/answer/AskWith.tsx": 1,
   "components/model-lab/question/answer/LuckWait.tsx": 1,
   "components/model-lab/question/answer/NowOfMany.tsx": 1,
   "components/model-lab/question/answer/QuestionResult.tsx": 1,

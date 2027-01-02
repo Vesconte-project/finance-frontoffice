@@ -29,7 +29,7 @@ export function StopOffers({ offers, from, text, questionId }: { offers: Stop['o
   return (
     <>
       {offers.map((offer) => offer.do === 'ask_for_data'
-        ? <button key={offer.do} type="button" className={buttonClass({ size: 'sm', variant: 'secondary' })} aria-disabled={asked === 'sending' || asked === 'yes' || undefined} onClick={() => void askForData()}>{asked === 'yes' ? RESULT.askedData : offer.says}</button>
+        ? <button key={offer.do} type="button" data-in-person="" className={buttonClass({ size: 'sm', variant: 'secondary' })} aria-disabled={asked === 'sending' || asked === 'yes' || undefined} onClick={() => void askForData()}>{asked === 'yes' ? RESULT.askedData : offer.says}</button>
         : <AskWith key={offer.do} from={from} moves={offer.moves}>{offer.says}</AskWith>)}
       <span role="status" className={asked === 'failed' ? 'text-body-sm text-content-primary' : 'sr-only'}>{asked === 'yes' ? RESULT.askedData : asked === 'failed' ? RESULT.keepFailed : ''}</span>
     </>

@@ -21,6 +21,7 @@ const IN_PERSON: Readonly<Record<string, [marks: number, what: string]>> = {
   'components/model-lab/Composer.tsx': [1, 'starts a run, which spends'],
   'components/model-lab/RunProgress.tsx': [1, 'cancels a run'],
   'components/model-lab/models/ProposeModel.tsx': [1, 'proposes a model'],
+  'components/model-lab/question/answer/AskWith.tsx': [1, 'sends what was asked for to the team'],
   'components/model-lab/question/answer/ResultActions.tsx': [2, 'keeps an answer, deletes it'],
   'components/model-lab/question/answer/RunState.tsx': [1, 'stops a run'],
   'components/model-lab/question/ask/Known.tsx': [1, 'starts a run, which spends'],

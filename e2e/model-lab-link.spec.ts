@@ -97,14 +97,13 @@ test('only the value of the token that Clerk gives a browser is not read for the
 const history = (page: Page) => page.evaluate(() => (window as unknown as { navigation: { entries(): { url: string }[] } }).navigation.entries().map(({ url }) => decodeURIComponent(url)))
 /** No storage for the site, as a browser set to keep nothing. */
 const refuseStorage = (page: Page) => page.addInitScript(() => Object.defineProperty(window, 'sessionStorage', { get() { throw new DOMException('Access is denied for this document.', 'SecurityError') } }))
-const SIGN_IN = `${BASE}/sign-in?redirect_url=%2Flab%2Fnew%3Ffrom%3Dlink`
+const SIGN_IN = `${BASE}/sign-in?redirect_url=%2Flab%2Fnew%2Fmoney%3Ffrom%3Dlink`
 
 test.describe('closed to the reader', () => {
-  test('a link opens the composer of every day, and nothing is read or kept', async ({ page }) => {
+  test('a link opens the page to ask of every day, and nothing is read or kept', async ({ page }) => {
     const opened = sent(page, '/api/model-lab/drafts/open')
     await page.goto(LINK)
-    await expect(heading(page, 'New thesis')).toBeVisible()
-    await expect(page.locator('[data-composer-step]')).toHaveAttribute('data-composer-step', 'job')
+    await expect(page.locator('[data-ask-page=start]')).toBeVisible()
     await expect(page.locator('[data-link-arrival]')).toHaveCount(0)
     expect(await held(page)).toEqual([])
     expect(opened).toHaveLength(0)
