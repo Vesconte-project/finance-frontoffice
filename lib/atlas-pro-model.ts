@@ -317,7 +317,6 @@ export type AtlasTest =
   | { available: false; reason: string | null }
   | {
       available: true
-      arrowsByThisRule: boolean | null
       reportDays: AtlasTestValue
       sameDayT: AtlasTestValue
       direction: 'up' | 'down' | null
@@ -345,7 +344,6 @@ export function parseTest(value: unknown): AtlasTest | null {
   if (raw.available === false) return { available: false, reason: text(raw.reason) }
   const result = {
     available: true as const,
-    arrowsByThisRule: yesOrNo(raw.arrowsByThisRule),
     reportDays: testValue(raw, 'reportDays'),
     sameDayT: testValue(raw, 'sameDayT'),
     direction: raw.direction === 'up' ? ('up' as const) : raw.direction === 'down' ? ('down' as const) : null,

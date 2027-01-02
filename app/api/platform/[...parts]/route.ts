@@ -16,13 +16,20 @@ export const maxDuration = 300
 const OF_FILE = ['Content-Type', 'Content-Length', 'Content-Disposition', 'X-Content-SHA256']
 
 /** A link opens the answer itself, so a file that does not come says why in words, and when to ask again. */
-function fileRefusal({ status, retryAfter }: { status: number; retryAfter: number | null }): string {
+function refusalWords({ status, retryAfter }: { status: number; retryAfter: number | null }): string {
   const again = `Try again ${retryAfter ? `in ${retryAfter} ${retryAfter === 1 ? 'second' : 'seconds'}` : 'in a minute'}.`
   if (status === 429) return `You have too many files on their way. ${again}`
   if (status === 401) return 'Sign in again to get this file.'
   if (status === 403) return 'Your account does not have access to this file.'
   if (status === 404) return 'This file does not exist.'
+  if (status === 410) return 'This file is no longer kept. Run the comparison again to make a new one.'
+  if (status === 409) return 'This file is not ready yet. Try again when the run has ended.'
   return `This file cannot be sent now. ${again}`
+}
+
+function fileRefusal(status: number, retryAfter: number | null = null): NextResponse {
+  return new NextResponse(refusalWords({ status, retryAfter }), { status, headers: {
+    'Content-Type': 'text/plain; charset=utf-8', 'X-Content-Type-Options': 'nosniff', 'Cache-Control': 'private, no-store', ...(retryAfter ? { 'Retry-After': String(retryAfter) } : {}) } })
 }
 
 /** Why the backend refuses to delete the account or something of the Lab, and to bring it back (finance-backend `app/removals`), by status. */
@@ -56,6 +63,7 @@ async function proxy(request: NextRequest, context: { params: Promise<{ parts: s
   const { parts } = await context.params
   // On made-up data the Lab has no session and no backend: its own world answers for what it holds.
   const onFixtures = parts[0] === 'removals' && modelLabMode() === 'fixtures'
+  if (!session.userId && isFile(`/${parts.join('/')}`)) return fileRefusal(401)
   if (!session.userId && !onFixtures) return NextResponse.json({ error: 'Authentication required' }, { status: 401,
     headers: { 'Cache-Control': 'private, no-store' } })
   try {
@@ -96,7 +104,7 @@ async function proxy(request: NextRequest, context: { params: Promise<{ parts: s
   } catch (error) {
     const status = error instanceof PlatformError ? error.status : error instanceof SyntaxError ? 422 : 502
     const body = error instanceof PlatformError ? passedOn(error, parts[0]) : null
-    if (isFile(`/${parts.join('/')}`)) { const retryAfter = error instanceof PlatformError ? error.retryAfter : null; return new NextResponse(fileRefusal({ status, retryAfter }), { status, headers: { 'Content-Type': 'text/plain; charset=utf-8', 'Cache-Control': 'private, no-store', ...(retryAfter ? { 'Retry-After': String(retryAfter) } : {}) } }) }
+    if (isFile(`/${parts.join('/')}`)) return fileRefusal(status, error instanceof PlatformError ? error.retryAfter : null)
     return NextResponse.json(body ?? { error: 'Platform request refused or unavailable' }, { status,
       headers: { 'Cache-Control': 'private, no-store', [AS_OF]: String(began ?? Date.now()), ...(error instanceof PlatformError && error.retryAfter
         ? { 'Retry-After': String(error.retryAfter) } : {}) } })

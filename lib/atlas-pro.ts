@@ -28,7 +28,7 @@ export const PRO_COPY: Record<ProFeature, [string, string]> = {
   regionsize: ['Region size', 'Size regions by market value instead of by number of companies.'],
   regionchange: ['Changes by region', 'Size the region strip by how many companies moved in or out of each region over six months.'],
   accuracy: ['Map accuracy', 'A ring on each company showing how well the flat map places it.'],
-  influence: ['Influence arrows', 'Arrows between groups when one moves the other after its results, repeatedly.'],
+  influence: ['Influence arrows', 'Arrows between groups when one moves the other when it reports results, repeatedly.'],
   cohesion: ['Market cohesion', 'Average correlation across the market, week by week, over the last year.'],
 }
 

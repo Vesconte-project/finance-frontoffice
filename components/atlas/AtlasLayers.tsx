@@ -161,7 +161,7 @@ export default function AtlasLayers(props: Props) {
         <Overlay symbol="ring" title="Fidelity ring" hint="Green when a company sits among its ties, red when the map stretched them." checked={pro && props.showFidelity} onChange={props.onFidelity} pro={pro} />
       </Row>
       <Row feature="influence" pro={pro} onLocked={onLocked}>
-        <Overlay symbol="influence" title="Influence arrows" hint="One group moves after another reports results, two years running." checked={pro && props.showInfluence} disabled={pro && props.lens !== 'residual'} onChange={props.onInfluence} pro={pro} />
+        <Overlay symbol="influence" title="Influence arrows" hint="One group moves when another reports results, two years running." checked={pro && props.showInfluence} disabled={pro && props.lens !== 'residual'} onChange={props.onInfluence} pro={pro} />
         {pro ? <InfluenceList influence={props.influence} lens={props.lens} /> : null}
       </Row>
     </>

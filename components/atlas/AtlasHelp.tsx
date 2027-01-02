@@ -28,7 +28,7 @@ const EXTRA: Entry[] = [
   { symbol: 'theme', title: 'ETF themes', text: 'Companies held by thematic ETFs. A theme can cross regions.' },
   { symbol: 'path', title: 'Movement', text: 'Drag the time bar back: companies that changed region since that week are marked, with the way they went.', pro: true },
   { symbol: 'ring', title: 'Fidelity ring', text: 'Green when a company sits near its strongest links, red when far.', pro: true },
-  { symbol: 'influence', title: 'Influence', text: 'One group moves after another reports results, two years running.', pro: true },
+  { symbol: 'influence', title: 'Influence', text: 'One group moves when another reports results, two years running.', pro: true },
 ]
 
 function Symbols({ title, entries, pro }: { title: string; entries: Entry[]; pro: boolean }) {

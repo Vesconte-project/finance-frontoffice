@@ -75,8 +75,23 @@ test('the move is the served one, over two sessions when it can be either', () =
   assert.equal(move({ move: { from: 100, to: 98, percent: -1 } })!.span, 'close of Nov 17 to close of Nov 18, dividends and splits taken into account')
   assert.deepEqual([move({ move: { from: 100, to: 99.99, percent: -0.01 } })!.percent, move({ move: { from: 100, to: 99.99, percent: -0.01 } })!.down], ['0.0%', false])
   assert.equal(move({ move: null }, {}, 'results', '2026-11-17')!.span, 'The first session after it has not closed yet')
-  assert.equal(move({ move: null })!.span, 'We have no price of that session yet')
+  assert.equal(move({ move: null }, {}, 'results', '2026-11-18')!.span, 'There is no price yet of the first session after it')
+  assert.equal(move({ move: null })!.span, 'We have no price of that session')
   assert.deepEqual([move({}, { state: 'to_come' }), move({}, { state: 'due' }), move({ last: null })], [null, null, null])
+})
+
+test('of several days no part of a session is said, and never that the exchange is closed on all of them', () => {
+  const shut = { partFrom: 'no_session' as const, partTo: 'no_session' as const }
+  assert.equal(during(shut, { ...UNKNOWN, lastDay: '2026-11-22', state: 'to_come' }).session, null)
+  assert.equal(during(shut, { ...UNKNOWN, state: 'to_come' }).session, 'New York is closed that day')
+  assert.equal(during({ last: '2026-11-25' }, { ...UNKNOWN, lastDay: '2026-11-24' }).move!.percent, '\u221210.0% over the sessions of those days')
+})
+
+test('an event in a state that is new here has its day, and is never said to be off', () => {
+  for (const state of ['postponed', undefined]) {
+    const { line, sign, change, session } = whenWords(readWhen({ ...EXACT, state }, { session: SESSION })!, 'results')
+    assert.deepEqual([line, sign, change, session], ['Nov 17, 2026', null, null, null])
+  }
 })
 
 test('a list says that a day changed only of a day that was given', () => {

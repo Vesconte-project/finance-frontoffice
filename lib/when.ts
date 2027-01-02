@@ -115,7 +115,7 @@ const wholeOf = (value: unknown): number | null => (Number.isInteger(value) ? va
 
 /**
  * The block of an answer, with the three that stand `beside` it in the same row. Null for what is no such block. A word that the site does
- * not have yet says nothing, and takes nothing away.
+ * not have yet says nothing, and takes nothing away: of an event in a state that is new here only the day is said, and never that it is off.
  */
 export function readWhen(value: unknown, beside?: unknown): When | null {
   const raw = rawOf(value), row = rawOf(beside)
@@ -124,6 +124,7 @@ export function readWhen(value: unknown, beside?: unknown): When | null {
   const read = { day: text('day', DAY), hour: text('hour', CLOCK), until: text('until', CLOCK), lastDay: text('lastDay', DAY), timezone: text('timezone', ZONE), knownOn: text('knownOn', DAY) }
   const at = raw.at === null || raw.at === undefined ? null : isInstant(raw.at) ? raw.at : undefined
   if (!read.day || at === undefined || Object.values(read).includes(undefined)) return null
+  if (raw.state !== null && oneOf(raw.state, STATES) === null) return onDay(read.day)
   const hourIs = oneOf(raw.hourIs, HOUR_IS)
   if ((hourIs === 'exact' || hourIs === 'usual' || hourIs === 'whole_hour') && (!read.hour || (hourIs === 'whole_hour' && !read.until))) return null
   return { ...read, at, hourIs, state: oneOf(raw.state, STATES), dayIs: oneOf(raw.dayIs, DAY_IS), session: readSession(row?.session), plan: readPlan(row?.plan), dueBy: readDueBy(row?.dueBy) } as When
@@ -196,7 +197,7 @@ export type WhenWords = {
   lastDay: string | null
 }
 
-/** `today` only tells a session that has not closed from one that we have no price of. */
+/** `today` only tells why there is no move: a session of a later day has not closed, one of today may have or not, and one of before has no price. */
 export function whenWords(when: When, kind: string, today = new Date().toISOString().slice(0, 10)): WhenWords {
   const change = changeWords(when, kind), { plan, dueBy } = when
   return {
@@ -266,8 +267,9 @@ function signOf({ state, plan }: When): WhenWords['sign'] {
 export const PART: Record<Part, string> = { before_open: 'Before the open', during: 'During the session', after_close: 'After the close', no_session: 'The exchange was closed that day', before_close: 'Before the figure of that day was fixed' }
 
 /** The part of the session. What begins with its day has no hour, and only a day on which the exchange was closed says something of it. */
-function sessionWords({ session, hourIs, timezone, state }: When): string | null {
-  if (!session) return null
+function sessionWords({ session, hourIs, timezone, state, lastDay }: When): string | null {
+  // Of several days, any of which it can be, there is no one part to say.
+  if (!session || lastDay) return null
   const { exchange, partFrom, partTo, closedEarlyAt } = session, place = timezone && timezone !== 'UTC' ? timeZonePlace(timezone) : null, begins = hourIs === 'starts_the_day'
   if (partFrom === 'no_session' && partTo === 'no_session') return `${place ?? 'The exchange'} ${state === 'to_come' ? 'is' : 'was'} closed that day`
   if (begins) return null
@@ -281,14 +283,14 @@ function sessionWords({ session, hourIs, timezone, state }: When): string | null
 }
 
 /** The served move of one that happened. Nothing is worked out here but whether a dividend or a split was between the two closes. */
-function moveWords({ state, session, hourIs }: When, today: string): WhenWords['move'] {
+function moveWords({ state, session, hourIs, lastDay }: When, today: string): WhenWords['move'] {
   if (state !== 'out' || !session?.last) return null
   const { before, first, last, move } = session
-  if (!move || !before) return { percent: null, down: false, span: last > today ? 'The first session after it has not closed yet' : 'We have no price of that session yet' }
+  if (!move || !before) return { percent: null, down: false, span: last > today ? 'The first session after it has not closed yet' : last === today ? 'There is no price yet of the first session after it' : 'We have no price of that session' }
   const tenths = Math.round(Math.abs(move.percent) * 10) / 10, down = move.percent < 0 && tenths > 0, two = first !== last, paid = Math.abs((move.to / move.from - 1) * 100 - move.percent) > 0.01
   const why = !two ? '' : hourIs === 'not_known' ? ', because the hour is not known' : hourIs === 'whole_hour' ? ', because we only know the hour' : ''
   return {
-    percent: `${tenths === 0 ? '' : down ? '\u2212' : '+'}${tenths.toFixed(1)}%${two ? ' over two sessions' : ''}`, down,
+    percent: `${tenths === 0 ? '' : down ? '\u2212' : '+'}${tenths.toFixed(1)}%${!two ? '' : lastDay ? ' over the sessions of those days' : ' over two sessions'}`, down,
     span: `close of ${formatDayMonth(before)} to close of ${formatDayMonth(last)}${why}${paid ? ', dividends and splits taken into account' : ''}`,
   }
 }

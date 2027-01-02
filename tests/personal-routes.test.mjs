@@ -1120,12 +1120,12 @@ test('the relay passes on only what the page acts on, and flattens the rest', as
 
 test('a file is passed on as it comes, with what the backend says of it, and a refusal is a sentence', async () => {
   const id = randomUUID(), parts = ['artifacts', id, 'content']
-  const relay = async (answer) => {
+  const relay = async (answer, userId = 'user_synthetic001') => {
     const closing = load('lib/account/closing.ts', {}), timers = []
     const platform = load('lib/platform-client.ts', { './retry-policy': load('lib/retry-policy.ts', {}), './account/closing': closing, './assistant/tool-names': load('lib/assistant/tool-names.ts', {}) }, {}, async (url, { signal }) => { timers.push(signal, String(url)); return answer() })
     const route = load('app/api/platform/[...parts]/route.ts', { 'next/server': { NextResponse: class extends Response { static json(value, init) { return Response.json(value, init) } } },
       '@/lib/own-page': ownPage, '@/lib/platform-client': platform, '@/lib/account/closing': closing, '@/lib/model-lab/mode': labMode, '@/lib/assistant/tools-client': toolsClient(platform), '@/lib/backend-origin': { backendOriginHeaders: async () => ({}) },
-      '@clerk/nextjs/server': { auth: async () => ({ userId: 'user_synthetic001', getToken: async () => 'synthetic' }) } }, { BACKEND_BASE_URL: 'https://backend.example.invalid' })
+      '@clerk/nextjs/server': { auth: async () => ({ userId, getToken: async () => 'synthetic' }) } }, { BACKEND_BASE_URL: 'https://backend.example.invalid' })
     return { response: await route.GET({ method: 'GET', headers: new Headers(), nextUrl: new URL(`https://example.invalid/?account_id=${id}`), body: null }, { params: Promise.resolve({ parts }) }), timers }
   }
   let read = 0, cut = false
@@ -1140,10 +1140,13 @@ test('a file is passed on as it comes, with what the backend says of it, and a r
   read = 0; cut = true
   const half = await relay(() => new Response(body(), { headers }))
   await assert.rejects(half.response.arrayBuffer())
-  for (const [status, wait, words] of [[429, '5', 'You have too many files on their way. Try again in 5 seconds.'], [503, '1', 'This file cannot be sent now. Try again in 1 second.'], [500, null, 'This file cannot be sent now. Try again in a minute.'], [404, null, 'This file does not exist.']]) {
+  for (const [status, wait, words] of [[410, null, 'This file is no longer kept. Run the comparison again to make a new one.'], [409, null, 'This file is not ready yet. Try again when the run has ended.'], [429, '5', 'You have too many files on their way. Try again in 5 seconds.'], [503, '1', 'This file cannot be sent now. Try again in 1 second.'], [500, null, 'This file cannot be sent now. Try again in a minute.'], [404, null, 'This file does not exist.']]) {
     const { response: refused } = await relay(() => Response.json({ detail: 'private' }, { status, headers: wait ? { 'Retry-After': wait } : {} }))
     assert.deepEqual([refused.status, await refused.text(), refused.headers.get('Retry-After'), refused.headers.get('Content-Type')], [status, words, wait, 'text/plain; charset=utf-8'])
   }
+  // Nobody is signed in: the tab that the link opened says so in words too, and the backend hears nothing.
+  const nobody = await relay(() => assert.fail('asked'), null)
+  assert.deepEqual([nobody.response.status, await nobody.response.text(), nobody.response.headers.get('X-Content-Type-Options')], [401, 'Sign in again to get this file.', 'nosniff'])
 })
 
 test('on made-up data the Lab’s world answers for what it holds, and only the backend for the rest', async () => {
