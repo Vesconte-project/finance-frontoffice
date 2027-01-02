@@ -2,14 +2,15 @@ import { NextRequest, NextResponse } from 'next/server'
 import { ACCOUNT_CLOSING } from '@/lib/account/closing'
 import { handleModelLabRequest, type BffMethod } from '@/lib/model-lab/bff'
 import { ModelLabError, MODEL_LAB_ERROR_MESSAGES, statusFromError } from '@/lib/model-lab/contract'
+import { modelLabMode } from '@/lib/model-lab/mode'
 import { openModelLab } from '@/lib/model-lab/server'
 import type { Method } from '@/lib/model-lab/question/api'
-import { asksForFile, bodyLimit, passQuestion } from '@/lib/model-lab/question/passage'
-import { questionFile, questionSend } from '@/lib/model-lab/question/server'
-import { fileAnswer, fileRefusal } from '@/lib/file-answer'
-import { PlatformError } from '@/lib/platform-client'
+import { bodyLimit, passQuestion } from '@/lib/model-lab/question/passage'
+import { questionSend } from '@/lib/model-lab/question/server'
 import type { PlatformSession } from '@/lib/platform-server'
 import { fromElsewhere } from '@/lib/own-page'
+import { fileAnswer, fileRefusal } from '@/lib/file-answer'
+import { isFile, PlatformError } from '@/lib/platform-client'
 import { openFeatures, surfaceAccess } from '@/lib/surface-access'
 
 export const runtime = 'nodejs'
@@ -73,8 +74,8 @@ async function answer(request: NextRequest, parts: string[], body: unknown, sess
   }
 }
 
-/** One file of an answer. A link opens it, so what comes is the file, or a sentence that says why there is none. */
-async function sendFile(testId: string, name: string): Promise<Response> {
+/** One file of a question, for the account of the session. Every answer is a file or a sentence: a link opens it. */
+async function questionFile(path: string): Promise<Response> {
   try {
     const access = await surfaceAccess('/api/model-lab/[...parts]')
     if (access.state !== 'open') {
@@ -82,17 +83,21 @@ async function sendFile(testId: string, name: string): Promise<Response> {
       if (access.state === 'closed') throw access.closing ? new PlatformError(403, null, ACCOUNT_CLOSING) : new PlatformError(404)
       throw new PlatformError(503, access.retryAfter)
     }
-    return fileAnswer(await questionFile(access.session, testId, name))
+    // On made-up data the Lab has no session: its own world answers.
+    if (!access.session && modelLabMode() === 'fixtures') return fileAnswer((await import('@/lib/model-lab/fixtures/question-source')).exampleFile(path.split('/').at(-1)!))
+    if (!access.session) throw new PlatformError(503)
+    return fileAnswer(await access.session.request(`${path}?account_id=${access.session.account.id}`))
   } catch (error) {
     return fileRefusal(error)
   }
 }
 
 async function route(request: NextRequest, context: { params: Promise<{ parts: string[] }> }) {
-  const { parts } = await context.params
-  if (parts[0] === QUESTION && asksForFile(request.method, parts)) return sendFile(parts[2], parts[4])
+  const { parts } = await context.params, file = `/model-lab/${parts.slice(1).join('/')}`
+  // A step is a name and nothing more: one that hides a query of its own could name another account.
+  if (request.method === 'GET' && parts[0] === QUESTION && isFile(file)) return parts.every((part) => /^[\w.-]+$/.test(part)) ? questionFile(file) : fileRefusal(new PlatformError(404))
   try {
-    // Before the path or the body is read: outside the feature this route does not exist.
+    // Before the body is read: outside the feature this route does not exist.
     const access = await surfaceAccess('/api/model-lab/[...parts]')
     if (access.state !== 'open') {
       // A session that ended or lapsed keeps its own answer, so an open Lab page can ask to sign in again.

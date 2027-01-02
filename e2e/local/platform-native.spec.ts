@@ -84,6 +84,16 @@ test.afterAll(async () => {
   for (const id of users) await api.users.deleteUser(id)
 })
 
+/** A file of a run through the site's own route, with the session of the page, as the link on it asks. */
+async function file(page: Page, artifact: string, account: string) {
+  return page.evaluate(async (address) => {
+    const response = await fetch(address, { cache: 'no-store' })
+    let text = ''
+    for (const byte of new Uint8Array(await response.arrayBuffer())) text += String.fromCharCode(byte)
+    return { status: response.status, type: response.headers.get('content-type'), bytes: btoa(text) }
+  }, `/api/platform/artifacts/${artifact}/content?account_id=${account}`)
+}
+
 async function request(page: Page, path: string, body?: unknown, key?: string) {
   await page.waitForFunction(() => Boolean((window as unknown as { Clerk?: { session?: unknown } }).Clerk?.session))
   return page.evaluate(async ({ base, path, body, key }) => {
@@ -306,13 +316,12 @@ test('Stripe TEST checkout activates verified rights and a native comparison com
   expect(artifacts.body.artifacts.filter((a: { kind: string }) => a.kind === 'execution_bundle')).toHaveLength(2)
   const datasets: { name: string; rows: number; size_bytes: number }[][] = []
   for (const artifact of artifacts.body.artifacts) {
-    const address = `/api/platform/artifacts/${artifact.id}/content?account_id=${account.id}`
-    const object = await page.request.get(address)
-    expect(object.status()).toBe(200)
-    const bytes = await object.body()
+    const object = await file(page, artifact.id, account.id)
+    expect(object.status).toBe(200)
+    const bytes = Buffer.from(object.bytes, 'base64')
     expect(createHash('sha256').update(bytes).digest('hex')).toBe(artifact.sha256)
     if (artifact.kind === 'execution_bundle') {
-      expect(object.headers()['content-type']).toContain('application/zip')
+      expect(object.type).toContain('application/zip')
       const verified = execFileSync('python3', ['-c', `
 import hashlib,io,json,sys,zipfile
 with zipfile.ZipFile(io.BytesIO(sys.stdin.buffer.read())) as archive:
@@ -328,7 +337,8 @@ with zipfile.ZipFile(io.BytesIO(sys.stdin.buffer.read())) as archive:
 `], { input: bytes })
       datasets.push(JSON.parse(verified.toString('utf8')))
     }
-    expect([401, 403, 404]).toContain((await fetch(new URL(address, page.url()), { redirect: 'manual', credentials: 'omit' })).status)
+    const anonymous = await fetch(`${backend}/v1/artifacts/${artifact.id}/content?account_id=${account.id}`, { redirect: 'error', credentials: 'omit' })
+    expect([401, 403, 404]).toContain(anonymous.status)
   }
   await page.getByRole('button', { name: 'Refresh history' }).click()
   await expect(page.getByRole('button', { name: 'Inspect comparison' })).toBeEnabled()
@@ -342,7 +352,7 @@ with zipfile.ZipFile(io.BytesIO(sys.stdin.buffer.read())) as archive:
     for (const suffix of ['', '/events', '/results', '/artifacts'])
       expect((await request(other, `/research/jobs/${job.id}${suffix}?account_id=${account.id}`)).status).toBe(404)
     for (const artifact of artifacts.body.artifacts)
-      expect((await request(other, `/artifacts/${artifact.id}/content?account_id=${account.id}`)).status).toBe(404)
+      expect((await file(other, artifact.id, account.id)).status).toBe(404)
   } finally { await context.close() }
   writeFileSync('test-results/platform/paid-research-proof.json', JSON.stringify({
     stripe: 'TEST Checkout; signed webhook and current-state reconciliation',

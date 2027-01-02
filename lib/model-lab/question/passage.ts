@@ -1,9 +1,5 @@
 import { ModelLabError, statusFromError } from '../contract'
-import { isUuid } from '../validate'
 import { QuestionError, type Method, type Send } from './api'
-
-/** The one address of a question that answers with a file, `question/tests/{id}/files/{name}`, by an id and a name that hold nothing else: a `?` in one would bring an account before the session's. */
-export const asksForFile = (method: string, parts: readonly string[]): boolean => method === 'GET' && parts.length === 5 && parts[1] === 'tests' && isUuid(parts[2]) && parts[3] === 'files' && /^(?:(?:question|answer)\.json|(?:cases|series|things)\.ndjson)$/.test(parts[4])
 
 export type Passed = Readonly<{ status: number; body: unknown; retryAfter: number | null }>
 

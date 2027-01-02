@@ -50,15 +50,16 @@ export function isAccountClosing(error: unknown): boolean {
 /** The statuses whose body can say why: what ran out (402), who may (403), what is in the way (409, 422). */
 const REFUSALS: ReadonlySet<number> = new Set([402, 403, 409, 422])
 
+/** How long an answer may take to begin and, where it is no file, to come whole. */
+const LIMIT_MS = 35_000
+/** A path that answers the bytes of a file: it goes on for as long as it takes, so the limit ends with its headers. */
+export const isFile = (path: string) => /^\/(?:artifacts\/[^/]+\/content|model-lab\/tests\/[^/]+\/files\/[^/]+)$/.test(path.split('?')[0])
+
 // The closed allowlist: a path outside its method's list is refused here as a 404 and never sent.
 const uuid = '[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}'
-const reads = new RegExp(`^/(?:me|accounts/${uuid}/access|research/jobs(?:/${uuid}(?:/(?:results|events|artifacts))?)?|artifacts/${uuid}/content|rankings|watchlist|removals|ai-research/runs(?:/${uuid})?|ai/(?:tools|connections)|model-lab/(?:viewer|settings|capabilities|features/(?:used-by|evidence)|alerts|compare|theses(?:/${uuid}(?:/evidence)?)?|tests/${uuid}/(?:results|draft|holdout|variants/v[0-9]{3}(?:/(?:predictions|view))?)|runs(?:/${uuid})?|panels/who-can-join|models(?:/${uuid}-v[0-9]{3})?|consents/propose|admin/(?:shared|candidates(?:/${uuid})?)|ask|answers/compare|measures|counts/${uuid}|questions(?:/${uuid})?|tests/${uuid}/(?:answer|drawing|cases|things-not-used|files(?:/(?:question|answer)\\.json|/(?:cases|series|things)\\.ndjson)?|final-test)))$`)
+const reads = new RegExp(`^/(?:me|accounts/${uuid}/access|research/jobs(?:/${uuid}(?:/(?:results|events|artifacts))?)?|artifacts/${uuid}/content|rankings|watchlist|removals|ai-research/runs(?:/${uuid})?|ai/(?:tools|connections)|model-lab/(?:viewer|settings|capabilities|features/(?:used-by|evidence)|alerts|compare|theses(?:/${uuid}(?:/evidence)?)?|tests/${uuid}/(?:results|draft|holdout|variants/v[0-9]{3}(?:/(?:predictions|view))?)|runs(?:/${uuid})?|panels/who-can-join|models(?:/${uuid}-v[0-9]{3})?|consents/propose|admin/(?:shared|candidates(?:/${uuid})?)|ask|answers/compare|measures|counts/${uuid}|questions(?:/${uuid})?|tests/${uuid}/(?:answer|drawing|cases|things-not-used|files(?:/(?:question\\.json|answer\\.json|(?:cases|series|things)\\.ndjson))?|final-test)))$`)
 const writes = new RegExp(`^/(?:billing/(?:checkout|portal)|research/jobs(?:/${uuid}/cancel)?|watchlist|removals(?:/${uuid}/undo)?|ai/(?:tools/(?:${TOOL_NAMES.join('|')})|connections/${uuid}/(?:block|allow))|model-lab/(?:quotes|drafts/open|runs|alerts/read|universes/resolve|models/${uuid}-v[0-9]{3}/(?:propose|withdraw)|runs/${uuid}/cancel|tests/${uuid}/variants/v[0-9]{3}/(?:keep|holdout/open)|theses/${uuid}/share|ask|data-asked-for|questions/${uuid}/share|tests/${uuid}/(?:keep|final-test)))$`)
 const patches = new RegExp(`^/model-lab/questions/${uuid}$`)
-/** What answers with a file, in pieces: it may take longer than any other answer. */
-const files = new RegExp(`^/(?:artifacts/${uuid}/content|model-lab/tests/${uuid}/files/.+)$`)
-/** Whether a path answers the bytes of a file. */
-export const isFile = (path: string): boolean => files.test(path.split('?')[0])
 const finalTest = new RegExp(`^/model-lab/tests/${uuid}/final-test$`)
 
 export function createPlatformClient({ baseUrl, getToken, fetcher = fetch, originHeaders }: Options) {
@@ -92,16 +93,14 @@ export function createPlatformClient({ baseUrl, getToken, fetcher = fetch, origi
       if (options.body !== undefined) headers['Content-Type'] = 'application/json'
       if (options.idempotencyKey) headers['Idempotency-Key'] = options.idempotencyKey
       let response: Response
-      // Of a file the limit is on the time until it begins: what goes out after that can take as long as it needs.
-      const late = files.test(route) ? new AbortController() : null
-      const limit = late && setTimeout(() => late.abort(), 35000)
+      const late = isFile(path) ? new AbortController() : null, clock = late && setTimeout(() => late.abort(), LIMIT_MS)
       try {
         response = await fetcher(`${base}${prefix}${path}`, {
           method, headers, credentials: 'omit', cache: 'no-store', redirect: 'error',
-          signal: late ? late.signal : AbortSignal.timeout(35000),
+          signal: late?.signal ?? AbortSignal.timeout(LIMIT_MS),
           ...(options.body !== undefined ? { body: JSON.stringify(options.body) } : {}),
         })
-      } catch { throw new PlatformError(502) } finally { if (limit) clearTimeout(limit) }
+      } catch { throw new PlatformError(502) } finally { if (clock) clearTimeout(clock) }
       if (response.status === 401 && attempt === 0) continue
       if (!response.ok) {
         const raw = response.headers.get('Retry-After')

@@ -6,7 +6,7 @@ import type { PlatformSession } from '../../platform-server'
 import { ModelLabError } from '../contract'
 import { labContext } from '../context'
 import { FIXTURE_STATE_COOKIE } from '../fixtures/source'
-import { exampleFile, exampleSend } from '../fixtures/question-source'
+import { exampleSend } from '../fixtures/question-source'
 import { modelLabMode } from '../mode'
 import { requireSurface } from '../../surface-access'
 import { LAB_BASE } from '../ia'
@@ -32,13 +32,6 @@ export async function questionSend(session: PlatformSession | null): Promise<Sen
   if (modelLabMode() === 'fixtures') return exampleSend((await cookies()).get(FIXTURE_STATE_COOKIE)?.value)
   if (!session) throw new ModelLabError('unavailable')
   return platformSend(session)
-}
-
-/** One file of an answer, as the platform sends it: its body is not read here. A refusal is the platform's own (`lib/file-answer.ts`). */
-export async function questionFile(session: PlatformSession | null, testId: string, name: string): Promise<Response> {
-  if (modelLabMode() === 'fixtures') return exampleFile(name)
-  if (!session) throw new PlatformError(503)
-  return session.request(`/model-lab/tests/${testId}/files/${name}${queryText({ account_id: session.account.id })}`)
 }
 
 export const coinsOf = (viewer: Viewer): Coins => (viewer.quota.remaining === null ? null : { remaining: viewer.quota.remaining, unit: viewer.quota.unit })
