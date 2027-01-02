@@ -29,7 +29,7 @@ const headIn: Read<{ id: string; kind: PageKind; name: string; hasPage: boolean 
 }
 
 /** The moment of an event. */
-const whenIn = (raw: Raw, where: string): When => readWhen(raw.when) ?? refuse(`${where}.when`)
+const whenIn = (raw: Raw, where: string): When => readWhen(raw.when, raw) ?? refuse(`${where}.when`)
 
 /** Why a day of the calendar has no figure of its own. */
 const MISSING = {
@@ -42,11 +42,11 @@ const MISSING = {
   not_collected: { missing: 'Not available', detail: 'The figures of this report are being built', unread: true },
 } as const
 
-type Said = Pick<EventRow, 'when' | 'coming' | 'note' | 'figure'>
+type Said = Pick<EventRow, 'when' | 'coming' | 'note' | 'figure' | 'none'>
 /** `on` is the past day the figures of "today" are read on. */
 function releaseOf(one: Raw, at: string, today: string, on: string | null): Said {
   const where = `${at}.release`, raw = object(one.release, where), unit = unitOf(raw.unit, `${where}.unit`) ?? refuse(`${where}.unit`)
-  const missing = orNull(oneOf('not_yet', 'not_out', 'not_kept', 'no_rate', 'not_collected'))(raw.missing, `${where}.missing`)
+  const missing = orNull(oneOf('not_yet', 'not_out', 'not_kept', 'no_rate', 'not_collected', 'off'))(raw.missing, `${where}.missing`)
   const published = orNull(figure)(raw.published, `${where}.published`), now = orNull(figure)(raw.now, `${where}.now`), text = ({ value: held }: Figure) => formatInstrumentValue(held, unit)
   if ((published === null) !== (missing !== null)) refuse(`${where}.missing`)
   const when = whenIn(one, at), coming = isToCome(when, today)
@@ -54,9 +54,10 @@ function releaseOf(one: Raw, at: string, today: string, on: string | null): Said
   return {
     when, coming, note: [formatInstrumentDate(month(raw.period, `${where}.period`)), again].filter(Boolean).join(', '),
     figure: published ? { text: text(published), small: now && text(now) !== text(published) ? `${text(now)} ${todayOf(on)}` : null }
-      : missing === null || coming ? null
+      : missing === null || missing === 'off' || coming ? null
         // The figure of that day is not known, and the one of the month is.
         : missing === 'not_kept' && now ? { text: text(now), small: standsOf(on), late: true } : MISSING[missing],
+    ...(when.state === null ? { none: 'No figure' } : {}),
   }
 }
 

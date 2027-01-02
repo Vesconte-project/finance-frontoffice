@@ -120,6 +120,8 @@
 .name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .name[data-whole] { white-space: normal; }
 .ticker, .amount { flex: none; color: var(--text-muted); font-family: var(--font-mono); font-size: .75rem; font-variant-numeric: tabular-nums; white-space: nowrap; }
+/* A changed day is said before the ticker: the name keeps its room. */
+.row:has([data-event-sign]) .ticker { display: none; }
 .amount { color: var(--text); }
 .releases { display: grid; }
 .releases .row { min-height: 28px; padding-block: 3px; color: var(--text-small); font-size: .875rem; line-height: 1.25; cursor: pointer; }

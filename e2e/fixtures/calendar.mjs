@@ -57,8 +57,9 @@ export function calendarFixture(startDate, endDate, category = 'all') {
     if (weekday === 2) rows.push({ ...EMPTY, domain: 'corporateActions', eventId: `fx-d-${date}`, symbol: symbols[offset % symbols.length], eventType: 'cash_dividend', title: 'cash_dividend ex-date', occursAt: date, occursAtRole: 'ex_date', source: 'fixture', marketCapUsd: 6e10, cashAmount: 0.42, currency: 'USD', ...said('ex_dividend') })
     if (weekday === 4) {
       const agency = { hour: '08:30', place: 'America/New_York', usual: true }
-      const release = (id, title, again) => rows.push({ ...EMPTY, domain: 'economicReleases', eventId: `macro:${id}:${date}`, symbol: null, eventType: 'economic_release', title, occursAt: date, occursAtRole: 'release_date', source: 'fixture', ...said('release', agency), again })
-      release('labour', 'Synthetic labour release', false)
+      const release = (id, title, again, more) => rows.push({ ...EMPTY, domain: 'economicReleases', eventId: `macro:${id}:${date}`, symbol: null, eventType: 'economic_release', title, occursAt: date, occursAtRole: 'release_date', source: 'fixture', ...said('release', { ...agency, ...more }), again })
+      // The day of this one was given, and it changed.
+      release('labour', 'Synthetic labour release', false, { plan: { before: shift(date, -7), beforeIs: 'scheduled', changedOn: shift(today, -2) } })
       // One day with two months of one report: the first estimate of the later and the full figures of the earlier.
       release('growth:late', 'Synthetic growth report', false)
       release('growth:early', 'Synthetic growth report', true)

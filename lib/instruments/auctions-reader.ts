@@ -6,7 +6,7 @@ import { isToCome, type When } from '../when'
 /** How the backend speaks of an auction of government bonds (`auction` of an event). */
 
 const RATES = { fixed: 'yield', inflation_linked: 'yieldAboveInflation', floating: 'margin' } as const satisfies Record<Pays, string>
-const STATES: readonly string[] = ['tentative', 'scheduled', 'held', 'cancelled'] satisfies Auction['state'][]
+const STATES: readonly string[] = ['tentative', 'scheduled', 'held', 'cancelled', 'withdrawn'] satisfies Auction['state'][]
 const above: Read<number> = (value, where) => { const read = number(value, where); return read > 0 ? read : refuse(where) }
 /** The three are parts of one whole: how far from it rounding can leave them. */
 const NEAR = 0.01

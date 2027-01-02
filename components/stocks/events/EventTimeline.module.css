@@ -134,6 +134,17 @@
   stroke-width: 1.6;
 }
 
+.passed line {
+  stroke: var(--event-color);
+  stroke-dasharray: 2 4;
+}
+
+.passed circle {
+  fill: var(--bg);
+  stroke: var(--event-color);
+  stroke-width: 1.5;
+}
+
 .touch {
   fill: var(--bg);
   stroke: var(--event-color);

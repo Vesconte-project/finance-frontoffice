@@ -1,4 +1,5 @@
 import Link from 'next/link'
+import { EventSign } from '@/components/ui/EventNotes'
 import { tickerIsNumber, type BoardEvent } from '@/lib/calendar-board'
 import { CALENDAR_SECTORS } from '@/lib/calendar-model'
 import styles from './CalendarWeek.module.css'
@@ -41,7 +42,7 @@ export function Releases({ events, lit = null, onOpen }: { events: readonly Boar
       {events.map((event) => (
         <li key={event.id}>
           <button type="button" className={styles.row} data-lit={event.id === lit || undefined} onClick={() => onOpen(event)} data-analytics-id="calendar_release">
-            <EventMark event={event} /><span className={styles.name}>{event.name}</span>
+            <EventMark event={event} /><span className={styles.name}>{event.name}</span><EventSign sign={event.sign} />
           </button>
         </li>
       ))}
@@ -57,6 +58,7 @@ export function CompanyRow({ event, lit = false }: { event: BoardEvent; lit?: bo
     <Link prefetch={false} className={styles.row} href={companyHref(symbol, 'events')} data-lit={lit || undefined}>
       <EventMark event={event} />
       <span className={styles.name}>{event.name}</span>
+      <EventSign sign={event.sign} />
       {event.amount ? <span className={styles.amount}>{event.amount}</span> : null}
       {event.eps ? <span className="sr-only">, {event.eps}</span> : null}
       {named && !tickerIsNumber(symbol) ? <span className={styles.ticker}>{symbol}</span> : null}

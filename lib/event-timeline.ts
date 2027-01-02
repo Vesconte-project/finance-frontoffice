@@ -21,6 +21,8 @@ export type PlacedEvent = EventMarker & {
   level: number
   /** The close the stem points at; null for an event that we have nothing of. */
   y: number | null
+  /** Where its day was before it changed, when that one passed inside the window. */
+  passedX: number | null
 }
 
 export type TimelineGeometry = {
@@ -105,6 +107,7 @@ export function timelineGeometry(input: {
     return {
       ...event,
       x: round(xs[index]),
+      passedX: event.passed && event.passed >= start && event.passed <= end ? round(xOf(event.passed)) : null,
       level: Math.min(lanes - 1, levels[index]),
       y: bar === null ? null : round(yOf(prices[bar])),
     }

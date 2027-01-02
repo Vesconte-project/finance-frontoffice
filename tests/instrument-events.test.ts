@@ -61,6 +61,18 @@ test('a day that passed without a figure is no longer to come, and says so in th
   assert.equal(line(on(read('country:qa-north').rows, '2026-12-18')), 'Expected Dec 18, 2026 · we have no figure yet')
 })
 
+test('a report whose day changed says so, and one that left the calendar has no figure to wait for', () => {
+  const plan = { before: '2027-01-06', beforeIs: 'scheduled', beforePassed: false, changedOn: '2026-12-20', first: '2027-01-06', times: 1, off: null }
+  const given = (more: Json, missing = 'not_yet') => read('country:qa-north', (body) => { const row = body.events.find((one: Json) => one.date === '2027-01-08'); Object.assign(row, more, more.off ? { plan: more.off, when: { ...row.when, state: null, dayIs: null } } : {}); row.release.missing = missing })
+  const words = ({ when, kind }: EventRow) => whenWords(when, kind)
+  const moved = on(given({ plan }).rows, '2027-01-08')
+  assert.equal(words(moved).change, 'Now 2 days later: it was Jan 6, 2027. We saw the change on Dec 20, 2026')
+  const gone = on(given({ off: { ...plan, before: null, times: 0, off: 'taken_out', offOn: '2026-12-20', offIs: 'scheduled' } }, 'off').rows, '2027-01-08')
+  assert.deepEqual([words(gone).change, gone.figure, gone.none], ['Taken out of the calendar. It was planned for Jan 8, 2027. We saw it on Dec 20, 2026', null, 'No figure'])
+  // An answer of before the block has nothing of it.
+  assert.equal(words(on(read('country:qa-north', (body) => { for (const row of body.events) delete row.plan }).rows, '2027-01-08')).change, null)
+})
+
 test('a rate change says the level before and after and since when it is in force, never that it was decided', () => {
   const change = pastOf(read('country:qa-south')).find(({ kind }) => kind === 'rate_change')!
   assert.equal(change.name, 'Qa Union Bank')

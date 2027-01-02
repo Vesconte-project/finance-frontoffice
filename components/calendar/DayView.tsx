@@ -4,6 +4,7 @@ import Link from 'next/link'
 import { useEffect, useMemo, useRef, useState, type ReactNode, type TouchEvent } from 'react'
 import DayConstellation from '@/components/calendar/DayConstellation'
 import { CompanyRow, EventMark, KindMark, Releases, StarMark } from '@/components/calendar/EventParts'
+import EventNotes, { EventSign } from '@/components/ui/EventNotes'
 import TimeLeft from '@/components/ui/TimeLeft'
 import { dayGroups, firstOfGroups, tickerIsNumber, type BoardDay, type BoardEvent, type BoardGroup } from '@/lib/calendar-board'
 import { daySky } from '@/lib/calendar-sky'
@@ -27,6 +28,7 @@ function Detail({ event }: { event: BoardEvent }) {
       <span>{event.what} · {event.line}</span>
       {event.left ? <TimeLeft when={event.left} className={styles.left} /> : null}
       {event.eps ?? event.amount ? <span className={styles.amount}>{event.eps ?? event.amount}</span> : null}
+      <EventNotes words={{ ...event, session: null, move: null }} line />
       {event.technical ? <span className={styles.technical}>{event.technical}</span> : null}
       {event.symbol ? <Link prefetch={false} href={eventsHref(event)}>Open company</Link> : null}
     </div>
@@ -42,8 +44,8 @@ function WideList({ groups, lit }: { groups: BoardGroup[]; lit: string | null })
         <ul className={styles.tickers}>
           {group.events.map((event) => (
             <li key={event.id}>
-              <Link prefetch={false} href={eventsHref(event)} title={event.name} aria-label={`${event.what}: ${event.name}`}>
-                <KindMark kind={event.kind} sector={event.sector} />{tickerIsNumber(event.symbol ?? '') ? event.name : event.symbol}
+              <Link prefetch={false} href={eventsHref(event)} title={event.name} aria-label={[`${event.what}: ${event.name}`, event.sign].filter(Boolean).join(', ')}>
+                <KindMark kind={event.kind} sector={event.sector} />{tickerIsNumber(event.symbol ?? '') ? event.name : event.symbol}<EventSign sign={event.sign} />
               </Link>
             </li>
           ))}
@@ -67,6 +69,7 @@ function Lines({ events, lit, onPick }: { events: readonly BoardEvent[]; lit: st
               <EventMark event={event} />
               {/* A release has nothing beside its name to say which one it is. */}
               <span className={styles.name} data-whole={open || !symbol || undefined}>{event.name}</span>
+              <EventSign sign={event.sign} />
               {event.amount && !open ? <span className={styles.amount}>{event.amount}</span> : null}
               {symbol && event.name !== symbol && !tickerIsNumber(symbol) ? <span className={styles.ticker}>{symbol}</span> : null}
             </button>

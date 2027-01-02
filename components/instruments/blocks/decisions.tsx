@@ -3,6 +3,7 @@
 import DecisionChart from '@/components/charts/DecisionChart'
 import EventList from '@/components/instruments/EventList'
 import InstrumentPanel from '@/components/instruments/InstrumentPanel'
+import EventNotes from '@/components/ui/EventNotes'
 import TimeLeft from '@/components/ui/TimeLeft'
 import PanelPair from '@/components/instruments/PanelPair'
 import { asOf, Block, Listed, Notes, type At } from '@/components/instruments/blocks/events'
@@ -55,6 +56,7 @@ function Next({ events, name }: { events: InstrumentEvents; name: string }) {
           {said.rest ? <p>{said.rest}</p> : null}
           {events.on ? null : <TimeLeft when={next.when} now={events.readAt} />}
           {next.startsOn && next.startsOn !== next.date ? <p>Starts on {formatInstrumentDate(next.startsOn)}.</p> : null}
+          <EventNotes words={said} />
           {next.unscheduled ? <p>Called out of the calendar.</p> : null}
           {said.technical ? <p className={styles.technical}>{said.technical}</p> : null}
         </div>

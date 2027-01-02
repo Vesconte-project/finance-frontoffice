@@ -14,6 +14,7 @@ import { buttonClass } from '@/components/ui/Button'
 import SegmentedControl from '@/components/ui/SegmentedControl'
 import { measureBetween } from '@/lib/chart-measure'
 import { currencyUnit, formatMoney, formatSignedMoney } from '@/lib/currency'
+import EventNotes from '@/components/ui/EventNotes'
 import { markerBarIndex, type EventMarker } from '@/lib/event-markers'
 import { BeingBuiltBadge } from '@/components/stocks/research/BeingBuilt'
 import {
@@ -433,6 +434,7 @@ export default function ExpandedChartDialog({ open, onClose, ticker, currency, b
                     <time dateTime={selected.words.stamp}>{selected.words.line}</time>
                   </p>
                   <p className={styles.eventTitle}>{selected.title}</p>
+                  <EventNotes words={selected.words} line />
                   {selected.words.technical ? <p className={styles.eventPending}>{selected.words.technical}</p> : null}
                   <p className={styles.eventPending} data-event-sentence=""><BeingBuiltBadge /> A sentence on what each event said is being added.</p>
                 </div>

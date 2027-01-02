@@ -1541,7 +1541,7 @@ test('timing v2 in words on the Checks page: the bar, the unit, each instant and
     ['Published', null, 'Time not known', false],
     ['Available', null, 'Date only', false],
     // A clock time beside a date-only source is a convention (backend `resolution` "day").
-    ['Decided', 'Overnight · 00:00, New York time', 'Date only', true],
+    ['Decided', 'Before the open · 00:00, New York time', 'Date only', true],
     ['Traded', 'At the open', 'Date only', false],
   ])
   assert.equal(timingClocks(parseDetail(detailPayload({ timing: TIMING })).timing!), null)

@@ -20,8 +20,8 @@ export type Meeting = {
   /** Its last day, when the bank decides. */
   date: InstrumentDate
   startsOn: InstrumentDate | null
-  /** `tentative` can still move. */
-  state: 'tentative' | 'scheduled' | 'held' | 'cancelled' | 'unknown'
+  /** `tentative` can still move. `cancelled` by the bank; `withdrawn` only left its calendar. */
+  state: 'tentative' | 'scheduled' | 'held' | 'cancelled' | 'withdrawn' | 'unknown'
   when: When
   /** Still to come, or called off on a day that is not over. */
   coming: boolean
@@ -79,13 +79,13 @@ export function looseFrom(meetings: readonly Meeting[], { bank, own }: { bank: s
  * whose changes the lists follow: a figure of any other is named on its row.
  */
 export function meetingRow(meeting: Meeting, { bank, own, href, key, followed, loose }: { bank: string; own: boolean; href: string | null; key: string; followed: string | null; /** From `looseFrom`: said once for the list. */ loose?: string }): EventRow {
-  const { date, state, when, coming, unscheduled, outcome, outcomeMissing } = meeting, off = state === 'cancelled', mixed = outcome?.did === 'mixed'
+  const { date, state, when, coming, unscheduled, outcome, outcomeMissing } = meeting, off = when.state === null || state === 'cancelled' || state === 'withdrawn', mixed = outcome?.did === 'mixed'
   const main = outcome?.rates[0], others = outcome?.rates.slice(1) ?? [], other = main && (main.rate !== followed || mixed) ? main.rate : null
   const did = !outcome ? null : mixed || !own ? DID[mixed ? wayOf(main!) : outcome.did] : null
   const facts = [
     // Named first where it is one of two: which rate went which way.
     other && mixed ? `${other} ${did!.toLowerCase()}` : did, other && !mixed ? other : null, main?.inForce ? `in force ${formatInstrumentDate(main.inForce)}` : null,
-    unscheduled ? 'unscheduled' : null, off ? 'called off' : null,
+    unscheduled ? 'unscheduled' : null, state === 'cancelled' && !when.plan?.off ? 'called off' : null,
   ].filter((fact) => fact !== null).join(', ')
   return {
     key, date, kind: 'meeting', when: loose ? { ...when, dayIs: null } : when, coming, href,

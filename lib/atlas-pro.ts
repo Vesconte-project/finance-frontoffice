@@ -7,7 +7,7 @@
  * notebook. No DOM, so it is unit-tested directly.
  */
 import type { AtlasContour, AtlasNode, AtlasPoint, AtlasZone } from './atlas-model'
-import type { AtlasInfluenceArrow, AtlasMove, AtlasTest, AtlasThemeVerdict } from './atlas-pro-model'
+import type { AtlasInfluence, AtlasInfluenceArrow, AtlasMove, AtlasTest, AtlasThemeVerdict } from './atlas-pro-model'
 
 // ------------------------------------------------------------------ tiers
 
@@ -19,7 +19,7 @@ export type ProFeature =
 export const PRO_COPY: Record<ProFeature, [string, string]> = {
   select: ['Select companies', 'Draw around companies, or shift-click them, to work with them as a group: compare, test, save.'],
   compare: ['Compare', 'How two companies, groups or regions have moved together over the last year, week by week.'],
-  test: ['Test a link', 'Run the influence test on two groups you choose, with its numbers: report days, reverse direction, both halves, placebo.'],
+  test: ['Test a link', 'Run the influence test on two groups you choose, with its numbers: days with results, reverse direction, both halves, placebo.'],
   notebook: ['Notebook', 'Save views, selections and tests with your notes, and open them again later on current data.'],
   groups: ['Groups', 'Save a selection as a group to come back to it, compare it or test it.'],
   timeline: ['A year of history', 'Earlier weeks, and how companies moved between regions, are part of Pro.'],
@@ -28,7 +28,7 @@ export const PRO_COPY: Record<ProFeature, [string, string]> = {
   regionsize: ['Region size', 'Size regions by market value instead of by number of companies.'],
   regionchange: ['Changes by region', 'Size the region strip by how many companies moved in or out of each region over six months.'],
   accuracy: ['Map accuracy', 'A ring on each company showing how well the flat map places it.'],
-  influence: ['Influence arrows', 'Arrows between groups when one moves the other on its report days, repeatedly.'],
+  influence: ['Influence arrows', 'Arrows between groups when one moves the other when it reports results, repeatedly.'],
   cohesion: ['Market cohesion', 'Average correlation across the market, week by week, over the last year.'],
 }
 
@@ -325,9 +325,14 @@ export function influencePill(arrow: AtlasInfluenceArrow): string {
   return `${shortBasket(arrow.from.label)} → ${shortBasket(arrow.to.label)} ${arrow.sign < 0 ? '↓' : '↑'}${arrow.isNew ? ' · new' : ''}`
 }
 
+/** Said of a week until its map is built again. */
+export const earlierRule = ({ arrowsByThisRule }: Pick<AtlasInfluence, 'arrowsByThisRule'>) => (arrowsByThisRule === false ? 'This week was made by an earlier rule' : null)
+
 /** The landmarks card's sentence for one arrow (pro-spec §3c). */
-export function influenceSentence(arrow: AtlasInfluenceArrow): string {
-  return `When ${shortBasket(arrow.from.label)} companies report results, ${shortBasket(arrow.to.label)} ${arrow.sign < 0 ? 'falls' : 'rises'} the same day, and not the other way round. Seen on ${arrow.reportDays} report days, in both years${arrow.isNew ? '; not seen a year earlier' : ''}.`
+export function influenceSentence(arrow: AtlasInfluenceArrow, { arrowsByThisRule }: Pick<AtlasInfluence, 'arrowsByThisRule'>): string {
+  // Only the rule of today counts the first session after each result. The one before it, and an answer that does not say, count the day itself.
+  const now = arrowsByThisRule === true
+  return `When ${shortBasket(arrow.from.label)} companies report results, ${shortBasket(arrow.to.label)} ${arrow.sign < 0 ? 'falls' : 'rises'} ${now ? 'in the first session after' : 'the same day'}, and not the other way round. Seen on ${arrow.reportDays} days with results, in both years${arrow.isNew ? '; not seen a year earlier' : ''}.${now ? ' A result without a known hour counts over two sessions.' : ''}`
 }
 
 // ------------------------------------------------------------------ then and now
@@ -432,8 +437,8 @@ export function testRows(result: AtlasTest, testsRun: number): TestRow[] | null 
   const steady = h1 !== null && h2 !== null && Math.sign(h1) === sign && Math.sign(h2) === sign && Math.abs(h1) >= 1.5 && Math.abs(h2) >= 1.5
   const pick = (given: boolean | null, computed: boolean) => (given === null ? computed : given)
   return [
-    { label: 'Report days', values: [n === null ? null : String(Math.round(n))], pass: pick(result.reportDays.pass, n !== null && n >= 12), rule: '≥ 12' },
-    { label: 'Same-day response (t)', values: [fixed(result.sameDayT.value, 1)], pass: true, rule: sign < 0 ? 'down' : 'up' },
+    { label: 'Days with results', values: [n === null ? null : String(Math.round(n))], pass: pick(result.reportDays.pass, n !== null && n >= 12), rule: '≥ 12' },
+    { label: 'Response to results (t)', values: [fixed(result.sameDayT.value, 1)], pass: true, rule: sign < 0 ? 'down' : 'up' },
     {
       label: 'Permutation p',
       values: [p === null ? null : p < 1e-4 ? p.toExponential(1) : p.toFixed(4)],

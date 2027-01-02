@@ -2,6 +2,7 @@
 
 import Link from 'next/link'
 import ShowAll from '@/components/instruments/ShowAll'
+import EventNotes from '@/components/ui/EventNotes'
 import MissingValue from '@/components/ui/MissingValue'
 import type { EventRow } from '@/lib/instruments/events'
 import { formatInstrumentDate } from '@/lib/instruments/format'
@@ -36,10 +37,10 @@ export default function EventList({ label, rows, heads = ['Day', 'Event', 'Figur
         <thead><tr>{heads.slice(0, figures ? 3 : 2).map((head) => <th key={head} scope="col">{head}</th>)}</tr></thead>
         <tbody>
           {rows.map(({ key, date, kind, when, coming, name, href, note, figure, none, also, votes, more }, index) => {
-            const { lead, day, rest, stamp } = whenWords(when, kind)
+            const words = whenWords(when, kind), { lead, day, rest, stamp } = words
             return <tr key={key} data-late={late[index]}>
               <th scope="row">{lead ? <>{lead} </> : null}<time dateTime={stamp}>{day}</time>{rest ? <small>{rest}</small> : null}</th>
-              <td>{href ? <Link prefetch={false} href={href} className={styles.link} data-analytics-id="instrument_event">{name}</Link> : name}{note ? <small>{note}</small> : null}{also?.map((line) => <small key={line}>{line}</small>)}
+              <td>{href ? <Link prefetch={false} href={href} className={styles.link} data-analytics-id="instrument_event">{name}</Link> : name}{note ? <small>{note}</small> : null}<EventNotes words={words} />{also?.map((line) => <small key={line}>{line}</small>)}
                 {votes ? <small className={styles.votes}><span>{votes.tally}</span>{votes.against.map(({ who, wanted }) => <span key={who}><b>{who}</b> {wanted ? <q lang="en">{wanted}</q> : 'voted against'}</span>)}{votes.wait ? <span>{votes.wait}</span> : null}</small> : null}
                 {more ? <details className={styles.more}><summary>{more.ask}<span className="sr-only">, {name}, {formatInstrumentDate(date)}</span></summary><small className={styles.votes}><span>{more.lead}</span>{more.lines.map((line) => <span key={line.key}><b>{line.figure}</b> {line.words}</span>)}</small></details> : null}
               </td>

@@ -1,4 +1,5 @@
 import InstrumentPanel from '@/components/instruments/InstrumentPanel'
+import EventNotes from '@/components/ui/EventNotes'
 import TimeLeft from '@/components/ui/TimeLeft'
 import { formatInstrumentDate, formatInstrumentValue } from '@/lib/instruments/format'
 import type { NextRelease as Next } from '@/lib/instruments/indicator'
@@ -21,7 +22,7 @@ export default function NextRelease({ name, page, next, last, unit, past, readAt
 }) {
   const figure = last ? <div><dt>Last figure</dt><dd>{formatInstrumentValue(last.value, unit)} <small>{formatInstrumentDate(last.period)}{last.early ? ', early estimate' : ''}</small></dd></div> : null
   if (next === 'none') return <InstrumentPanel title="Next release"><p className={styles.when}>No date yet</p>{figure ? <dl className={styles.facts}>{figure}</dl> : null}</InstrumentPanel>
-  const { lead, day, rest, stamp, technical } = whenWords(next.when, 'release')
+  const words = whenWords(next.when, 'release'), { lead, day, rest, stamp, technical } = words
   return (
     <InstrumentPanel title="Next release" actions={past || next.when.state !== 'to_come' ? undefined : <a className={styles.link} href={calendarFile(name, page, next, readAt)} download={`${page.split('/').at(-1)}.ics`}>Save date</a>}>
       <p className={styles.when}>
@@ -30,6 +31,7 @@ export default function NextRelease({ name, page, next, last, unit, past, readAt
         {rest ? <span>{rest}</span> : null}
         {past ? null : <TimeLeft when={next.when} now={readAt} />}
       </p>
+      <EventNotes words={words} />
       {technical ? <p className={styles.technical}>{technical}</p> : null}
       <dl className={styles.facts}>
         <div><dt>{next.again ? 'Full figures for' : 'Month'}</dt><dd>{formatInstrumentDate(next.period)}</dd></div>

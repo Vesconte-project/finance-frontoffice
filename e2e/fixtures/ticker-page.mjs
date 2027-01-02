@@ -413,11 +413,17 @@ function listingsFixture(ticker) {
 }
 
 /** The results of a fiscal quarter of QAS, out on a day after its market closed. */
-const qasResults = (day, period) => ({ resultId: `qas-${period}`, ...moment('results', day, 'out', { hour: '16:30', place: 'America/New_York', knownOn: day }) })
+const qasResults = (day, period) => ({ resultId: `qas-${period}`, ...moment('results', day, 'out', { hour: '16:30', place: 'America/New_York', knownOn: day, session: afterClose(day), ...(period === '2026Q3' ? { plan: { before: '2026-07-28', beforeIs: 'expected' } } : {}) }) })
+/** The session after its close, and the move that it made. */
+const afterClose = (day) => ({ partFrom: 'after_close', partTo: 'after_close', before: day, first: daysAfter(day, 1), last: daysAfter(day, 1), move: { from: 100, to: 90, percent: -10 } })
+const daysAfter = (day, days) => new Date(Date.parse(day) + days * DAY_MS).toISOString().slice(0, 10)
 /** The next ones, always two days ahead of the clock. */
 function nextQasResults() {
   const day = new Date(Date.now() + 2 * DAY_MS).toISOString().slice(0, 10)
-  return { day, said: { resultId: 'qas-2027Q1', ...moment('results', day, 'to_come', { hour: '16:30', place: 'America/New_York' }) } }
+  return { day, said: { resultId: 'qas-2027Q1', ...moment('results', day, 'to_come', {
+    hour: '16:30', place: 'America/New_York', session: { ...afterClose(day), move: null }, plan: { before: daysAfter(day, -7), beforeIs: 'expected', beforePassed: true, changedOn: daysAfter(day, -4) },
+    dueBy: { day: daysAfter(day, 5), periodEnd: daysAfter(day, -35), count: 40, unit: 'days', state: 'to_come', daysLeft: 7 },
+  }) } }
 }
 /** The fiscal quarter that many before 2026Q3. */
 const quarterBefore = (count) => `${2026 - Math.floor((count + 1) / 4)}Q${3 - count >= 1 ? 3 - count : 4 - ((count - 3) % 4)}`

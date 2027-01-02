@@ -132,6 +132,15 @@ test('a day that can still move, one called off and one out of the calendar each
   assert.deepEqual([off.coming, off.name, off.note, off.figure, off.votes, line(off)], [false, 'Meeting', 'Called off', null, undefined, 'Nov 12, 2026'])
 })
 
+test('a meeting that only left the calendar is not said to be called off, and what happened to its day is said once', () => {
+  const plan = (off: string) => ({ off, offOn: '2026-12-20', offIs: 'scheduled' })
+  const gone = (state: string) => on(read(VOTE, (body) => { const row = body.events.find((one: Json) => one.date === '2027-01-27'); Object.assign(row, { plan: plan(state === 'cancelled' ? 'called_off' : 'taken_out') }); Object.assign(row.when, { state: null, dayIs: null }); row.meeting.state = state }).rows, '2027-01-27')
+  assert.deepEqual(['cancelled', 'withdrawn'].map((state) => { const { note, figure, none, coming, when } = gone(state); return [note, figure, none, coming, whenWords(when, 'meeting').change] }), [
+    [null, null, 'No decision', true, 'Called off. It was planned for Jan 27, 2027. We saw it on Dec 20, 2026'],
+    [null, null, 'No decision', true, 'Taken out of the calendar. It was planned for Jan 27, 2027. We saw it on Dec 20, 2026'],
+  ])
+})
+
 test('days that can all still move are said once under the list, and one among sure ones on its row', () => {
   const more = (state: string) => (body: Json) => { const last = body.events.at(-1); for (const date of ['2027-06-16', '2027-07-28']) body.events.push({ ...structuredClone(last), date, when: { ...last.when, day: date, state: 'to_come', dayIs: date === '2027-07-28' ? state : 'tentative' }, meeting: { ...last.meeting, state: date === '2027-07-28' ? state : 'tentative' } }) }
   const loose = read(VOTE, more('tentative')), abroad = country(VOTE, more('tentative')), mixed = read(VOTE, more('scheduled'))

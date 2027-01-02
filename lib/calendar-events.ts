@@ -72,7 +72,7 @@ async function readRange({ start, end }: Range, category: CalendarCategory): Pro
         const kind = eventKind(row.domain, row.eventType, row.title), category = kind && eventCategory(kind)
         if (!kind || !category || category === 'company') return []
         // The event is not lost with a block that cannot be read: its day is known all the same.
-        const when = readWhen(row.when) ?? onDay(row.occursAt.slice(0, 10))
+        const when = readWhen(row.when, row) ?? onDay(row.occursAt.slice(0, 10))
         return [{
           id: `${row.domain}:${row.eventId ?? `${row.symbol ?? 'market'}:${row.title}:${row.occursAt}`}`,
           date: when.day,

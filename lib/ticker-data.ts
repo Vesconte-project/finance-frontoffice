@@ -101,6 +101,9 @@ export type NextEarningsRow = {
   resultId?: string | null
   /** When, in the answers that say it (`lib/when.ts`). */
   when?: unknown
+  session?: unknown
+  plan?: unknown
+  dueBy?: unknown
   epsEstimate: number | null
   revenueEstimate: number | null
   fiscalPeriod: string | null
@@ -144,6 +147,9 @@ export type TickerPageSummary = Partial<import('./listing-lifecycle').Lifecycle>
   fundamentalsSummary: TickerFundamentalsSummary | null
   latestFundamentals: LatestFundamentalsRow[]
   nextEarnings: NextEarningsRow | null
+  /** Where none are to come: those that left the calendar, and the last day of the next report (`readDueBy`). Absent on an older backend. */
+  earningsTakenOut?: NextEarningsRow | null
+  nextReport?: unknown
   earningsHistory: EarningsHistoryRow[]
   // Page-component coverage only; never use this to decide scorecard visibility.
   componentMissingInputs: string[]

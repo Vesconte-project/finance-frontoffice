@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { nextResults, normalizeEarningsHistory } from '../lib/event-research'
+import { nextResults, normalizeEarningsHistory, takenOutResults } from '../lib/event-research'
+import { whenWords } from '../lib/when'
 import { descriptionSourceLabel } from '../lib/research-provenance'
 
 const summary = (more: object) => ({ ticker: 'AIR', earningsDate: '2026-11-10', epsEstimate: null, revenueEstimate: null, fiscalPeriod: null, asOf: null, ...more })
@@ -12,6 +13,13 @@ test('the next results are the ones that the answer calls next, whatever the day
   assert.equal(nextResults(null), null)
   // The day is the one of the event, not a cut of the instant.
   assert.equal(nextResults(summary({ earningsDate: '2026-11-11', when: WHEN }))?.day, '2026-11-10')
+})
+
+test('results that left the calendar are not the next ones, and an answer of before says nothing of them', () => {
+  const plan = { off: 'taken_out', offOn: '2026-10-20', offIs: 'expected' }, off = { when: { ...WHEN, state: null, dayIs: null }, plan }
+  assert.equal(nextResults(summary(off)), null)
+  assert.equal(whenWords(takenOutResults(summary(off))!, 'results').line, 'Taken out of the calendar. It was expected on Nov 10, 2026. We saw it on Oct 20, 2026')
+  for (const row of [null, undefined, summary({ when: WHEN }), summary({ when: off.when })]) assert.equal(takenOutResults(row), null)
 })
 
 test('description sources use an allowlist instead of exposing technical identifiers', () => {

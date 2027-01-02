@@ -188,10 +188,10 @@ test('the Pro layers switch the lens, size regions by value, ring accuracy and d
   await layers.getByLabel('Fidelity ring').check()
   await layers.getByLabel('Influence arrows').check()
   await expect(layers.getByText('↓ pushes down')).toBeVisible({ timeout: 30_000 })
-  await expect(layers.getByText('152 report days · new this year')).toBeVisible()
+  await expect(layers.getByText('152 days with results · new this year')).toBeVisible()
   const card = page.getByRole('region', { name: 'Influence' })
   await expect(card.getByText(/When Fixture Gamma companies report results, Fixture Tools falls the same day/)).toBeVisible()
-  await expect(card.getByText('Same-day evidence from prices; strong, not proof.')).toBeVisible()
+  await expect(card.getByText('Evidence from prices; strong, not proof.')).toBeVisible()
   await expect(layers.getByLabel('Map key')).toHaveCount(0)
   await expect(layers.getByLabel('Names on the map')).toHaveCount(0)
   const key = page.getByRole('list', { name: 'Layers on the map' })
@@ -225,6 +225,20 @@ test('the Pro layers switch the lens, size regions by value, ring accuracy and d
   await expect(page.getByRole('img', { name: /Average correlation over the last year, from 0\.\d\d to 0\.\d\d; today 0\.09/ })).toBeVisible({ timeout: 30_000 })
   expect(errors).toEqual([])
 })
+
+for (const width of [390, 768]) {
+  test(`the influence card is under the controls of the map at ${width}px`, async ({ page }) => {
+    await openAtlas(page, width)
+    await page.getByRole('button', { name: 'Layers' }).click()
+    const layers = page.getByRole('region', { name: 'Layers' })
+    await layers.getByLabel('Influence arrows').check()
+    await layers.getByRole('button', { name: 'Close Layers' }).click()
+    const card = page.getByRole('region', { name: 'Influence' })
+    await expect(card).toBeVisible({ timeout: 30_000 })
+    const controls = (await page.getByRole('button', { name: 'Layers' }).boundingBox())!, box = (await card.boundingBox())!
+    expect(box.y).toBeGreaterThanOrEqual(controls.y + controls.height)
+  })
+}
 
 test('a theme highlights its companies and its card says whether prices confirm it', async ({ page }) => {
   const errors = watchConsole(page)
@@ -274,7 +288,7 @@ test('the tool rail compares, tests a link, selects, saves a group and keeps a n
   const dock = page.getByRole('region', { name: 'Test a link' })
   await expect(dock.getByText('Tests run in this session: 0. Each one raises the bar for the next.')).toBeVisible()
   await dock.getByRole('button', { name: 'Run the test' }).click()
-  await expect(dock.getByRole('rowheader', { name: 'Report days' })).toBeVisible({ timeout: 30_000 })
+  await expect(dock.getByRole('rowheader', { name: 'Days with results' })).toBeVisible({ timeout: 30_000 })
   await expect(dock.getByText(/test 1 of this session/)).toBeVisible()
   await dock.getByRole('button', { name: 'Run again' }).click()
   await expect(dock.getByText(/test 2 of this session/)).toBeVisible({ timeout: 30_000 })
