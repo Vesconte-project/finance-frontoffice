@@ -29,13 +29,13 @@ test.describe('the Runs page', () => {
   }
 
   test('Kept and one stock, in both orders, and Back goes to the first alone', async ({ page }) => {
-    await page.goto('/lab/runs')
+    await page.goto('/lab/runs?kind=money')
     await hydrated(page)
     await meanwhile(page, of('kept', 'true'), kept(page), one(page))
     await expect.poll(() => param(page), { timeout: 15_000 }).toEqual({ job: 'beat', kept: 'true', universe_kind: 'one' })
     await page.goBack()
     await expect.poll(() => param(page)).toEqual({ job: 'beat', kept: 'true' })
-    await page.goto('/lab/runs')
+    await page.goto('/lab/runs?kind=money')
     await hydrated(page)
     await page.unrouteAll({ behavior: 'ignoreErrors' })
     await meanwhile(page, of('universe_kind', 'one'), one(page), kept(page))

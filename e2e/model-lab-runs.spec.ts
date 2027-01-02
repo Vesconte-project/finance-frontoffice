@@ -30,7 +30,7 @@ test('opens on the job with the most runs; the switcher lists the jobs that have
   const jobs = page.getByRole('radiogroup', { name: 'Job' })
   await expect(jobs.getByRole('radio')).toHaveText([/^Beat a benchmark · \d+$/, /^Go up · \d+$/])
   await jobs.getByRole('radio', { name: /^Go up/ }).click()
-  await expect(page).toHaveURL(/\/lab\/runs\?job=rise$/)
+  await expect(page).toHaveURL(/\/lab\/runs\?kind=money&job=rise$/)
   await expect(page.getByRole('heading', { name: 'Go up', level: 2 })).toBeVisible()
   // No "all jobs" view and no list of every run.
   await expect(page.getByText(/All jobs|All runs/)).toHaveCount(0)
@@ -93,7 +93,7 @@ test('search, kept and stocks are in the address; other stock rules are tagged, 
 for (const index of ['served', 'slow'] as const) test(`a choice made while another is on its way is added to it, and Back goes through both, the list ${index}`, async ({ page }) => {
   await preview(page, `runIndex=${index}`)
   const choice = (group: string, name: string | RegExp) => page.getByRole('radiogroup', { name: group }).getByRole('radio', typeof name === 'string' ? { name, exact: true } : { name })
-  await page.goto('/lab/runs')
+  await page.goto('/lab/runs?kind=money')
   await hydrated(page)
   let send = () => {}
   const held = new Promise<void>((resolve) => { send = resolve }), rise = (address: string) => new URL(address).searchParams.get('job') === 'rise'
@@ -105,14 +105,14 @@ for (const index of ['served', 'slow'] as const) test(`a choice made while anoth
   await choice('Group by', 'None').click()
   for (const [group, name] of [['Job', /^Go up/], ['Kept', 'Kept'], ['Group by', 'None']] as const) await expect(choice(group, name), 'shown as chosen').toBeChecked()
   send()
-  await expect(page).toHaveURL(/\/lab\/runs\?job=rise&kept=true&group=none$/, { timeout: 15_000 })
+  await expect(page).toHaveURL(/\/lab\/runs\?kind=money&job=rise&kept=true&group=none$/, { timeout: 15_000 })
   await expect(page.locator('[data-runs-job]')).toHaveAttribute('data-runs-job', 'rise')
   await expect(choice('Kept', 'Kept')).toBeChecked()
   await page.goBack()
-  await expect(page).toHaveURL(/\/lab\/runs\?job=rise$/)
+  await expect(page).toHaveURL(/\/lab\/runs\?kind=money&job=rise$/)
   await expect(choice('Kept', 'All')).toBeChecked()
   await page.goBack()
-  await expect(page).toHaveURL(/\/lab\/runs$/)
+  await expect(page).toHaveURL(/\/lab\/runs\?kind=money$/)
   await expect(page.locator('[data-runs-job]')).toHaveAttribute('data-runs-job', 'beat')
 })
 

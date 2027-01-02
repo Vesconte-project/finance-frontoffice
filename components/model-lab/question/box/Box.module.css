@@ -37,8 +37,8 @@
 @media (max-width: 767.98px) {
   .box { flex-wrap: wrap; gap: 10px; min-height: 56px; padding: 0; border: 0; background: none; }
   .box:has(input:focus) { outline: none; }
-  .input { flex: 1 1 100%; min-height: 56px; padding: 6px 16px; border: 1px solid var(--text); border-radius: 6px; background: var(--surface); font-size: 1rem; line-height: 22px; }
-  .input:focus { outline: 2px solid var(--accent); outline-offset: 1px; }
+  .box .input { flex: 1 1 100%; min-height: 56px; padding: 6px 16px; border: 1px solid var(--text); border-radius: 6px; background: var(--surface); font-size: 1rem; line-height: 22px; }
+  .box .input:focus { outline: 2px solid var(--accent); outline-offset: 1px; }
   .everything { width: 100%; height: 44px; }
   .under { inset: 62px 0 auto; }
   .option, .withPlus { grid-template-columns: minmax(0, 1fr) 24px; gap: 0 10px; padding: 6px 14px; }
