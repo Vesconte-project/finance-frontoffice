@@ -52,7 +52,7 @@ test('captures', async ({ page }) => {
     await page.setViewportSize({ width: v.width, height: v.height })
     for (const s of STATES) {
       await preview(page, s.state)
-      await page.goto('/lab/new')
+      await page.goto('/lab/new/money')
       await expect(page.getByRole('heading', { level: 1 })).toBeVisible()
       const search = page.getByLabel('Add a stock')
       for (const symbol of ['FXA1', 'FXA2', 'FXA3', 'FXA4', 'FXA5'].slice(0, s.stocks)) {

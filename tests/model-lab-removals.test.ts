@@ -415,14 +415,13 @@ test('fixtures: a deleted thesis takes no run until it is brought back', async (
   assert.equal((await src.submitRun(draft as never, 'run-removal-0002')).thesisId, WINNERS)
 })
 
-test('fixtures: the period a deleted run opened stays opened, and no longer says by which run', async () => {
+test('fixtures: the months a deleted run opened stay seen, and another run still opens its own', async () => {
   const kept = fixture({ holdout: 'kept', plan: 'internal' })
   const variant = (await kept.getTestResults(ONE)).kept!.variantId
   assert.equal((await kept.openHoldOut(ONE, variant)).outcome, 'opened')
   const way = await deleted('run', ONE, over())
   const other = (await kept.getTestResults(testId('one-1'))).holdOut
-  assert.equal(other.status, 'opened')
-  assert.deepEqual([other.opened?.testId, other.opened?.variantId, other.opened?.keepIndex], [null, null, null])
+  assert.deepEqual([other.status, other.opened, other.seenBefore], ['sealed', null, true])
   await bringBack(way, over())
   assert.equal((await kept.getTestResults(ONE)).holdOut.opened?.testId, ONE)
 })

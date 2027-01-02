@@ -1,0 +1,135 @@
+.groups {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 26px 48px;
+}
+
+.groups h3 {
+  margin: 0;
+  padding-bottom: 8px;
+  border-bottom: 1px solid var(--line-strong);
+  font-size: 0.875rem;
+  font-weight: 500;
+  line-height: 20px;
+}
+
+.groups dl,
+.others dl {
+  margin: 0;
+}
+
+.groups dl > div,
+.others dl > div {
+  display: grid;
+  grid-template-columns: 150px 126px minmax(0, 1fr);
+  gap: 16px;
+  padding: 8px 0;
+  border-bottom: 1px solid var(--line-soft);
+  font-size: 0.8125rem;
+  line-height: 18px;
+}
+
+.groups dt,
+.others dt {
+  font-weight: 500;
+  overflow-wrap: anywhere;
+}
+
+.groups dd,
+.others dd {
+  margin: 0;
+}
+
+.value {
+  font-family: var(--font-mono), monospace;
+  font-variant-numeric: tabular-nums;
+  font-weight: 500;
+  text-align: right;
+  word-spacing: -0.28em;
+}
+
+.value > span {
+  display: block;
+}
+
+/* Ten of them in two columns, in reading order. */
+.value[data-many] {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 0 8px;
+}
+
+.says {
+  color: var(--text-body);
+  text-wrap: pretty;
+}
+
+.others {
+  margin-top: 18px;
+  border-top: 1px solid var(--line-strong);
+  color: var(--text-body);
+  font-size: 0.8125rem;
+  line-height: 18px;
+}
+
+.others summary {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  min-height: 44px;
+  cursor: pointer;
+  list-style: none;
+}
+
+.others summary::-webkit-details-marker {
+  display: none;
+}
+
+.others summary:focus-visible {
+  border-radius: 4px;
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+.others dt,
+.see {
+  color: var(--text);
+}
+
+.see {
+  flex: none;
+  font-weight: 500;
+  text-decoration: underline;
+  text-decoration-color: var(--line-strong);
+  text-underline-offset: 3px;
+}
+
+.others dl > div {
+  grid-template-columns: 230px 230px minmax(0, 1fr);
+}
+
+@media (max-width: 1099.98px) {
+  .groups {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 20px;
+  }
+}
+
+@media (max-width: 767.98px) {
+  .groups dl > div {
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: 2px 12px;
+  }
+
+  .groups .says {
+    grid-column: 1 / -1;
+    font-size: 0.78125rem;
+    line-height: 17px;
+  }
+
+  .others dl > div {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 2px;
+  }
+}

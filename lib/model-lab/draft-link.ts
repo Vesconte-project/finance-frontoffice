@@ -51,7 +51,7 @@ export function linkRefusal(status: number, detail: unknown): RefusedLink | null
 /* ---------- in this tab ---------- */
 
 /** The address of a prepared test. It says nothing about the test. */
-export const ARRIVAL_PATH = '/lab/new?from=link'
+export const ARRIVAL_PATH = '/lab/new/money?from=link'
 /** The address parameters that name a start of their own: they win over a link. */
 export const OWN_START = ['idea', 'job', 'thesis', 'reuse', 'edit', 'again'] as const
 
@@ -99,7 +99,7 @@ export function takeLink(arrival: string, waitingKey: string, ownStart: readonly
   } catch {
     return
   }
-  if (asked.origin !== origin || !/^\/lab\/new\/?$/.test(asked.pathname)) return
+  if (asked.origin !== origin || !/^\/lab\/new(\/money)?\/?$/.test(asked.pathname)) return
   const test = /(^|[^a-z_])(outcome|stocks|days|measures)(=|%(25)*3D)/i.test(hash)
   if (signIn && !test) return
   const taken = test && !ownStart.some((name) => asked.searchParams.has(name))

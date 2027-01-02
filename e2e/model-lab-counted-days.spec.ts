@@ -218,7 +218,7 @@ for (const width of [1280, 320]) {
 test('how it is tested: calendar days, the tests the platform makes, and final months the quote does not keep', async ({ page }) => {
   for (const width of [1280, 320]) {
     await page.setViewportSize({ width, height: 900 })
-    await go(page, '/lab/new?step=model', 'plan=internal')
+    await go(page, '/lab/new/money?step=model', 'plan=internal')
     const chart = page.locator('[data-board-element="composer-model.how-tested"]')
     // On a phone the drawing is under "Show N more".
     const more = async () => {
@@ -256,7 +256,7 @@ test('how it is tested: calendar days, the tests the platform makes, and final m
     await shot(page, 'chart', '[data-board-element="composer-model.how-tested"]')
     await noOverflow(page)
     // Twelve months asked for and three years of prices: too little is left to learn on, so the price has no hold-out and the run keeps none.
-    await page.goto('/lab/new?step=stocks')
+    await page.goto('/lab/new/money?step=stocks')
     await streamed(page)
     for (const symbol of ['QAS', 'QAM', 'QAL', 'QAK', 'QANEW']) {
       await page.getByLabel('Add a stock').fill(symbol)
@@ -276,7 +276,7 @@ test('how it is tested: calendar days, the tests the platform makes, and final m
 
 test('a set that compares two learning windows says each in days and months, and still fits', async ({ page }) => {
   test.setTimeout(90_000)
-  await go(page, '/lab/new?step=stocks', 'plan=internal;world=windows')
+  await go(page, '/lab/new/money?step=stocks', 'plan=internal;world=windows')
   for (const symbol of ['QAS', 'QAM']) {
     await page.getByLabel('Add a stock').fill(symbol)
     await page.getByRole('list', { name: 'Suggestions' }).getByRole('button').first().click()

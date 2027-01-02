@@ -1,0 +1,164 @@
+{
+ "test_id": "916d432e-2fc8-52fb-8730-3c10207fde0c",
+ "run_id": "0d2c74b8-0dab-574d-b786-1824a69a3731",
+ "question_id": "efb877df-814d-5a75-9be5-9fdea5f9443a",
+ "state": "stopped",
+ "at": "2022-12-28T10:12:41Z",
+ "data": {
+  "name": "c25a6eb97e590e7686368b284ac289e6b075f665ec6225ebad0014ee4a2e05bb",
+  "to": "2022-12-28",
+  "newer_to": null
+ },
+ "made": {
+  "definition": "dfbe351f6c8ba9c0e96558ebac9c45bec0ab76255c4769397cbf58cbbbd34c29",
+  "engine": "example",
+  "trust": "example"
+ },
+ "title": "Do storms in Brazil move the price of coffee?",
+ "short_name": "Storms",
+ "under": null,
+ "changed": null,
+ "kind": "together",
+ "type": "link",
+ "version": {
+  "number": 1,
+  "of": 1
+ },
+ "try": {
+  "number": 1,
+  "luck_counts": 0
+ },
+ "period": null,
+ "now": null,
+ "shown": null,
+ "against": null,
+ "trust": null,
+ "parts": null,
+ "extras": [],
+ "estimated": null,
+ "counted": null,
+ "technical": null,
+ "final_test": {
+  "state": "none_kept"
+ },
+ "tries": {
+  "columns": [],
+  "rows": []
+ },
+ "list": null,
+ "drawing": null,
+ "cases": null,
+ "question": {
+  "name": "538ba3067a48a9c49c38634b73820ed31f989babfb298b0db0e82fe658658aaa",
+  "says": [],
+  "choices": null,
+  "whole": {
+   "question": "vesconte.question.v1",
+   "said": "Do storms in Brazil move the price of coffee?",
+   "estimated_days": "keep",
+   "corrected_values": "keep",
+   "undated": "keep",
+   "judge": "first",
+   "apart": null,
+   "expects": "nothing",
+   "lines": {
+    "coffee": {
+     "op": "take",
+     "measure": "commodity_price_month:p1m-world-bank-prices-daa1ca2a",
+     "of": [
+      "commodity:coffee"
+     ],
+     "speaks_of": "newest",
+     "in_currency": null
+    },
+    "coffee_year": {
+     "op": "over",
+     "in": "coffee",
+     "from": "-1 years",
+     "to": "+0 days",
+     "do": "mean",
+     "how": "own",
+     "holes": "allowed",
+     "anchor": "next"
+    },
+    "coffee_move": {
+     "op": "over",
+     "in": "coffee_year",
+     "from": "-1 years",
+     "to": "+0 days",
+     "do": "change",
+     "how": "own",
+     "holes": "allowed",
+     "anchor": "next"
+    },
+    "growth": {
+     "op": "take",
+     "measure": "storm_count:p1y-example-00000000",
+     "of": [
+      "country:br"
+     ],
+     "speaks_of": "newest",
+     "in_currency": null
+    }
+   },
+   "answer": {
+    "type": "link",
+    "a": "growth",
+    "b": "coffee_move",
+    "cases": {
+     "each": "period",
+     "every": null,
+     "of": "growth",
+     "from": "1990-12-31",
+     "to": null
+    },
+    "within": "time",
+    "split": null
+   },
+   "tries": null
+  }
+ },
+ "withdrawn": [],
+ "files_removed_at": null,
+ "assumed": [],
+ "not_looked_at": [],
+ "ask_next": [],
+ "stop": {
+  "kind": "not_held",
+  "code": "no_such_measure",
+  "found_by": "run",
+  "line": null,
+  "text": "Storms",
+  "names": {},
+  "facts": {
+   "measure": "storm_count:p1y-example-00000000"
+  },
+  "source": null,
+  "asked_for": null,
+  "offers": [
+   {
+    "do": "ask_for_data",
+    "says": "Ask for this data",
+    "moves": []
+   }
+  ]
+ },
+ "kept_at": null,
+ "shared_at": null,
+ "can": [
+  "test_again",
+  "rename",
+  "delete"
+ ],
+ "unavailable": {
+  "shown": "stopped",
+  "against": "stopped",
+  "trust": "stopped",
+  "parts": "stopped",
+  "estimated": "stopped",
+  "counted": "stopped",
+  "technical": "stopped",
+  "drawing": "stopped",
+  "cases": "stopped"
+ }
+}

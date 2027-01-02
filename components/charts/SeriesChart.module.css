@@ -200,7 +200,7 @@
 }
 
 .swatch[data-line='span'] {
-  background: color-mix(in srgb, var(--text) 12%, var(--surface));
+  background: var(--series-span, color-mix(in srgb, var(--text) 12%, var(--surface)));
 }
 
 .swatch[data-line='area'][data-own='true'] {
@@ -391,7 +391,7 @@
 }
 
 .span {
-  fill: color-mix(in srgb, var(--text) 7%, transparent);
+  fill: var(--series-span, color-mix(in srgb, var(--text) 7%, transparent));
 }
 
 .span[data-look='measure'] {
@@ -496,6 +496,46 @@
 .spot[data-line='quiet'] {
   fill: var(--line-quiet);
   stroke: var(--surface);
+}
+
+/* The measure where it is not judged yet. */
+.line[data-line='faded'] {
+  stroke-opacity: 0.66;
+}
+
+.swatch[data-line='faded'] {
+  opacity: 0.66;
+}
+
+.spot[data-line='solid'] {
+  fill: var(--line-ink);
+  stroke: var(--surface);
+  stroke-width: 1;
+}
+
+.across,
+.miss {
+  fill: none;
+  stroke: var(--line-measure);
+  stroke-width: 2;
+}
+
+.miss {
+  stroke-width: 1.4;
+}
+
+.across[data-line='ink'],
+.miss[data-line='ink'] {
+  stroke: var(--line-ink);
+}
+
+.dot[data-line='solid'] {
+  fill: var(--line-ink);
+}
+
+.svg [data-end-word='main'] {
+  fill: var(--text);
+  font-weight: 500;
 }
 
 @keyframes series-draw {
@@ -606,6 +646,8 @@
   .line[data-line='quiet'],
   .crosshair,
   .reference,
+  .across,
+  .miss,
   .gap {
     stroke: CanvasText;
   }

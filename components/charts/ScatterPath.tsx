@@ -1,6 +1,6 @@
 'use client'
 
-import { useCallback, useMemo, useRef, useState, type KeyboardEvent, type PointerEvent } from 'react'
+import { useCallback, useMemo, useRef, useState, type KeyboardEvent, type PointerEvent, type ReactNode } from 'react'
 import Link from 'next/link'
 import ChartContainer from '@/components/charts/ChartContainer'
 import temporal from '@/components/charts/TemporalLineChart.module.css'
@@ -13,7 +13,11 @@ import { formatAxisValue, formatInstrumentDate, formatInstrumentValue, formatSig
 import type { InstrumentUnit } from '@/lib/instruments/view'
 import styles from './ScatterPath.module.css'
 
-const written = (value: number, axis: ScatterAxis) => (axis.signed ? formatSignedInstrumentValue(value, axis.unit) : formatInstrumentValue(value, axis.unit))
+/** `title` stands at the axis in place of the label; `write` and `tick` write a value that is read and one of the axis, in place of `unit`. */
+export type WrittenAxis = ScatterAxis & { title?: ReactNode; write?: (value: number) => string; tick?: (value: number) => string }
+
+const tickOf = (value: number, axis: WrittenAxis) => (axis.tick ? axis.tick(value) : formatAxisValue(value, axis.unit))
+const written = (value: number, axis: WrittenAxis) => (axis.write ? axis.write(value) : axis.signed ? formatSignedInstrumentValue(value, axis.unit) : formatInstrumentValue(value, axis.unit))
 
 /**
  * Two measures, one dot for each country, company, week or release. The middle of each
@@ -30,10 +34,10 @@ const written = (value: number, axis: ScatterAxis) => (axis.signed ? formatSigne
  *
  * Usage: `<ScatterPath ariaLabel="Growth and inflation by country" x={growth} y={inflation} items={countries} chosen="pt" />`
  */
-export default function ScatterPath({ items, x: xAxis, y: yAxis, ariaLabel, itemName = 'Name', chosen = null, filledLabel, plainLabel, corners, sizeLabel, sizeUnit }: {
+export default function ScatterPath({ items, x: xAxis, y: yAxis, ariaLabel, itemName = 'Name', chosen = null, filledLabel, plainLabel, corners, sizeLabel, sizeUnit, ways = false, line }: {
   items: readonly ScatterItem[]
-  x: ScatterAxis
-  y: ScatterAxis
+  x: WrittenAxis
+  y: WrittenAxis
   ariaLabel: string
   /** What a dot is, for the table's first column: "Country". */
   itemName?: string
@@ -48,6 +52,10 @@ export default function ScatterPath({ items, x: xAxis, y: yAxis, ariaLabel, item
   sizeLabel?: string
   /** With it, a dot that is read writes its `sizeValue` too. */
   sizeUnit?: InstrumentUnit
+  /** Two measures that went the same way (filled, in the measure's colour) or opposite ways (grey). The caller names them; the vertical axis stands on the left, and what stands out has a ring. */
+  ways?: boolean
+  /** One straight line through the dots, from the left of the plot to its right. */
+  line?: { slope: number; start: number }
 }) {
   const [active, setActive] = useState<string | null>(null)
   // Whether the touch in progress only reads: it landed on a dot that was not being read.
@@ -92,20 +100,20 @@ export default function ScatterPath({ items, x: xAxis, y: yAxis, ariaLabel, item
   const stopKey = current?.key ?? placed[0]?.key
 
   return (
-    <div className={styles.root}>
-      {legend.length ? <ChartLegend label="Dots" items={legend} /> : null}
-      <p className={styles.yName}>{yAxis.label}</p>
+    <div className={styles.root} data-ways={ways ? '' : undefined}>
+      {legend.length && !ways ? <ChartLegend label="Dots" items={legend} /> : null}
+      <p className={styles.yName}>{yAxis.title ?? yAxis.label}</p>
       <div ref={ref} className={styles.plot} role="group" aria-label={ariaLabel} onKeyDown={onKeyDown} onBlur={clear} data-swipe-ignore="">
         <ChartContainer className={styles.container} loadingText="">
           {({ width, height }) => {
             if (placed.length === 0) return null
             const compact = width <= 519
-            const xTicks = niceTicks(xFrom, xTo, compact ? 4 : 7), yTicks = niceTicks(yFrom, yTo, compact ? 4 : 5)
-            const right = Math.max(...yTicks.map((tick) => formatAxisValue(tick, yAxis.unit).length)) * (compact ? 7.9 : 7.3) + 12
-            const box = { left: 6, right: width - right, top: 8, bottom: height - 24 }
+            const xTicks = niceTicks(xFrom, xTo, compact ? 4 : ways ? 9 : 7), yTicks = niceTicks(yFrom, yTo, compact ? 4 : ways ? 9 : 5)
+            const right = Math.max(...yTicks.map((tick) => tickOf(tick, yAxis).length)) * (compact ? 7.9 : 7.3) + 12
+            const box = ways ? { left: right - 4, right: width - 10, top: 8, bottom: height - 24 } : { left: 6, right: width - right, top: 8, bottom: height - 24 }
             const x = scaleOf(xFrom, xTo, box.left, box.right), y = scaleOf(yFrom, yTo, box.bottom, box.top)
             const places = placed.map((item) => ({ x: x(item.x), y: y(item.y) }))
-            const radius = placed.length > 120 ? 3 : compact ? 4 : 5
+            const radius = placed.length > 120 ? (ways && !compact ? 3.4 : ways ? 2.5 : 3) : compact ? 4 : 5
             const radiusOf = (item: { size?: number }) => (item.size === undefined ? radius : (compact ? 3 : 4) + Math.sqrt(item.size) * (compact ? 9 : 14))
             const at = current ? { x: x(current.x), y: y(current.y) } : null
             const trail = current?.trail?.length && at ? [...current.trail.map((step) => ({ x: x(step.x), y: y(step.y) })), at] : null
@@ -173,13 +181,13 @@ export default function ScatterPath({ items, x: xAxis, y: yAxis, ariaLabel, item
                     {yTicks.map((tick) => (
                       <g key={tick}>
                         <line x1={box.left} x2={box.right} y1={y(tick)} y2={y(tick)} className={tick === 0 ? styles.zero : temporal.gridLine} />
-                        <text x={width - 2} y={y(tick) + 4} textAnchor="end" className={temporal.axisValue}>{formatAxisValue(tick, yAxis.unit)}</text>
+                        <text x={ways ? box.left - 8 : width - 2} y={y(tick) + 4} textAnchor="end" className={temporal.axisValue}>{tickOf(tick, yAxis)}</text>
                       </g>
                     ))}
                     {xTicks.map((tick) => (
                       <g key={tick}>
                         <line x1={x(tick)} x2={x(tick)} y1={box.top} y2={box.bottom} className={tick === 0 ? styles.zero : temporal.gridLine} />
-                        <text x={Math.max(18, Math.min(box.right - 12, x(tick)))} y={height - 5} textAnchor="middle" className={temporal.axisLabel}>{formatAxisValue(tick, xAxis.unit)}</text>
+                        <text x={Math.max(18, Math.min(box.right - 12, x(tick)))} y={height - 5} textAnchor="middle" className={temporal.axisLabel}>{tickOf(tick, xAxis)}</text>
                       </g>
                     ))}
                     {xAxis.middle ? <line x1={x(xAxis.middle.value)} x2={x(xAxis.middle.value)} y1={box.top} y2={box.bottom} className={styles.middle} /> : null}
@@ -194,7 +202,7 @@ export default function ScatterPath({ items, x: xAxis, y: yAxis, ariaLabel, item
                       <>
                         {/* The nearest dot takes the pointer around it, so a click lands on what is read. */}
                         <circle cx={cx} cy={cy} r={isActive ? 30 : radiusOf(item)} fill="transparent" pointerEvents={isActive ? 'all' : 'none'} />
-                        <circle cx={cx} cy={cy} r={radiusOf(item) + (item.key === lit ? 1.5 : 0)} data-sized={item.size === undefined ? undefined : 'true'} className={styles.dot} data-open={kinds ? String(!item.filled) : undefined} data-lit={item.key === lit ? 'true' : undefined} data-own={item.key === chosen ? 'true' : undefined} data-quiet={placed.length > 120 ? 'true' : undefined} data-faint={item.faint && item.key !== lit ? 'true' : undefined} />
+                        <circle cx={cx} cy={cy} r={radiusOf(item) + (item.key === lit ? 1.5 : 0)} data-sized={item.size === undefined ? undefined : 'true'} className={styles.dot} data-open={kinds ? String(!item.filled) : undefined} data-lit={item.key === lit ? 'true' : undefined} data-own={item.key === chosen ? 'true' : undefined} data-way={ways ? (item.filled ? 'same' : 'opposite') : undefined} data-quiet={placed.length > 120 ? 'true' : undefined} data-faint={item.faint && item.key !== lit ? 'true' : undefined} />
                       </>
                     )
                     const shared = { 'data-dot': item.key, tabIndex: item.key === stopKey ? 0 : -1, 'aria-label': spoken(item), className: styles.mark, onFocus: () => setActive(item.key) }
@@ -203,8 +211,10 @@ export default function ScatterPath({ items, x: xAxis, y: yAxis, ariaLabel, item
                       : <g key={item.key} role="img" {...shared}>{dot}</g>
                   })}
                   <g aria-hidden="true" pointerEvents="none">
+                    {line ? <LineAcross line={line} x={x} y={y} from={xFrom} to={xTo} low={yFrom} high={yTo} /> : null}
+                    {ways ? placed.map((item, index) => (item.standsOut ? <circle key={item.key} cx={places[index].x} cy={places[index].y} r={radius + 3} className={styles.ring} /> : null)) : null}
                     {/* What is read stands over its neighbours; the mark itself keeps its place, and the focus. */}
-                    {current && at ? <circle cx={at.x} cy={at.y} r={radiusOf(current) + 1.5} className={styles.dot} data-open={kinds && !current.filled ? 'true' : undefined} data-lit="true" data-own={current.key === chosen ? 'true' : undefined} /> : null}
+                    {current && at ? <circle cx={at.x} cy={at.y} r={radiusOf(current) + 1.5} className={styles.dot} data-way={ways ? (current.filled ? 'same' : 'opposite') : undefined} data-open={kinds && !current.filled ? 'true' : undefined} data-lit="true" data-own={current.key === chosen ? 'true' : undefined} /> : null}
                     {cornerNames.map((name) => <text key={name.key} x={name.x} y={name.y} textAnchor={name.anchor} className={styles.corner}>{name.label}</text>)}
                     {middles.map((name) => <text key={name.key} x={name.x} y={name.y} textAnchor={name.anchor} className={styles.middleName}>{name.label}</text>)}
                     {names.map((name) => <text key={name.key} x={name.left} y={(name.top + name.bottom) / 2 + 4} className={name.key === 'trail-start' ? styles.middleName : styles.name} data-lit={name.key === lit ? 'true' : undefined}>{name.label}</text>)}
@@ -216,7 +226,7 @@ export default function ScatterPath({ items, x: xAxis, y: yAxis, ariaLabel, item
           }}
         </ChartContainer>
       </div>
-      <p className={styles.xName}>{xAxis.label}</p>
+      <p className={styles.xName}>{xAxis.title ?? xAxis.label}</p>
       {current ? (
         <div className={styles.docked} aria-live="polite">
           <ReadingBody title={titleOf(current)} rows={rowsOf(current)} note={noteOf(current)} href={current.href} />
@@ -234,4 +244,12 @@ export default function ScatterPath({ items, x: xAxis, y: yAxis, ariaLabel, item
       />
     </div>
   )
+}
+
+/** The part of the line that is inside the plot. */
+function LineAcross({ line, x, y, from, to, low, high }: { line: { slope: number; start: number }; x: (value: number) => number; y: (value: number) => number; from: number; to: number; low: number; high: number }) {
+  const { slope, start } = line
+  const ends = slope === 0 ? [from, to] : [(low - start) / slope, (high - start) / slope].sort((a, b) => a - b)
+  const a = Math.max(from, ends[0]), b = Math.min(to, ends[1])
+  return a < b ? <line x1={x(a)} x2={x(b)} y1={y(start + slope * a)} y2={y(start + slope * b)} className={styles.through} /> : null
 }

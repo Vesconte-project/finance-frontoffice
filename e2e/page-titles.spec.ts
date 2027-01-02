@@ -20,9 +20,9 @@ const TITLES: ReadonlyArray<readonly [path: string, title: string]> = [
   ['/stocks/QAM/valuation', 'QAM Valuation · Vesconte'],
   ['/stocks/QAS/relationships', 'QAS Relationships · Vesconte'],
   // One address, three jobs: the tab says the same as the heading.
-  ['/lab/new', 'New thesis · Vesconte'],
-  ['/lab/new?thesis=none&edit=1', 'Edit thesis · Vesconte'],
-  ['/lab/new?again=none', 'Test again · Vesconte'],
+  ['/lab/new/money', 'New thesis · Vesconte'],
+  ['/lab/new/money?thesis=none&edit=1', 'Edit thesis · Vesconte'],
+  ['/lab/new/money?again=none', 'Test again · Vesconte'],
   ['/calendar/no-such-kind', 'Not found · Vesconte'],
   ['/no-such-page', 'Not found · Vesconte'],
 ]
@@ -45,13 +45,13 @@ test('the title follows the reader from one company tab to the next', async ({ p
 test('a move to the same page with another query, once the page was read ahead, is titled as its heading', async ({ page, context, baseURL }) => {
   await openFeatures(context, baseURL)
   await page.goto('/lab')
-  await expect(page.locator('a[href="/lab/new"]').first()).toBeVisible()
+  await expect(page.locator('a[href="/lab/new/money"]').first()).toBeVisible()
   await hydrated(page)
   // The page's own record of what it has read: the browser tool can miss the end of an answer that was read ahead, and then waits for ever.
   // The development server reads nothing ahead: there the moves are plain ones.
-  await page.waitForFunction(() => performance.getEntriesByType('resource').some(({ name }) => new URL(name).pathname === '/lab/new'), undefined, { timeout: 5_000 }).catch(() => undefined)
+  await page.waitForFunction(() => performance.getEntriesByType('resource').some(({ name }) => new URL(name).pathname === '/lab/new/money'), undefined, { timeout: 5_000 }).catch(() => undefined)
   const go = (to: string) => page.evaluate((address) => (window as unknown as { next: { router: { push(address: string): void } } }).next.router.push(address), to)
-  for (const [to, name] of [['/lab/new?from=link', 'Prepared test'], ['/lab/new', 'New thesis'], ['/lab/new?from=link', 'Prepared test']]) {
+  for (const [to, name] of [['/lab/new/money?from=link', 'Prepared test'], ['/lab/new/money', 'New thesis'], ['/lab/new/money?from=link', 'Prepared test']]) {
     await go(to)
     await expect(page.getByRole('heading', { level: 1, name, exact: true })).toBeVisible()
     await expect(page).toHaveTitle(`${name} · Vesconte`)

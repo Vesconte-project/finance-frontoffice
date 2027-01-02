@@ -59,17 +59,23 @@ const q = (params: Record<string, string | null | undefined>): string => {
 
 export const labHref = {
   home: (): string => LAB_BASE,
-  /** The composer for a new thesis. */
+  /** The page to ask. `start`: one of its starters. `from`: the test it begins from, to try again. */
+  ask: (params: Readonly<{ start?: string; from?: string; version?: number }> = {}): string => `${LAB_BASE}/new${q({ start: params.start, from: params.from, version: params.version ? String(params.version) : null })}`,
+  question: (id: string): string => `${LAB_BASE}/questions/${id}`,
+  /** One version of a question's run. */
+  answer: (testId: string, version?: number | null, part?: string): string => `${LAB_BASE}/runs/${testId}${q({ version: version ? String(version) : null })}${part ? `#${part}` : ''}`,
+  compareAnswers: (...sides: readonly Readonly<{ testId: string; version?: number | null }>[]): string => `${LAB_BASE}/compare${q({ answers: sides.map((s) => (s.version ? `${s.testId}:${s.version}` : s.testId)).join(',') })}`,
+  /** The composer for a new thesis with money. */
   /** `job`: the composer opens on that job (a capability job id), when it is one a draft can say. */
-  newThesis: (params: Readonly<{ idea?: string; job?: string }> = {}): string => `${LAB_BASE}/new${q({ idea: params.idea, job: params.job })}`,
+  newThesis: (params: Readonly<{ idea?: string; job?: string }> = {}): string => `${LAB_BASE}/new/money${q({ idea: params.idea, job: params.job })}`,
   /**
    * The composer for a new run of an existing thesis, filled with every setting of a run of it: the
    * run named in `again`, else the thesis's newest. `edit` makes a new version, `reuse` keeps a trained model.
    */
   newRun: (thesisId: string, params: Readonly<{ again?: string | null; edit?: boolean; reuse?: string }> = {}): string =>
-    `${LAB_BASE}/new${q({ thesis: thesisId, again: params.again, edit: params.edit ? '1' : null, reuse: params.reuse })}`,
-  /** Every run, one job at a time (FO-5 fills it). */
-  runs: (): string => `${LAB_BASE}/runs`,
+    `${LAB_BASE}/new/money${q({ thesis: thesisId, again: params.again, edit: params.edit ? '1' : null, reuse: params.reuse })}`,
+  /** Every run, of a question or with money, in one list. `money`: only those with money, with the columns that they alone have. */
+  runs: (kind?: 'money'): string => `${LAB_BASE}/runs${q({ kind })}`,
   /** The Feature Lab: the catalogue, a feature's dossier, sets (FO-8). */
   features: (): string => `${LAB_BASE}/features`,
   /** One feature's dossier, by its served column name (FO-8). */

@@ -242,7 +242,7 @@ test.describe('the inbox', () => {
     await scenario(page, 'some', ';account=empty')
     await page.goto('/alerts')
     await expect(page.getByRole('heading', { name: 'No alerts yet', level: 1 })).toBeVisible()
-    await expect(page.getByRole('link', { name: 'Test a thesis' })).toHaveAttribute('href', '/lab/new')
+    await expect(page.getByRole('link', { name: 'Test a thesis' })).toHaveAttribute('href', '/lab/new/money')
   })
 
   test('marking read that fails says so in a dialog and changes nothing', async ({ page }) => {

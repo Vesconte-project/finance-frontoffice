@@ -1,11 +1,10 @@
 import { HOLDOUT_OFFERED } from './check-policy'
 import { onScale } from './checks'
-import type { FamilyCheck, FamilyCheckState, HoldOut, HoldOutOpening, HoldOutOutcome, HoldOutRefusalReason, HoldOutResults, Quote } from './contract'
+import type { FamilyCheck, FamilyCheckState, HoldOut, HoldOutOther, HoldOutOutcome, HoldOutRefusalReason, HoldOutResults, Quote } from './contract'
 import type { ModelLabMode } from './mode'
 import { reasonText, reasonWord } from './results'
 import { isDayCountName } from './counted-days'
 import { isPeriodCountName, variantFailedWhy } from './test-periods'
-import { formatFullDay } from '../format-date'
 
 /*
  * The hold-out on the run page (finance-backend #162, B3.1;
@@ -41,7 +40,6 @@ export const HOLDOUT_REFUSED: Readonly<Record<HoldOutRefusalReason, string>> = {
   internal_plan_required: 'The hold-out needs the internal plan.',
   holdout_not_kept: 'This run kept no dates aside.',
   variant_not_kept: 'Only the kept variant can open it.',
-  holdout_already_opened: 'It was already opened for these stocks, rule and dates.',
   // No numbers arrived, or none of the hold-out's days could be scored: it stays unopened.
   holdout_results_missing: 'There are no hold-out numbers to open.',
   read_only_role: 'Your role can only read.',
@@ -51,16 +49,15 @@ export const HOLDOUT_REFUSED: Readonly<Record<HoldOutRefusalReason, string>> = {
 }
 
 /**
- * Read before a hold-out is opened, and before one is paid for: the platform takes one opening for the same stocks, rule
- * and dates (`holdout_already_opened`), so the choice of run, and of variant in a set, is made here.
+ * Read where a hold-out is offered, and again before it opens or is paid for: how often these months were opened, in
+ * any run. It warns and stops nothing. Null when they never were, or when the backend does not say.
  */
-export const onlyOpening = (set: boolean): string =>
-  `After that, your other runs of these stocks, rule and dates can’t open theirs${set ? ', nor can the other variants of this run' : ''}.`
+export const looksLine = (h: Pick<HoldOut, 'looks'>): string | null =>
+  h.looks ? `These months were opened ${h.looks === 1 ? '1 time' : `${h.looks} times`}. Each look makes a good number easier to get by luck.` : null
 
-/** A refused opening in words: the refusal, why the variant has no numbers where that is the refusal, and the day of the opening that stands. */
+/** A refused opening in words: the refusal, and why the variant has no numbers where that is the refusal. */
 export function holdOutRefusedText(refusal: Extract<HoldOutOutcome, { outcome: 'refused' }>): string {
-  const opened = refusal.opened ? formatFullDay(refusal.opened.openedAt) : null
-  return [HOLDOUT_REFUSED[refusal.reason], refusal.notScored ? variantFailedWhy(refusal.notScored) : null, opened ? `Opened ${opened}.` : null].filter(Boolean).join(' ')
+  return [HOLDOUT_REFUSED[refusal.reason], refusal.notScored ? variantFailedWhy(refusal.notScored) : null].filter(Boolean).join(' ')
 }
 
 /** The head and the foot around the reason of a variant without hold-out numbers (`not_scored`). `price`: only for a run that paid for its hold-out inside the main test, which is not refunded (`paidInRun`). One asked for apart costs nothing without numbers (`holdout-step.ts`). */
@@ -87,14 +84,18 @@ export function noNumbersText(h: HoldOut, variantId: string, paid: boolean): str
   return [why, NO_HOLDOUT_NUMBERS.main, ...(paid ? [NO_HOLDOUT_NUMBERS.price] : [])].join(' ')
 }
 
+/** The hold-out as the page of one variant reads it: with that variant's own opening and numbers first, where it has them. */
+export function ofVariant(h: HoldOut, variantId: string | null): HoldOut {
+  const own = h.others?.find((o) => o.opened.variantId === variantId)
+  if (!own || !h.opened) return h
+  return { ...h, ...own, others: [{ opened: h.opened, results: h.results ?? null }, ...h.others!.filter((o) => o !== own)] }
+}
+
 /**
- * Whether the numbers served are of this variant of this run. A set opens the hold-out of one variant: its numbers
- * say nothing of the others. A run whose variants are gone (null) has no other page to send its numbers to.
+ * Whether the numbers served first are of this variant of this run: the numbers of one variant say nothing of the
+ * others. A run whose variants are gone (null) has no other page to send its numbers to.
  */
 export const ownOpening = (h: HoldOut, runId: string, variantId: string | null): boolean => h.opened?.testId === runId && (variantId === null || h.opened.variantId === variantId)
-
-/** The opening that stands is not of this run: of another one, or of one deleted since, which it no longer names. */
-export const openedElsewhere = (h: HoldOut, runId: string): boolean => h.status === 'opened' && h.opened != null && h.opened.testId !== runId
 
 /** Seen before, wherever it is said. True of every kind the platform counts: another run's period, an opening, the evidence of a feature. */
 export const SEEN_BEFORE = { word: 'Seen before', text: 'You have already seen results on some of these dates.', line: 'Seen before: you have already seen results on some of these dates.' } as const
@@ -204,9 +205,10 @@ export function firstFigures(results: HoldOutResults | null | undefined): string
   return [net ? `return after costs ${net}` : null, ahead ? `${points} ${ahead.startsWith('−') ? 'behind' : 'ahead of'} the benchmark` : null].filter(Boolean).join(', ') || null
 }
 
-/** The openings to log, oldest first. The platform serves the one that stands for these dates. */
-export function openings(h: HoldOut): readonly HoldOutOpening[] {
-  return h.opened ? [h.opened] : []
+/** The openings of this run's variants to log, oldest first, each with its numbers. */
+export function openings(h: HoldOut): readonly HoldOutOther[] {
+  if (!h.opened) return []
+  return [{ opened: h.opened, results: h.results ?? null }, ...(h.others ?? [])].sort((a, b) => Date.parse(a.opened.openedAt) - Date.parse(b.opened.openedAt))
 }
 
 const DAY = 86_400_000

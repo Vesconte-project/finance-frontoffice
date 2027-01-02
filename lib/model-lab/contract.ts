@@ -702,13 +702,13 @@ export type SetResults = Readonly<{
 /* ---------- hold-out (finance-backend #162, B3.1) ---------- */
 
 /**
- * One opening of a hold-out: by its owner, once per family (stocks, label, rules) and dates. It
- * stands when the run that made it is deleted, and no longer says which run that was.
+ * One opening of a hold-out by its owner: of one variant of this run. Each variant can have its own,
+ * on the same months.
  */
 export type HoldOutOpening = Readonly<{
-  testId: string | null
-  variantId: string | null
-  keepIndex: number | null
+  testId: string
+  variantId: string
+  keepIndex: number
   openedBy: string
   openedAt: string
   from: string
@@ -743,6 +743,8 @@ export type HoldOutAsk = Readonly<{ variantId: string; stored: boolean; cost: nu
 export type HoldOutJobStatus = 'queued' | 'running' | 'completed' | 'failed' | 'cancelled'
 /** The last hold-out job of a run. `cost`: what is reserved while it waits or runs, then what was charged (0 without numbers). `failure`: only when failed, null when no reason was stored. */
 export type HoldOutJob = Readonly<{ id: string; variantId: string; status: HoldOutJobStatus; askedAt: string; cancelRequested: boolean; cost: number; failure: NotScored | null }>
+/** The opened hold-out of another variant of the run. */
+export type HoldOutOther = Readonly<{ opened: HoldOutOpening; results: HoldOutResults | null }>
 /**
  * The results' `hold_out`. `status`: `not_available` (reason `not_built`, `not_requested`,
  * `not_enough_history`), `sealed` (`not_opened`) or `opened` (`opened_once`). The fields after
@@ -755,8 +757,13 @@ export type HoldOut = ResultFeature & Readonly<{
   to?: string | null
   /** The owner has already seen results on some of these dates: another run's period, an opening, or the evidence of a feature. */
   seenBefore?: boolean | null
+  /** How often the owner opened any of these months for the same stocks, outcome and rule, in any run. Absent from older backends. */
+  looks?: number | null
+  /** Of the kept variant once it has opened them, else of the newest opening. */
   opened?: HoldOutOpening | null
   results?: HoldOutResults | null
+  /** The hold-outs of the other variants of this run, the newest first. Absent from older backends. */
+  others?: readonly HoldOutOther[]
   /** Every completed variant without hold-out numbers; empty when each has them. Absent from older backends. */
   notScored?: readonly NotScored[]
   /** Null when nothing can be asked now; `askUnavailable` then says why, unless there is nothing to ask. */
@@ -764,12 +771,12 @@ export type HoldOut = ResultFeature & Readonly<{
   askUnavailable?: string | null
   job?: HoldOutJob | null
 }>
-export const HOLDOUT_REFUSALS = ['run_not_completed', 'results_expired', 'internal_plan_required', 'holdout_not_kept', 'variant_not_kept', 'holdout_already_opened', 'holdout_results_missing', 'read_only_role', 'price_not_confirmed', 'holdout_running', 'run_not_repeatable'] as const
+export const HOLDOUT_REFUSALS = ['run_not_completed', 'results_expired', 'internal_plan_required', 'holdout_not_kept', 'variant_not_kept', 'holdout_results_missing', 'read_only_role', 'price_not_confirmed', 'holdout_running', 'run_not_repeatable'] as const
 export type HoldOutRefusalReason = (typeof HOLDOUT_REFUSALS)[number]
 /** What asking came to: the numbers (stored ones open at once), a job that runs apart (`asked`; `created` false when it already ran), or a closed reason. */
 export type HoldOutOutcome =
   | Readonly<{ outcome: 'opened' | 'asked'; created: boolean; holdOut: HoldOut }>
-  | Readonly<{ outcome: 'refused'; reason: HoldOutRefusalReason; opened: HoldOutOpening | null; /** With `holdout_results_missing`: why the variant has no numbers. Absent from older backends. */ notScored?: NotScored | null; /** With `price_not_confirmed`: the price now. */ cost?: number | null }>
+  | Readonly<{ outcome: 'refused'; reason: HoldOutRefusalReason; /** With `holdout_results_missing`: why the variant has no numbers. Absent from older backends. */ notScored?: NotScored | null; /** With `price_not_confirmed`: the price now. */ cost?: number | null }>
 /** What a cancel came to: a job that waits ends at once, one that runs ends when the worker stops. */
 export type HoldOutCancel = Readonly<{ status: HoldOutJobStatus; cancelRequested: boolean }>
 

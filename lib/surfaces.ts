@@ -107,6 +107,8 @@ export const PAGE_SURFACES = {
   '/lab/models/panel': 'research.ai',
   '/lab/models/ratings': 'research.ai',
   '/lab/new': 'research.ai',
+  '/lab/new/money': 'research.ai',
+  '/lab/questions/[id]': 'research.ai',
   '/lab/review': 'research.ai',
   '/lab/review/[id]': 'research.ai',
   '/lab/runs': 'research.ai',

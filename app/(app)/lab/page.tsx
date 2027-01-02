@@ -143,7 +143,8 @@ async function HomeBody() {
           <LabPivot />
           {/* The page says where the reader is, at the start of its opening line (FV, 2026-12-08, replacing FV-44's no title); on a phone New and the ring end the line. */}
           <p className="text-[18px] font-medium leading-none text-content-primary max-sm:mr-auto min-[360px]:text-[20px] sm:text-[22px]" data-lab-home-name="">{LAB_NAME}</p>
-          <Link href={labHref.newThesis()} className={cn(buttonClass({ size: 'sm' }), 'gap-1.5 max-sm:min-h-11 shrink-0')}><Plus aria-hidden="true" className="h-4 w-4" strokeWidth={2} />New<span className="sr-only"> thesis</span></Link>
+          <Link href={labHref.ask()} className={cn(buttonClass({ size: 'sm' }), 'max-sm:min-h-11 shrink-0')} data-ask-link="">Ask</Link>
+          <Link href={labHref.newThesis()} className={cn(buttonClass({ variant: 'secondary', size: 'sm' }), 'gap-1.5 max-sm:min-h-11 shrink-0')}><Plus aria-hidden="true" className="h-4 w-4" strokeWidth={2} />New<span className="sr-only"> thesis</span></Link>
           {/* The chance range's key, only when a strip draws, locks or awaits one; on a phone it sits inside the first job's panel. */}
           <div className="max-sm:hidden"><HomeLegend range={range} /></div>
           <div className="flex items-center sm:ml-auto" {...boardElement('home.coins')}>
@@ -227,6 +228,11 @@ function HomeLinks({ admin }: { admin: boolean }) {
   const arrow = <ArrowRight aria-hidden="true" className="h-4 w-4 shrink-0 text-content-muted transition-transform group-hover/all:translate-x-0.5 motion-reduce:transition-none" strokeWidth={1.75} />
   return (
     <nav aria-label="More of the Lab" className={cn(RAIL_PANEL, '!py-1 !pl-1 !pr-2 sm:!py-2')} data-home-links="">
+      {/* On the narrowest phones the home has no room for this row: the Ask page leads to the same list. */}
+      <Link href={labHref.runs()} className={cn(row, 'max-[359px]:hidden')} data-questions-link="">
+        <span className="text-[15px] font-medium text-content-primary">All runs</span>
+        {arrow}
+      </Link>
       <Link href={labHref.features()} className={row} data-feature-lab-link="">
         <span>
           <span className="block text-[15px] font-medium text-content-primary">{LAB_NAV.features}</span>
@@ -253,7 +259,8 @@ function HomeTitle({ viewer }: { viewer: Viewer }) {
       <p className="text-[18px] font-medium leading-none text-content-primary min-[360px]:text-[20px] sm:text-[22px]" data-lab-home-name="">{LAB_NAME}</p>
       <div className="flex flex-wrap items-center gap-x-3 gap-y-3 sm:ml-auto sm:flex-nowrap" {...boardElement('home.coins')}>
         <Allowance viewer={viewer} />
-        <Link href={labHref.newThesis()} className={cn(buttonClass({ size: 'sm' }), 'gap-1.5 max-sm:min-h-11')}><Plus aria-hidden="true" className="h-4 w-4" strokeWidth={2} />New<span className="sr-only"> thesis</span></Link>
+        <Link href={labHref.ask()} className={cn(buttonClass({ size: 'sm' }), 'max-sm:min-h-11')} data-ask-link="">Ask</Link>
+        <Link href={labHref.newThesis()} className={cn(buttonClass({ variant: 'secondary', size: 'sm' }), 'gap-1.5 max-sm:min-h-11')}><Plus aria-hidden="true" className="h-4 w-4" strokeWidth={2} />New<span className="sr-only"> thesis</span></Link>
       </div>
     </div>
   )

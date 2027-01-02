@@ -272,7 +272,7 @@ test('page lengths stay within FV-35: 1800 px at 1440, 1700 px on a phone', asyn
 })
 
 test('with no Lab-wide row, the composer’s Features step is the way into the Feature Lab (round-3 HomeMap)', async ({ page }) => {
-  await page.goto('/lab/new?step=features')
+  await page.goto('/lab/new/money?step=features')
   const open = page.getByRole('link', { name: 'Open Feature Lab' })
   await expect(open).toHaveAttribute('href', '/lab/features')
   await open.click()

@@ -16,7 +16,7 @@ async function open(page: Page, settings: 'on' | 'absent', extra = '') {
   await page.context().addCookies([
     { name: 'model_lab_preview', value: encodeURIComponent(inOwnWorld(`settings=${settings}${extra}`)), url: BASE },
   ])
-  await page.goto('/lab/new?step=stocks')
+  await page.goto('/lab/new/money?step=stocks')
   await streamed(page)
   await expect(page.getByRole('heading', { name: 'New thesis', level: 1 })).toBeVisible()
   const search = page.getByLabel('Add a stock')
@@ -164,14 +164,14 @@ test('Test again of a searched run: it starts on, as run; while the platform doe
   await state('on')
   const id = await againId(page)
   const sent = quoteBody(page, (b) => !!b.search)
-  await page.goto(`/lab/new?again=${id}&step=model`)
+  await page.goto(`/lab/new/money?again=${id}&step=model`)
   // Dumped back with its null fields, the run's own search is read and sent as run.
   expect(((await sent).postDataJSON() as { search: unknown }).search).toEqual({ catalogue: 1, budget: 40, space: { 'gbm.max_depth': { min: 4, max: 6 } } })
   await expect(page.locator('[data-model-settings]').getByRole('switch', { name: 'Search settings for me' })).toBeChecked()
   await expect(page.locator('[data-again-held]')).toHaveCount(0)
 
   await state('off')
-  await page.goto(`/lab/new?again=${id}&step=model`)
+  await page.goto(`/lab/new/money?again=${id}&step=model`)
   await expect(page.locator('[data-composer-step="model"] [data-again-held]')).toContainText("This run's model settings can't be sent now")
   await expect(summary(page).locator('[data-composer-status="settings-held"]')).toBeVisible()
   await expect(page.getByRole('button', { name: 'Run test', exact: true })).toBeDisabled()

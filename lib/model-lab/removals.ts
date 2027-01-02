@@ -66,8 +66,8 @@ export const REMOVAL_SAID = {
 } as const
 
 /** What goes with the press, in the dialog's title: `thesis and its runs`, `run and its model`. */
-export function whatGoes(kind: LabKind, runs: number, models: number): string {
-  const name = LAB_THINGS[kind].name.toLowerCase()
+export function whatGoes(kind: LabKind, runs: number, models: number, called?: string): string {
+  const name = called ?? LAB_THINGS[kind].name.toLowerCase()
   const its = [...(runs ? [runs === 1 ? RUN.one : RUN.many] : []), ...(models ? [models === 1 ? 'model' : 'models'] : [])]
   return its.length > 1 ? `${name}, ${its.join(' and ')}` : [name, ...its].join(' and its ')
 }

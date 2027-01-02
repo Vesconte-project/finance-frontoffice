@@ -8,8 +8,8 @@ import { inOwnWorld } from './fixtures/own-world'
  * cookie opens them. Synthetic fixtures only (lib/model-lab/fixtures/prepared.ts);
  * the link itself is e2e/model-lab-link.spec.ts.
  */
-const LINK = `/lab/new#${PREPARED_LINK}`
-const PREPARED = '/lab/new?from=link'
+const LINK = `/lab/new/money#${PREPARED_LINK}`
+const PREPARED = '/lab/new/money?from=link'
 const BASE = process.env.PLAYWRIGHT_BASE_URL?.trim() || 'http://localhost:3100'
 
 async function preview(page: Page, state: string) {
@@ -546,7 +546,7 @@ test.describe('open to the reader', () => {
   test('a test begun on the page lists what it uses and runs from Run, with nothing to confirm', async ({ page }) => {
     const sent = runsSent(page)
     await preview(page, 'qa=open;composer=long-list')
-    await page.goto('/lab/new?step=review')
+    await page.goto('/lab/new/money?step=review')
     await expect(page.getByRole('heading', { name: 'New thesis', level: 1 })).toBeVisible()
     await expect(page.getByRole('list', { name: 'Stocks in this test' }).getByRole('listitem')).toHaveCount(30)
     await expect(summary(page).locator('[data-review-note]')).toHaveCount(0)

@@ -108,8 +108,8 @@ and then the two lines are not drawn.
 - The hold-out is a step of its own (`lib/model-lab/holdout-step.ts`): the main test never
   runs it, and it runs only when the owner asks for it, on the kept variant. The button names
   the price; a dialog says the price, the time, the months, that the numbers show when it ends,
-  what that stops for the other runs and variants (`onlyOpening`), that it uses the newest program, that no numbers cost nothing, and until when the data of the
-  test is kept. A time over the limit of a job is said beside the limit, in hours or minutes, and
+  how many times they were opened, that it uses the newest program, that no numbers cost nothing,
+  and until when the data of the test is kept. A time over the limit of a job is said beside the limit, in hours or minutes, and
   the button stays. The request carries the price the reader saw: when it is not the price any
   more, nothing starts, and the dialog shows the new one.
 - What stops an ask stays in the dialog until the reader closes it; the page is read again then.
@@ -129,12 +129,12 @@ and then the two lines are not drawn.
   (`pollStop` in `lib/model-lab/run-poll.ts`). The progress of a run does the same. A cancel
   refused for the same reason says that nothing was cancelled, and does not offer to try again;
   an opening of stored numbers says that nothing was opened.
-- The backend takes one opening for the same stocks, rule and dates. The dialog says so before it is
-  paid for, and before stored numbers open (`onlyOpening`), since the choice of run is made there.
-  When another run opened them while a hold-out waits or runs, the block says that it will end
-  without numbers and without a charge, and once it ended, that the other run was first
-  (`already_opened_elsewhere`). The opening then reads "Opened by another run", apart from what
-  this run's own hold-out came to.
+- Each variant of each run can open its own hold-out, on the same months. Where it is offered, the
+  page and the dialog say how many times these months were opened, in any run (`looksLine`). It is a
+  warning and stops nothing; it stands in the place of "Seen before".
+- The page of a variant shows that variant's own numbers when it has opened them (`ofVariant`). The
+  record lists every opening of the run; those of the other variants have their first two figures
+  and the way to their page. Another variant that is kept can ask for its own, and the numbers stay.
 - "Seen before" is said on the page before the ask, and again in the dialog. It says that the owner
   has already seen results on some of these dates, which is true of every kind the backend counts:
   the period of another run, an opening, the evidence of a feature. The record under the

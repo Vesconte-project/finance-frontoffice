@@ -10,7 +10,7 @@ import { inOwnWorld } from './fixtures/own-world'
  */
 const BASE = process.env.PLAYWRIGHT_BASE_URL?.trim() || 'http://localhost:3100'
 const LINK = `/lab/new#${PREPARED_LINK}`
-const ARRIVED = `${BASE}/lab/new?from=link`
+const ARRIVED = `${BASE}/lab/new/money?from=link`
 /** The same test without its first stock. */
 const SECOND = LINK.replace('FXA1,', '')
 
@@ -97,14 +97,13 @@ test('only the value of the token that Clerk gives a browser is not read for the
 const history = (page: Page) => page.evaluate(() => (window as unknown as { navigation: { entries(): { url: string }[] } }).navigation.entries().map(({ url }) => decodeURIComponent(url)))
 /** No storage for the site, as a browser set to keep nothing. */
 const refuseStorage = (page: Page) => page.addInitScript(() => Object.defineProperty(window, 'sessionStorage', { get() { throw new DOMException('Access is denied for this document.', 'SecurityError') } }))
-const SIGN_IN = `${BASE}/sign-in?redirect_url=%2Flab%2Fnew%3Ffrom%3Dlink`
+const SIGN_IN = `${BASE}/sign-in?redirect_url=%2Flab%2Fnew%2Fmoney%3Ffrom%3Dlink`
 
 test.describe('closed to the reader', () => {
-  test('a link opens the composer of every day, and nothing is read or kept', async ({ page }) => {
+  test('a link opens the page to ask of every day, and nothing is read or kept', async ({ page }) => {
     const opened = sent(page, '/api/model-lab/drafts/open')
     await page.goto(LINK)
-    await expect(heading(page, 'New thesis')).toBeVisible()
-    await expect(page.locator('[data-composer-step]')).toHaveAttribute('data-composer-step', 'job')
+    await expect(page.locator('[data-ask-page=start]')).toBeVisible()
     await expect(page.locator('[data-link-arrival]')).toHaveCount(0)
     expect(await held(page)).toEqual([])
     expect(opened).toHaveLength(0)
@@ -273,7 +272,7 @@ test.describe('open to the reader', () => {
     await expect(kept(page)).toContainText('Your changes were kept.')
     // Away in the site and back.
     await page.goto('/lab')
-    await page.goto('/lab/new?from=link')
+    await page.goto('/lab/new/money?from=link')
     await expect(stocks(page)).toHaveCount(11)
     expect(opened).toHaveLength(1)
     await kept(page).getByRole('button', { name: 'Start over' }).click()
@@ -397,7 +396,7 @@ test.describe('open to the reader', () => {
       expect(page.url()).toBe(ARRIVED)
     }
     // The page's own anchors carry no pair.
-    await page.goto('/lab/new?step=review')
+    await page.goto('/lab/new/money?step=review')
     await expect(page.locator('[data-composer-step="review"]')).toBeVisible()
     expect(await page.evaluate(() => [...document.querySelectorAll('[id]')].map((e) => e.id).filter((id) => id.includes('=')))).toEqual([])
   })
@@ -405,10 +404,10 @@ test.describe('open to the reader', () => {
   test('an address that carries something else after # opens the page asked for', async ({ page }) => {
     const opened = sent(page, '/api/model-lab/drafts/open')
     for (const other of ['utm_source=x', '/?redirect_url=x']) {
-      await page.goto(`/lab/new?step=stocks#${other}`)
+      await page.goto(`/lab/new/money?step=stocks#${other}`)
       await expect(heading(page, 'New thesis')).toBeVisible()
       await expect(page.locator('[data-composer-step="stocks"]')).toBeVisible()
-      await expect(page).toHaveURL(`${BASE}/lab/new?step=stocks`)
+      await expect(page).toHaveURL(`${BASE}/lab/new/money?step=stocks`)
     }
     expect(opened).toHaveLength(0)
     expect(await held(page)).toEqual([])
@@ -453,9 +452,9 @@ test.describe('open to the reader', () => {
   test('an address with its own start opens as always, and the link is dropped', async ({ page }) => {
     const opened = sent(page, '/api/model-lab/drafts/open')
     for (const own of ['job=rise', 'idea=quiet']) {
-      await page.goto(`/lab/new?${own}#${PREPARED_LINK}`)
+      await page.goto(`/lab/new/money?${own}#${PREPARED_LINK}`)
       await expect(heading(page, 'New thesis')).toBeVisible()
-      expect(page.url()).toBe(`${BASE}/lab/new?${own}`)
+      expect(page.url()).toBe(`${BASE}/lab/new/money?${own}`)
       expect(await held(page)).toEqual([])
     }
     expect(opened).toHaveLength(0)

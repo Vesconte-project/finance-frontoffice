@@ -1,0 +1,38 @@
+{
+ "items": [
+  {
+   "name": "question.json",
+   "rows": null,
+   "bytes": 1230,
+   "sha256": "3040da7c1e09060186797b470fbb72d6a6d531a7211fb6c09800ddc37ef258f3",
+   "url": "https://files.example/question.json",
+   "url_ends_at": "2022-12-28T13:01:00Z"
+  },
+  {
+   "name": "answer.json",
+   "rows": null,
+   "bytes": 1083,
+   "sha256": "88f034aac125ad7a8fc54728bfa20d6b65fef42ccc102f6a1b64f27205005b08",
+   "url": "https://files.example/answer.json",
+   "url_ends_at": "2022-12-28T13:01:00Z"
+  },
+  {
+   "name": "cases.ndjson",
+   "rows": 393,
+   "bytes": 43608,
+   "sha256": "05ce1a41efe197e38ed837f8e18905a4dd3c77521361eacf02b5fe5fca0f078c",
+   "url": "https://files.example/cases.ndjson",
+   "url_ends_at": "2022-12-28T13:01:00Z"
+  },
+  {
+   "name": "series.ndjson",
+   "rows": 393,
+   "bytes": 24432,
+   "sha256": "e2513e81ec7abdac6aacb63d2aab8b997c3db9ec05604aef1486fd782b0d3516",
+   "url": "https://files.example/series.ndjson",
+   "url_ends_at": "2022-12-28T13:01:00Z"
+  }
+ ],
+ "left_out": [],
+ "expire_at": null
+}

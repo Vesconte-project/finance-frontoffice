@@ -82,7 +82,7 @@ test('every Lab place has one address; the home links Models, the Feature Lab, N
   assert.equal(LAB_TITLE, 'Model Lab')
   assert.deepEqual(
     [labHref.home(), labHref.runs(), labHref.newThesis(), labHref.models(), labHref.features(), labHref.review()],
-    [LAB_BASE, '/lab/runs', '/lab/new', '/lab/models', '/lab/features', '/lab/review']
+    [LAB_BASE, '/lab/runs', '/lab/new/money', '/lab/models', '/lab/features', '/lab/review']
   )
   const home = readRepoFile('app/(app)/lab/page.tsx')
   for (const place of ['newThesis', 'models', 'features']) assert.match(home, new RegExp(`labHref\\.${place}\\(`), place)

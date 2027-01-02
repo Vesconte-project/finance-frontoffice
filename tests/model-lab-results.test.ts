@@ -1444,16 +1444,11 @@ test('the hold-out reads strictly what it serves and stays additive for older an
   refused(payload({ hold_out: { ...SEALED, results: { variant_id: 'v001', trading_days: 1, metrics: { sharpe: 'high' } } } }))
 })
 
-test('a hold-out opened by a run deleted since stays opened, and names no run', async () => {
-  const { holdOutRefusal } = await import('../lib/model-lab/backend-source')
+test('an opening of a run deleted since, from an older backend, leaves this run its own hold-out', async () => {
   const { holdOutPhase, openings } = await import('../lib/model-lab/holdout')
   const nobody = { ...OPENING, test_id: null, variant_id: null, keep_index: null }
-  const holdOut = parse(payload({ hold_out: { ...SEALED, status: 'opened', reason: 'opened_once', opened: nobody } })).holdOut
-  assert.equal(holdOutPhase(holdOut), 'opened')
-  assert.deepEqual(openings(holdOut).map((o) => [o.testId, o.variantId, o.keepIndex, o.openedAt]), [[null, null, null, OPENING.opened_at]])
-  // Asking to open it again says the day it was opened, as it does for a run that is still there.
-  const again = holdOutRefusal({ reason: 'holdout_already_opened', opened: nobody })
-  assert.ok(again?.outcome === 'refused' && again.opened?.openedAt === OPENING.opened_at && again.opened.testId === null)
+  const holdOut = parse(payload({ hold_out: { ...SEALED, seen_before: true, status: 'opened', reason: 'opened_once', opened: nobody } })).holdOut
+  assert.deepEqual([holdOutPhase(holdOut), holdOut.seenBefore, openings(holdOut)], ['sealed', true, []])
   for (const odd of [{ test_id: 7 }, { variant_id: 7 }, { keep_index: -1 }, { opened_at: null }, { configurations_seen: null }]) refused(payload({ hold_out: { ...SEALED, status: 'opened', reason: 'opened_once', opened: { ...nobody, ...odd } } }))
   const { keep_index, ...absent } = OPENING
   assert.equal(keep_index, 1)
@@ -1482,7 +1477,7 @@ test('a claim is judged a second time on the sealed numbers, one point against t
   assert.equal(holdOutShown('backend'), true)
 })
 
-test('a fixture hold-out opens once, on the kept variant only, and a later run of the family is refused', async () => {
+test('a fixture hold-out opens on the kept variant only, and a later run of the family opens its own', async () => {
   resetFixtureWorld()
   const kept = new FixtureSource({ ...DEFAULT_FIXTURE_STATE, plan: 'internal', holdout: 'kept' })
   const single = (await kept.getThesis(specId('winners'))).tests.find((t) => t.kind === 'single')!.id
@@ -1491,7 +1486,7 @@ test('a fixture hold-out opens once, on the kept variant only, and a later run o
   assert.equal(before.kept?.variantId, 'v001')
   // Opening stays on the internal plan (`MINIMUM_PLAN.hold_out_open`): Pro is refused with main's word.
   const pro = new FixtureSource({ ...DEFAULT_FIXTURE_STATE, plan: 'pro', holdout: 'kept' })
-  assert.deepEqual(await pro.openHoldOut(single, 'v001'), { outcome: 'refused', reason: 'internal_plan_required', opened: null })
+  assert.deepEqual(await pro.openHoldOut(single, 'v001'), { outcome: 'refused', reason: 'internal_plan_required' })
   const other = await new FixtureSource({ ...DEFAULT_FIXTURE_STATE, plan: 'internal', holdout: 'other' }).openHoldOut(single, 'v001')
   assert.equal(other.outcome === 'refused' && other.reason, 'variant_not_kept')
   const opened = await kept.openHoldOut(single, 'v001')
@@ -1502,12 +1497,13 @@ test('a fixture hold-out opens once, on the kept variant only, and a later run o
   assert.equal(proView.results, null)
   const again = await kept.openHoldOut(single, 'v001')
   assert.ok(again.outcome === 'opened' && !again.created)
-  // The set of the same thesis shares its family: its kept variant is refused with the opening that stands.
+  // The set of the same thesis shares its family: the dates read as seen, and its kept variant still opens its own.
   const set = resultsId('set-1')
   const setKept = (await kept.getTestResults(set)).kept!.variantId
   assert.equal((await kept.getTestResults(set)).holdOut.seenBefore, true)
-  const refusedOpen = await kept.openHoldOut(set, setKept)
-  assert.ok(refusedOpen.outcome === 'refused' && refusedOpen.reason === 'holdout_already_opened' && refusedOpen.opened?.testId === single)
+  const later = await kept.openHoldOut(set, setKept)
+  assert.ok(later.outcome === 'opened' && later.created && later.holdOut.opened?.testId === set && later.holdOut.opened.seenBefore)
+  assert.equal((await kept.getTestResults(single)).holdOut.opened?.testId, single)
   const none = await new FixtureSource({ ...DEFAULT_FIXTURE_STATE, plan: 'internal' }).openHoldOut(single, 'v001')
   assert.equal(none.outcome === 'refused' && none.reason, 'holdout_not_kept')
 })

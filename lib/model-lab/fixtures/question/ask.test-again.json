@@ -1,0 +1,873 @@
+{
+ "question": {
+  "question": "vesconte.question.v1",
+  "said": "Do health shares move with the price of coffee?",
+  "estimated_days": "keep",
+  "corrected_values": "keep",
+  "undated": "keep",
+  "judge": "first",
+  "apart": null,
+  "expects": "nothing",
+  "lines": {
+   "coffee": {
+    "op": "take",
+    "measure": "commodity_price_month:p1m-world-bank-prices-daa1ca2a",
+    "of": [
+     "commodity:coffee"
+    ],
+    "speaks_of": "newest",
+    "in_currency": null
+   },
+   "coffee_move": {
+    "op": "over",
+    "in": "coffee",
+    "from": "-2 months",
+    "to": "-1 months",
+    "do": "change",
+    "how": "own",
+    "holes": "allowed",
+    "anchor": "next"
+   },
+   "price": {
+    "op": "take",
+    "measure": "share_price_close:p1d-yahoo-932bff2d",
+    "of": [
+     "share:JNJ",
+     "share:LLY",
+     "share:MRK",
+     "share:PFE",
+     "share:UNH"
+    ],
+    "speaks_of": "newest",
+    "in_currency": null
+   },
+   "month_price": {
+    "op": "over",
+    "in": "price",
+    "from": "-1 months",
+    "to": "+0 days",
+    "do": "mean",
+    "how": "own",
+    "holes": "allowed",
+    "anchor": "next"
+   },
+   "share_move": {
+    "op": "over",
+    "in": "month_price",
+    "from": "-1 months",
+    "to": "+0 days",
+    "do": "change",
+    "how": "own",
+    "holes": "allowed",
+    "anchor": "next"
+   },
+   "health": {
+    "op": "across",
+    "in": "share_move",
+    "do": "mean",
+    "only": null,
+    "weigh": null,
+    "by": null
+   }
+  },
+  "answer": {
+   "type": "link",
+   "a": "coffee_move",
+   "b": "health",
+   "cases": {
+    "each": "period",
+    "every": null,
+    "of": "coffee",
+    "from": "1990-03-01",
+    "to": null
+   },
+   "within": "time",
+   "split": null
+  },
+  "tries": null
+ },
+ "name": "de9418e4e8b883a97cc7f3f4ad2171c0d03a3cb8839356f791032abfe79225e2",
+ "title": "Do health shares move with the price of coffee?",
+ "from": {
+  "test_id": "c8ecc22c-9bba-5e8f-b946-8a59de91b87a",
+  "version": 1,
+  "short_name": "x"
+ },
+ "data": {
+  "name": "c25a6eb97e590e7686368b284ac289e6b075f665ec6225ebad0014ee4a2e05bb",
+  "to": "2022-12-28"
+ },
+ "kinds": [
+  {
+   "kind": "together",
+   "opens": "here"
+  },
+  {
+   "kind": "first",
+   "opens": "here"
+  },
+  {
+   "kind": "after",
+   "opens": "here"
+  },
+  {
+   "kind": "forecast",
+   "opens": "here"
+  },
+  {
+   "kind": "money",
+   "opens": "money_form"
+  }
+ ],
+ "kind": "together",
+ "answer_as": null,
+ "answers": [],
+ "parts": [
+  {
+   "line": "health",
+   "role": "about",
+   "name": "Health shares, US",
+   "how": "average price of the month",
+   "group": "share",
+   "from": "person",
+   "settings": [],
+   "concept": "c",
+   "thing": "t",
+   "detail": {}
+  },
+  {
+   "line": "coffee_move",
+   "role": "about",
+   "name": "Coffee, arabica",
+   "how": "average price of the month",
+   "group": "commodity",
+   "from": "person",
+   "settings": [
+    {
+     "path": "lines.coffee_move",
+     "name": "Which month",
+     "kind": "stretch",
+     "value": {
+      "from": "-2 months",
+      "to": "-1 months"
+     },
+     "options": [],
+     "suggested": [
+      {
+       "value": {
+        "from": "-1 months",
+        "to": "+0 days"
+       },
+       "says": "The same month"
+      },
+      {
+       "value": {
+        "from": "-2 months",
+        "to": "-1 months"
+       },
+       "says": "The month before"
+      },
+      {
+       "value": {
+        "from": "-4 months",
+        "to": "-3 months"
+       },
+       "says": "3 months before"
+      }
+     ]
+    }
+   ],
+   "concept": "c",
+   "thing": "t",
+   "detail": {}
+  }
+ ],
+ "found": [],
+ "not_found": [],
+ "dropped": [],
+ "changes": [
+  {
+   "why": "by_you",
+   "path": "lines.coffee_move.from",
+   "name": "Coffee’s month",
+   "was": "the same month",
+   "now": "the month before",
+   "undo": [
+    {
+     "do": "set",
+     "path": "lines.coffee_move.from",
+     "value": "-1 months"
+    },
+    {
+     "do": "set",
+     "path": "lines.coffee_move.to",
+     "value": "+0 days"
+    }
+   ]
+  }
+ ],
+ "says": [
+  [
+   {
+    "text": "For every month since ",
+    "choice": null,
+    "line": null,
+    "change": null
+   },
+   {
+    "text": "Mar 1990",
+    "choice": 2,
+    "line": null,
+    "change": null
+   },
+   {
+    "text": ": does the average price of ",
+    "choice": null,
+    "line": null,
+    "change": null
+   },
+   {
+    "text": "five US health shares",
+    "choice": null,
+    "line": "health",
+    "change": null
+   },
+   {
+    "text": " go with the average price of ",
+    "choice": null,
+    "line": null,
+    "change": null
+   },
+   {
+    "text": "coffee",
+    "choice": null,
+    "line": "coffee_move",
+    "change": null
+   },
+   {
+    "text": ", taken from ",
+    "choice": null,
+    "line": null,
+    "change": null
+   },
+   {
+    "text": "the month before",
+    "choice": null,
+    "line": "coffee_move",
+    "change": 0
+   },
+   {
+    "text": "?",
+    "choice": null,
+    "line": null,
+    "change": null
+   }
+  ]
+ ],
+ "choices": {
+  "count": 7,
+  "settings": 12,
+  "list": [
+   {
+    "number": 1,
+    "key": "judged_against",
+    "name": "Judged against",
+    "says": "Two things with no link at all",
+    "note": null,
+    "settings": []
+   },
+   {
+    "number": 2,
+    "key": "cases",
+    "name": "Cases",
+    "says": "Every month, to the newest",
+    "note": "Link by order, not by size (Spearman)",
+    "settings": [
+     {
+      "path": "answer.cases.from",
+      "name": "From",
+      "kind": "day",
+      "value": "1990-03-01",
+      "options": [],
+      "suggested": []
+     },
+     {
+      "path": "answer.cases.to",
+      "name": "To",
+      "kind": "day",
+      "value": null,
+      "options": [],
+      "suggested": []
+     }
+    ]
+   },
+   {
+    "number": 3,
+    "key": "values",
+    "name": "Values",
+    "says": "As known when the last one in the month came out",
+    "note": null,
+    "settings": [
+     {
+      "path": "judge",
+      "name": "Judged by",
+      "kind": "one",
+      "value": "first",
+      "options": [
+       {
+        "value": "first",
+        "says": "As first told"
+       },
+       {
+        "value": "latest",
+        "says": "As corrected later"
+       }
+      ],
+      "suggested": []
+     },
+     {
+      "path": "corrected_values",
+      "name": "Values corrected later, with no first one",
+      "kind": "one",
+      "value": "keep",
+      "options": [
+       {
+        "value": "keep",
+        "says": "Keep"
+       },
+       {
+        "value": "leave_values_out",
+        "says": "Leave out"
+       }
+      ],
+      "suggested": []
+     },
+     {
+      "path": "undated",
+      "name": "Values with no day at all",
+      "kind": "one",
+      "value": "keep",
+      "options": [
+       {
+        "value": "keep",
+        "says": "Keep"
+       },
+       {
+        "value": "leave_out",
+        "says": "Leave out"
+       }
+      ],
+      "suggested": []
+     }
+    ]
+   },
+   {
+    "number": 4,
+    "key": "reads",
+    "name": "How it reads them",
+    "says": "Change in % of the average price of the month, 5 shares in equal parts",
+    "note": null,
+    "settings": [
+     {
+      "path": "lines.coffee_move.how",
+      "name": "Coffee",
+      "kind": "one",
+      "value": "own",
+      "options": [
+       {
+        "value": "own",
+        "says": "As the measure is said: in %"
+       },
+       {
+        "value": "difference",
+        "says": "In points"
+       },
+       {
+        "value": "ratio",
+        "says": "In %"
+       }
+      ],
+      "suggested": []
+     },
+     {
+      "path": "lines.share_move.how",
+      "name": "Health shares",
+      "kind": "one",
+      "value": "own",
+      "options": [
+       {
+        "value": "own",
+        "says": "As the measure is said: in %"
+       },
+       {
+        "value": "difference",
+        "says": "In points"
+       },
+       {
+        "value": "ratio",
+        "says": "In %"
+       }
+      ],
+      "suggested": []
+     },
+     {
+      "path": "lines.month_price.do",
+      "name": "Price of a month",
+      "kind": "one",
+      "value": "mean",
+      "options": [
+       {
+        "value": "mean",
+        "says": "The average"
+       },
+       {
+        "value": "last",
+        "says": "The last one"
+       }
+      ],
+      "suggested": []
+     }
+    ]
+   },
+   {
+    "number": 5,
+    "key": "money",
+    "name": "Prices",
+    "says": "In US dollars, dividends counted in",
+    "note": null,
+    "settings": [
+     {
+      "path": "lines.coffee.in_currency",
+      "name": "Coffee",
+      "kind": "one",
+      "value": null,
+      "options": [
+       {
+        "value": null,
+        "says": "As it is quoted"
+       },
+       {
+        "value": "USD",
+        "says": "US dollars"
+       },
+       {
+        "value": "EUR",
+        "says": "Euros"
+       }
+      ],
+      "suggested": []
+     },
+     {
+      "path": "lines.price.in_currency",
+      "name": "Health shares",
+      "kind": "one",
+      "value": null,
+      "options": [
+       {
+        "value": null,
+        "says": "As it is quoted"
+       },
+       {
+        "value": "USD",
+        "says": "US dollars"
+       },
+       {
+        "value": "EUR",
+        "says": "Euros"
+       }
+      ],
+      "suggested": []
+     }
+    ]
+   },
+   {
+    "number": 6,
+    "key": "apart",
+    "name": "Months kept apart for a final test",
+    "says": "None",
+    "note": "Hold-out",
+    "settings": [
+     {
+      "path": "apart",
+      "name": "Months kept apart",
+      "kind": "length",
+      "value": null,
+      "options": [],
+      "suggested": [
+       {
+        "value": null,
+        "says": "None"
+       },
+       {
+        "value": "12 months",
+        "says": "12 months"
+       },
+       {
+        "value": "24 months",
+        "says": "24 months"
+       },
+       {
+        "value": "36 months",
+        "says": "36 months"
+       }
+      ]
+     }
+    ]
+   },
+   {
+    "number": 7,
+    "key": "expects",
+    "name": "You expect",
+    "says": "Nothing said: together and opposite both count",
+    "note": null,
+    "settings": [
+     {
+      "path": "expects",
+      "name": "You expect",
+      "kind": "one",
+      "value": "nothing",
+      "options": [
+       {
+        "value": "nothing",
+        "says": "Nothing said"
+       },
+       {
+        "value": "up",
+        "says": "Up"
+       },
+       {
+        "value": "down",
+        "says": "Down"
+       }
+      ],
+      "suggested": []
+     }
+    ]
+   }
+  ]
+ },
+ "facts": {
+  "state": "counted",
+  "count_id": "8a0caf27-ddad-59da-b4f9-59e39dee0bc4",
+  "why": null,
+  "judged": {
+   "rows": 393,
+   "row_is": "month",
+   "first": "1990-03-31",
+   "last": "2022-11-30",
+   "row_length": null
+  },
+  "to_learn": null,
+  "separate": null,
+  "events": null,
+  "apart": null,
+  "estimated": {
+   "measures": [
+    {
+     "line": "coffee",
+     "name": "Coffee, arabica",
+     "values": 515,
+     "estimated": 515,
+     "last_estimated": null,
+     "wait": {
+      "working_days": 5,
+      "after": "period_end",
+      "longest_seen": true,
+      "period": "month"
+     },
+     "rows_left_without": 0,
+     "kept": true,
+     "years": [
+      {
+       "year": 1980,
+       "estimated": 12,
+       "known": 0
+      },
+      {
+       "year": 1981,
+       "estimated": 12,
+       "known": 0
+      },
+      {
+       "year": 1982,
+       "estimated": 12,
+       "known": 0
+      },
+      {
+       "year": 1983,
+       "estimated": 12,
+       "known": 0
+      },
+      {
+       "year": 1984,
+       "estimated": 12,
+       "known": 0
+      },
+      {
+       "year": 1985,
+       "estimated": 12,
+       "known": 0
+      },
+      {
+       "year": 1986,
+       "estimated": 12,
+       "known": 0
+      },
+      {
+       "year": 1987,
+       "estimated": 12,
+       "known": 0
+      },
+      {
+       "year": 1988,
+       "estimated": 12,
+       "known": 0
+      },
+      {
+       "year": 1989,
+       "estimated": 12,
+       "known": 0
+      },
+      {
+       "year": 1990,
+       "estimated": 12,
+       "known": 0
+      },
+      {
+       "year": 1991,
+       "estimated": 12,
+       "known": 0
+      },
+      {
+       "year": 1992,
+       "estimated": 12,
+       "known": 0
+      },
+      {
+       "year": 1993,
+       "estimated": 12,
+       "known": 0
+      },
+      {
+       "year": 1994,
+       "estimated": 12,
+       "known": 0
+      },
+      {
+       "year": 1995,
+       "estimated": 12,
+       "known": 0
+      },
+      {
+       "year": 1996,
+       "estimated": 12,
+       "known": 0
+      },
+      {
+       "year": 1997,
+       "estimated": 12,
+       "known": 0
+      },
+      {
+       "year": 1998,
+       "estimated": 12,
+       "known": 0
+      },
+      {
+       "year": 1999,
+       "estimated": 12,
+       "known": 0
+      },
+      {
+       "year": 2000,
+       "estimated": 12,
+       "known": 0
+      },
+      {
+       "year": 2001,
+       "estimated": 12,
+       "known": 0
+      },
+      {
+       "year": 2002,
+       "estimated": 12,
+       "known": 0
+      },
+      {
+       "year": 2003,
+       "estimated": 12,
+       "known": 0
+      },
+      {
+       "year": 2004,
+       "estimated": 12,
+       "known": 0
+      },
+      {
+       "year": 2005,
+       "estimated": 12,
+       "known": 0
+      },
+      {
+       "year": 2006,
+       "estimated": 12,
+       "known": 0
+      },
+      {
+       "year": 2007,
+       "estimated": 12,
+       "known": 0
+      },
+      {
+       "year": 2008,
+       "estimated": 12,
+       "known": 0
+      },
+      {
+       "year": 2009,
+       "estimated": 12,
+       "known": 0
+      },
+      {
+       "year": 2010,
+       "estimated": 12,
+       "known": 0
+      },
+      {
+       "year": 2011,
+       "estimated": 12,
+       "known": 0
+      },
+      {
+       "year": 2012,
+       "estimated": 12,
+       "known": 0
+      },
+      {
+       "year": 2013,
+       "estimated": 12,
+       "known": 0
+      },
+      {
+       "year": 2014,
+       "estimated": 12,
+       "known": 0
+      },
+      {
+       "year": 2015,
+       "estimated": 12,
+       "known": 0
+      },
+      {
+       "year": 2016,
+       "estimated": 12,
+       "known": 0
+      },
+      {
+       "year": 2017,
+       "estimated": 12,
+       "known": 0
+      },
+      {
+       "year": 2018,
+       "estimated": 12,
+       "known": 0
+      },
+      {
+       "year": 2019,
+       "estimated": 12,
+       "known": 0
+      },
+      {
+       "year": 2020,
+       "estimated": 12,
+       "known": 0
+      },
+      {
+       "year": 2021,
+       "estimated": 12,
+       "known": 0
+      },
+      {
+       "year": 2022,
+       "estimated": 11,
+       "known": 0
+      }
+     ]
+    }
+   ],
+   "several": null,
+   "note": null,
+   "corrected": null,
+   "rows_with": 1
+  }
+ },
+ "tries": {
+  "this": 2,
+  "luck_counts": 2,
+  "columns": [
+   "Coffee’s month"
+  ],
+  "rows": [
+   {
+    "number": 1,
+    "test_id": "c8ecc22c-9bba-5e8f-b946-8a59de91b87a",
+    "run_id": "f6b1fe7c-0807-568f-8973-927fd509b690",
+    "version": 1,
+    "state": "finished",
+    "at": "2022-12-28T10:12:41Z",
+    "values": [
+     "The same month"
+    ],
+    "shown": {
+     "value": 0.021045,
+     "unit": "link"
+    },
+    "luck": {
+     "alone_in_100": 73.0,
+     "counted_in_100": 73.0
+    }
+   },
+   {
+    "number": 2,
+    "test_id": null,
+    "run_id": null,
+    "version": null,
+    "state": "not_run",
+    "at": null,
+    "values": [
+     "The month before"
+    ],
+    "shown": null,
+    "luck": null
+   }
+  ]
+ },
+ "price": {
+  "amount": 0.9,
+  "each": 0.9,
+  "versions": 1,
+  "unit": {
+   "one": "coin",
+   "many": "coins"
+  },
+  "fixed": true,
+  "pricing_version": "2026-12-29",
+  "provisional": true,
+  "sum": null
+ },
+ "time": {
+  "at_most_seconds": 60,
+  "measured": false,
+  "over": null
+ },
+ "stop": null,
+ "refusal": null,
+ "hand_over": null,
+ "made": {
+  "definition": "dfbe351f6c8ba9c0e96558ebac9c45bec0ab76255c4769397cbf58cbbbd34c29",
+  "engine": "example",
+  "trust": "example"
+ },
+ "question_id": null
+}

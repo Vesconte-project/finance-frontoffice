@@ -114,7 +114,7 @@ test('with no kept model the page links to a new thesis', async ({ page }) => {
   await preview(page, 'account=empty')
   await page.goto('/lab/models')
   await expect(page.getByRole('heading', { name: 'No models yet' })).toBeVisible()
-  await expect(page.getByRole('link', { name: 'New thesis' }).last()).toHaveAttribute('href', '/lab/new')
+  await expect(page.getByRole('link', { name: 'New thesis' }).last()).toHaveAttribute('href', '/lab/new/money')
   await expect(page.locator('[data-job-group]')).toHaveCount(0)
 })
 

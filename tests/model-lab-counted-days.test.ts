@@ -24,7 +24,7 @@ const OPENED = { opened_by: 'user_1', opened_at: '2026-12-01T10:00:00Z', configu
 /** The hold-out of a run's results and of a model's card, read from the same numbers: both must say the same. */
 const read = (results: Record<string, unknown>) => {
   const dates = { from: '2025-09-30', to: '2026-09-29', status: 'opened' }
-  const run = parseHoldOut(camelizeKeys({ ...dates, reason: 'opened_once', applied: true, opened: { test_id: null, variant_id: null, keep_index: null, from: '2025-09-30', to: '2026-09-29', ...OPENED }, results: { variant_id: 'v001', ...results } })).results!
+  const run = parseHoldOut(camelizeKeys({ ...dates, reason: 'opened_once', applied: true, opened: { test_id: 't', variant_id: 'v001', keep_index: 1, from: '2025-09-30', to: '2026-09-29', ...OPENED }, results: { variant_id: 'v001', ...results } }), 't').results!
   const card = parseModelHoldOut(camelizeKeys({ ...dates, opened: OPENED, results, claims: [] })).results!
   assert.deepEqual(holdOutDays(card), holdOutDays(run))
   assert.deepEqual([card.days, card.unavailable?.days], [run.days, run.unavailable?.days])

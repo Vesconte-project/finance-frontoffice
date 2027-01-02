@@ -1,0 +1,54 @@
+/* The box to ask in, and the open list of things. Pictures 01 and 11 (FV-153). */
+.root { position: relative; }
+.box { display: flex; align-items: center; gap: 14px; min-height: 64px; padding: 10px 12px 10px 20px; border: 1px solid var(--text); border-radius: 6px; background: var(--surface); }
+.box:has(input:focus) { outline: 2px solid var(--accent); outline-offset: 1px; }
+.input { flex: 1; min-width: 0; min-height: 40px; border: 0; background: none; color: var(--text); font-size: 1.1875rem; line-height: 27px; caret-color: var(--accent); }
+.input:focus, .find input:focus { outline: none; }
+.input::placeholder, .find input::placeholder { color: var(--text-muted); opacity: 1; }
+.everything { flex: none; height: 40px; white-space: nowrap; }
+.under { position: absolute; z-index: 20; inset: calc(100% + 6px) 0 auto; overflow: hidden; border: 1px solid var(--text); border-radius: 6px; background: var(--surface); }
+.under[hidden] { display: none; }
+.list { max-height: 354px; margin: 0; padding: 0; overflow-y: auto; list-style: none; overscroll-behavior: contain; }
+.tall { max-height: 442px; }
+.option { display: grid; grid-template-columns: 96px minmax(0, 1fr) 210px 184px; gap: 18px; align-items: center; min-height: 44px; padding: 4px 18px; border-top: 1px solid var(--line-soft); font-size: 0.875rem; line-height: 19px; cursor: pointer; }
+.withPlus { grid-template-columns: 96px minmax(0, 1fr) 210px 184px 24px; }
+.option:first-child { border-top: 0; }
+.option[aria-selected='true'] { background: var(--surface-soft); box-shadow: inset 2px 0 0 var(--accent); }
+.option[aria-disabled='true'] { color: var(--text-body); cursor: default; }
+.group { color: var(--text-small); font-size: 0.75rem; font-weight: 500; line-height: 16px; }
+.name { min-width: 0; overflow-wrap: anywhere; }
+.right { display: block; color: var(--text-body); font-size: 0.75rem; line-height: 16px; }
+.of, .holds { color: var(--text-body); font-size: 0.8125rem; font-variant-numeric: tabular-nums; }
+.plus { display: flex; color: var(--text); }
+.hint { padding: 9px 18px; border-top: 1px solid var(--line); color: var(--text-body); font-size: 0.8125rem; line-height: 18px; }
+.list:empty + .hint { border-top: 0; }
+.all { margin-top: 10px; }
+.paging { display: inline-flex; align-items: center; gap: 12px; }
+.open { overflow: hidden; border: 1px solid var(--text); border-radius: 6px; background: var(--surface); }
+.find { display: flex; align-items: center; gap: 12px; padding: 6px 18px; border-bottom: 1px solid var(--line); }
+.find svg { flex: none; }
+.find input { flex: 1; min-width: 0; min-height: 36px; border: 0; background: none; color: var(--text); font-size: 1rem; line-height: 24px; caret-color: var(--accent); }
+.find:has(input:focus) { box-shadow: inset 0 0 0 1px var(--accent); }
+.none { padding: 14px 18px; color: var(--text-body); font-size: 0.875rem; }
+.foot { display: flex; align-items: center; justify-content: space-between; gap: 16px; padding: 9px 18px; border-top: 1px solid var(--line); color: var(--text-body); font-size: 0.8125rem; }
+.quiet { display: inline-flex; align-items: center; min-height: 24px; color: var(--text); font-size: 0.8125rem; font-weight: 500; line-height: 18px; text-decoration: underline; text-decoration-color: var(--line-strong); text-underline-offset: 3px; cursor: pointer; }
+.quiet:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+
+@media (max-width: 767.98px) {
+  .box { flex-wrap: wrap; gap: 10px; min-height: 56px; padding: 0; border: 0; background: none; }
+  .box:has(input:focus) { outline: none; }
+  .box .input { flex: 1 1 100%; min-height: 56px; padding: 6px 16px; border: 1px solid var(--text); border-radius: 6px; background: var(--surface); font-size: 1rem; line-height: 22px; }
+  .box .input:focus { outline: 2px solid var(--accent); outline-offset: 1px; }
+  .everything { width: 100%; height: 44px; }
+  .under { inset: 62px 0 auto; }
+  .option, .withPlus { grid-template-columns: minmax(0, 1fr) 24px; gap: 0 10px; padding: 6px 14px; }
+  .option > * { grid-column: 1; }
+  .option > .plus { grid-row: 1 / 5; grid-column: 2; }
+  .of, .holds { font-size: 0.78125rem; line-height: 17px; }
+  .find { padding: 4px 14px; }
+  .find input { min-height: 44px; }
+  .foot { flex-wrap: wrap; padding: 4px 14px; }
+  .quiet { min-height: 44px; }
+}
+@media (pointer: coarse) { .quiet { min-height: 44px; } }
+@media (forced-colors: active) { .option[aria-selected='true'] { outline: 2px solid Highlight; outline-offset: -2px; } }

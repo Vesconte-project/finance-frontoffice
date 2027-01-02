@@ -46,7 +46,7 @@ test('the home lists theses and opens one; its latest run shows every served fig
 
 test('a first test goes from the composer to the run and on to its results and its thesis', async ({ page }) => {
   // The composer is a stepper (FO-3): the stocks are chosen on their own step.
-  await page.goto('/lab/new?step=stocks')
+  await page.goto('/lab/new/money?step=stocks')
 
   const run = page.getByRole('button', { name: 'Run test', exact: true })
   await expect(run).toBeDisabled()
@@ -73,7 +73,7 @@ test('a first test goes from the composer to the run and on to its results and i
 
 test('a failed run says what happened and that the cost came back', async ({ page }) => {
   await preview(page, 'run=fail')
-  await page.goto('/lab/new?step=stocks')
+  await page.goto('/lab/new/money?step=stocks')
   const search = page.getByLabel('Add a stock')
   for (const symbol of ['AAPL', 'MSFT']) {
     await search.fill(symbol)
@@ -286,7 +286,7 @@ for (const width of [320, 390, 768, 1200, 1265, 1280]) {
     // The run report and compare hold the densest xl: grids, narrowest between 1200 and 1279 px.
     const run = `/lab/runs/${fixtureId('test:one-2')}`
     const compare = `/lab/compare?runs=${fixtureId('test:one-1')},${fixtureId('test:one-4')}`
-    for (const path of ['/lab', '/lab/new', '/alerts', '/lab/review', '/lab/models', run, compare]) {
+    for (const path of ['/lab', '/lab/new/money', '/alerts', '/lab/review', '/lab/models', run, compare]) {
       await page.goto(path)
       await streamed(page)
       const overflow = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)

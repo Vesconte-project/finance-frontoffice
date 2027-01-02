@@ -62,7 +62,7 @@ export default function Idea({ id, action }: { id: string; action?: ReactNode })
         <h2 id={id}>Test your own idea</h2>
 
         <div className={styles.window}>
-          <BrowserWindow address="/lab/new" width={1352} height={600} fit="shrink" alt="A new thesis: the stocks, a model, how far ahead it looks and how sure it has to be">
+          <BrowserWindow address="/lab/new/money" width={1352} height={600} fit="shrink" alt="A new thesis: the stocks, a model, how far ahead it looks and how sure it has to be">
             <div className={styles.page}>
               <p className={styles.sentence}>
                 Will {word('stocks', `my ${count(thesis.stocks)}`)} beat SPY over {word('days', `${thesis.days} trading days`, ',')} after costs? A {word('models', MODELS.find(({ key }) => key === thesis.model)!.says)} model reads momentum, volatility and liquidity, and goes in at {word('sure', `${thesis.sure}% sure`, '.')}

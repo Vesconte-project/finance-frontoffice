@@ -1,0 +1,32 @@
+{
+ "state": "not_run",
+ "length": "24 months",
+ "rows": 24,
+ "from": "2020-12-29",
+ "can_be_judged": 24,
+ "in_neither": 0,
+ "looks": 0,
+ "seen_before": {
+  "rows": 0,
+  "of": 24
+ },
+ "run_id": null,
+ "price": {
+  "amount": 0.9,
+  "each": 0.9,
+  "versions": 1,
+  "unit": {
+   "one": "coin",
+   "many": "coins"
+  },
+  "fixed": true,
+  "pricing_version": "2026-12-29",
+  "provisional": true,
+  "sum": null
+ },
+ "time": {
+  "at_most_seconds": 60,
+  "measured": false,
+  "over": null
+ }
+}

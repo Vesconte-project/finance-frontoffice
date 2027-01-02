@@ -1,0 +1,6 @@
+{
+ "detail": {
+  "reason": "out_of_range",
+  "where": "lines.said.cases.every"
+ }
+}

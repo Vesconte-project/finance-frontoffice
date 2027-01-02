@@ -74,7 +74,7 @@ test.describe('the Lab frame', () => {
     expect(Math.min(stats.y, coinsBox.y)).toBeLessThanOrEqual(firstDrawn + 5)
     expect(stats.y).toBeGreaterThan(header.y + header.height)
     // Every Lab place is reached from where the boards link it: the home links to Runs, New thesis, the Feature Lab (HomeMap) and Models.
-    for (const href of ['/lab/runs', '/lab/new', '/lab/features', '/lab/models']) await expect(page.locator(`main a[href^="${href}"]`).first()).toBeVisible()
+    for (const href of ['/lab/runs', '/lab/new/money', '/lab/features', '/lab/models']) await expect(page.locator(`main a[href^="${href}"]`).first()).toBeVisible()
     // The Feature Lab has its own panel in the rail, under Recent runs.
     const featureLink = page.locator('[data-feature-lab-link]')
     expect((await featureLink.boundingBox())!.y).toBeGreaterThan((await page.locator('[data-recent-runs]').boundingBox())!.y + (await page.locator('[data-recent-runs]').boundingBox())!.height)
@@ -100,7 +100,7 @@ test.describe('the Lab frame', () => {
     await expect(ring.getByRole('tooltip')).toBeVisible()
     await page.keyboard.press('Escape')
     await expect(ring.getByRole('tooltip')).toHaveCount(0)
-    await expect(coins.getByRole('link', { name: 'New thesis' })).toHaveAttribute('href', '/lab/new')
+    await expect(coins.getByRole('link', { name: 'New thesis' })).toHaveAttribute('href', '/lab/new/money')
     // The coins block's action is the one entry; the places line does not repeat it.
     await expect(page.getByRole('link', { name: 'New thesis' })).toHaveCount(1)
     // No depth modes anywhere (FV-38), so no detail switch here.
@@ -263,8 +263,9 @@ test.describe('the home', () => {
     await expect(recent.getByRole('heading', { level: 3 })).toHaveText(['Beat a benchmark', 'Go up'])
     await expect(recent.locator('[data-runs-link]')).toHaveAttribute('href', /^\/lab\/runs\?job=[a-z_]+$/)
     await expect(recent.locator('[data-runs-link]')).toHaveText(/^All \d+ runs$/)
-    // Never a list of every run.
-    await expect(page.getByRole('link', { name: /^All runs/ })).toHaveCount(0)
+    // The list of every run, of a question or with money, is one link away and never on the home (FV-153).
+    await expect(recent.getByRole('link', { name: 'All runs', exact: true })).toHaveCount(0)
+    await expect(page.locator('[data-questions-link]')).toHaveAttribute('href', '/lab/runs')
   })
 
   test('before the run index is installed, recent runs say so with their tag; a failed read says so in its place', async ({ page }) => {
@@ -304,7 +305,7 @@ test.describe('the home', () => {
     await expect(page.getByRole('region', { name: 'Start from an idea' }).getByRole('link')).toHaveCount(4)
     const jobs = page.getByRole('region', { name: 'Start by job' })
     // A job that can be run today is a link that opens a new thesis on it.
-    await expect(jobs.locator('a[data-job="beat"]')).toHaveAttribute('href', '/lab/new?job=beat')
+    await expect(jobs.locator('a[data-job="beat"]')).toHaveAttribute('href', '/lab/new/money?job=beat')
     await expect(jobs.locator('a[data-job]')).toHaveCount(3)
     // The rest are blocks too, each with the site's state picture and its status in words; none is a link.
     await expect(jobs.locator('[data-jobs-coming] [data-job="size"] [data-job-status]')).toHaveText(/^Not yet\b/)
@@ -565,7 +566,7 @@ test.describe('the run strips and their axis', () => {
 })
 
 test('every Lab page opens 16–56 px below the site header, at 1440 and 390 px (round-3 boards: about 32–48 px)', async ({ page }) => {
-  const pages = ['/lab', '/lab/models', '/lab/runs', '/lab/new', '/lab/features', `/lab/runs/${fixtureId('test:one-2')}`]
+  const pages = ['/lab', '/lab/models', '/lab/runs', '/lab/new/money', '/lab/features', `/lab/runs/${fixtureId('test:one-2')}`]
   for (const width of [1440, 390]) {
     await page.setViewportSize({ width, height: 900 })
     for (const path of pages) {

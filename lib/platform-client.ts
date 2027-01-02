@@ -52,8 +52,10 @@ const REFUSALS: ReadonlySet<number> = new Set([402, 403, 409, 422])
 
 // The closed allowlist: a path outside its method's list is refused here as a 404 and never sent.
 const uuid = '[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}'
-const reads = new RegExp(`^/(?:me|accounts/${uuid}/access|research/jobs(?:/${uuid}(?:/(?:results|events|artifacts))?)?|artifacts/${uuid}/(?:download|content)|rankings|watchlist|removals|ai-research/runs(?:/${uuid})?|ai/(?:tools|connections)|model-lab/(?:viewer|settings|capabilities|features/(?:used-by|evidence)|alerts|compare|theses(?:/${uuid}(?:/evidence)?)?|tests/${uuid}/(?:results|draft|holdout|variants/v[0-9]{3}(?:/(?:predictions|view))?)|runs(?:/${uuid})?|panels/who-can-join|models(?:/${uuid}-v[0-9]{3})?|consents/propose|admin/(?:shared|candidates(?:/${uuid})?)))$`)
-const writes = new RegExp(`^/(?:billing/(?:checkout|portal)|research/jobs(?:/${uuid}/cancel)?|watchlist|removals(?:/${uuid}/undo)?|ai/(?:tools/(?:${TOOL_NAMES.join('|')})|connections/${uuid}/(?:block|allow))|model-lab/(?:quotes|drafts/open|runs|alerts/read|universes/resolve|models/${uuid}-v[0-9]{3}/(?:propose|withdraw)|runs/${uuid}/cancel|tests/${uuid}/variants/v[0-9]{3}/(?:keep|holdout/open)|theses/${uuid}/share))$`)
+const reads = new RegExp(`^/(?:me|accounts/${uuid}/access|research/jobs(?:/${uuid}(?:/(?:results|events|artifacts))?)?|artifacts/${uuid}/(?:download|content)|rankings|watchlist|removals|ai-research/runs(?:/${uuid})?|ai/(?:tools|connections)|model-lab/(?:viewer|settings|capabilities|features/(?:used-by|evidence)|alerts|compare|theses(?:/${uuid}(?:/evidence)?)?|tests/${uuid}/(?:results|draft|holdout|variants/v[0-9]{3}(?:/(?:predictions|view))?)|runs(?:/${uuid})?|panels/who-can-join|models(?:/${uuid}-v[0-9]{3})?|consents/propose|admin/(?:shared|candidates(?:/${uuid})?)|ask|measures|counts/${uuid}|questions(?:/${uuid})?|tests/${uuid}/(?:answer|drawing|cases|things-not-used|files|final-test)))$`)
+const writes = new RegExp(`^/(?:billing/(?:checkout|portal)|research/jobs(?:/${uuid}/cancel)?|watchlist|removals(?:/${uuid}/undo)?|ai/(?:tools/(?:${TOOL_NAMES.join('|')})|connections/${uuid}/(?:block|allow))|model-lab/(?:quotes|drafts/open|runs|alerts/read|universes/resolve|models/${uuid}-v[0-9]{3}/(?:propose|withdraw)|runs/${uuid}/cancel|tests/${uuid}/variants/v[0-9]{3}/(?:keep|holdout/open)|theses/${uuid}/share|ask|data-asked-for|questions/${uuid}/share|tests/${uuid}/(?:keep|final-test)))$`)
+const patches = new RegExp(`^/model-lab/questions/${uuid}$`)
+const finalTest = new RegExp(`^/model-lab/tests/${uuid}/final-test$`)
 
 export function createPlatformClient({ baseUrl, getToken, fetcher = fetch, originHeaders }: Options) {
   let base: string
@@ -73,9 +75,9 @@ export function createPlatformClient({ baseUrl, getToken, fetcher = fetch, origi
     const route = path.split('?')[0]
     if (path.includes('#') || route.includes('%') || !path.startsWith('/') ||
       !(method === 'GET' ? reads.test(route) : method === 'POST'
-        ? writes.test(route) : method === 'DELETE' && route === '/watchlist')) throw new PlatformError(404)
+        ? writes.test(route) : method === 'PATCH' ? patches.test(route) : method === 'DELETE' && route === '/watchlist')) throw new PlatformError(404)
     if (method === 'GET' && options.body !== undefined) throw new PlatformError(422)
-    const requiresKey = method === 'POST' && ['/billing/checkout', '/billing/portal', '/research/jobs', '/model-lab/runs'].includes(route)
+    const requiresKey = method === 'POST' && ['/billing/checkout', '/billing/portal', '/research/jobs', '/model-lab/runs'].includes(route) || (method === 'POST' && finalTest.test(route))
     if ((requiresKey && !options.idempotencyKey) || (options.idempotencyKey &&
       !/^[A-Za-z0-9_.:-]{8,128}$/.test(options.idempotencyKey))) throw new PlatformError(422)
 

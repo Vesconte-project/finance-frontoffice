@@ -31,7 +31,7 @@ test('search engines can crawl every sitemap URL, and rendering assets', () => {
 
 test('APIs, personal routes, placeholders, all ticker subpages and filters are excluded', () => {
   for (const path of ['/api', '/api/tickers/search', '/dashboard', '/dashboard/watchlist', '/sign-in', '/sign-up',
-    '/models/new', '/lab', '/lab/new', '/alerts', '/calendar?month=2026-10', '/stocks/AAPL?month=2026-10',
+    '/models/new', '/lab', '/lab/new', '/lab/new/money', '/alerts', '/calendar?month=2026-10', '/stocks/AAPL?month=2026-10',
     ...['events', 'ownership', 'relationships', 'signals', 'financials', 'profile', 'financials/income-statement'].map(tab => `/stocks/AAPL/${tab}`),
     '/funds/SPY/holdings', '/funds/SPY?currency=EUR']) {
     assert.equal(allowed(path, 'Googlebot'), false, path)

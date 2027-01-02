@@ -24,7 +24,7 @@ export const FEATURE_LINKS = {
 } as const satisfies Record<string, HeaderMenuTileData>
 
 /** The two buttons of the homepage that lead into the Model Lab. The page is made for each request, so it asks with them. */
-const HOME_LAB_LINKS = [{ key: 'write', href: '/lab/new' }, { key: 'models', href: '/lab/models' }] as const
+const HOME_LAB_LINKS = [{ key: 'write', href: '/lab/new/money' }, { key: 'models', href: '/lab/models' }] as const
 
 /** Where they lead for the current reader; without the ones that are closed, or whose answer could not be read. */
 export async function homeLabLinks(): Promise<Partial<Record<(typeof HOME_LAB_LINKS)[number]['key'], string>>> {

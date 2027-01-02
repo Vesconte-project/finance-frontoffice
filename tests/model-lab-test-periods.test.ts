@@ -47,7 +47,7 @@ const OPENED = {
   opened: { test_id: 't', variant_id: 'v001', keep_index: 1, opened_by: 'u', opened_at: '2026-12-04T15:00:00Z', from: '2025-12-01', to: '2026-11-30', configurations_seen: 2, seen_before: false },
 }
 const sealed = (patch: Record<string, unknown>) => ({ ...OPENED, results: { variant_id: 'v001', trading_days: 250, metrics: { sharpe: 0.8 }, ...patch } })
-const hold = (patch: Record<string, unknown>) => parseHoldOut(camelizeKeys(sealed(patch))).results!
+const hold = (patch: Record<string, unknown>) => parseHoldOut(camelizeKeys(sealed(patch)), 't').results!
 
 test('the count is read whole or not at all', () => {
   assert.deepEqual(readTestPeriods(camelizeKeys(BLOCK)), READ)
@@ -258,7 +258,7 @@ const BAD_ROWS: readonly unknown[] = [
 ]
 
 test('the hold-out names each variant without numbers: absent from an older backend, strict where it is served', () => {
-  const read = (patch: Record<string, unknown>) => [parseHoldOut(camelizeKeys({ ...SEALED, ...patch })), results({ hold_out: { ...SEALED, ...patch } }).holdOut]
+  const read = (patch: Record<string, unknown>) => [parseHoldOut(camelizeKeys({ ...SEALED, ...patch }), 't'), results({ hold_out: { ...SEALED, ...patch } }).holdOut]
   for (const old of read({})) {
     assert.equal('notScored' in old, false)
     assert.equal(noNumbersWhy(old, 'v001'), null)
@@ -274,24 +274,23 @@ test('the hold-out names each variant without numbers: absent from an older back
     assert.equal(noNumbersWhy(both, 'v002'), periodReasonText('machine_ran_out'))
   }
   for (const not_scored of [null, {}, 'none', ...BAD_ROWS.map((row) => [ROW, row])]) {
-    assert.throws(() => parseHoldOut(camelizeKeys({ ...SEALED, not_scored })), ModelLabError, JSON.stringify(not_scored))
+    assert.throws(() => parseHoldOut(camelizeKeys({ ...SEALED, not_scored }), 't'), ModelLabError, JSON.stringify(not_scored))
     assert.throws(() => results({ hold_out: { ...SEALED, not_scored } }), ModelLabError, JSON.stringify(not_scored))
   }
 })
 
 test('a refused opening says why the variant has no numbers, where the backend says it', () => {
-  const refusal = (patch: Record<string, unknown>) => holdOutRefusal({ reason: 'holdout_results_missing', opened: null, ...patch })
+  const refusal = (patch: Record<string, unknown>) => holdOutRefusal({ reason: 'holdout_results_missing', ...patch })
   const text = (patch: Record<string, unknown>) => {
     const outcome = refusal(patch)
     assert.ok(outcome?.outcome === 'refused')
     return holdOutRefusedText(outcome)
   }
-  assert.deepEqual(refusal({}), { outcome: 'refused', reason: 'holdout_results_missing', opened: null })
+  assert.deepEqual(refusal({}), { outcome: 'refused', reason: 'holdout_results_missing' })
   assert.equal(text({}), 'There are no hold-out numbers to open.')
   assert.equal(text({ not_scored: null }), 'There are no hold-out numbers to open.')
   assert.equal(text({ not_scored: ROW }), 'There are no hold-out numbers to open. The time limit was reached before the work was done.')
   assert.equal(text({ not_scored: OLD_ROW }), 'There are no hold-out numbers to open. The reason was not recorded.')
-  assert.equal(text({ reason: 'holdout_already_opened', opened: OPENED.opened, not_scored: null }), 'It was already opened for these stocks, rule and dates. Opened Dec 4, 2026.')
   // A row that does not fit is not a refusal this page can word: the opening reads as failed.
   for (const row of BAD_ROWS.slice(1)) assert.equal(refusal({ not_scored: row }), null, JSON.stringify(row))
 })
