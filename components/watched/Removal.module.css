@@ -41,6 +41,10 @@
   outline-offset: 3px;
 }
 
+.undo:focus-visible {
+  outline-offset: 2px;
+}
+
 @media (max-width: 1199.98px) {
   .removed {
     min-height: 64px;

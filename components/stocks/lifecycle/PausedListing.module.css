@@ -2,6 +2,7 @@
 .root {
   container: paused-listing / inline-size;
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   padding-top: 1.25rem;
 }
 
@@ -24,6 +25,11 @@
    chapters that follow one another. */
 .root [data-research-chapter='price-history'] > div {
   padding-top: 2rem;
+}
+
+.price {
+  min-width: 0;
+  scroll-margin-top: var(--stop-under, 88px);
 }
 
 .chart {

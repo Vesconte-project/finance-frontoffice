@@ -16,6 +16,7 @@ import { PANEL_TITLES, companies } from './panels'
 import type { Reached } from './useReach'
 import rows from './Rows.module.css'
 import styles from './Data.module.css'
+import { companyHref } from '@/lib/instruments/href'
 
 const copy = ACCOUNT_COPY.watchlist
 /** Companies drawn by name; the rest are counted, and one press away. */
@@ -27,13 +28,14 @@ type Props = RoomPlace & Readonly<{
   person: AccountPerson
   watchlist: Watchlist
   deletion: AccountModel['deletion']
-  /** What `DeleteAccount` names of the Model Lab. */
+  /** What `DeleteAccount` says of the Model Lab, and of the reader's AI key. */
   lab: boolean
+  keyGoesOn: string | null
   actions: Pick<AccountActions, 'retryWatchlist' | 'deleteAccount' | 'retryDeletion'>
 }>
 
 /** What the reader keeps here, and the two things they can do about it: have a copy, or end the account. */
-export default function Data({ person, watchlist, deletion, lab, actions, ...place }: Props) {
+export default function Data({ person, watchlist, deletion, lab, keyGoesOn, actions, ...place }: Props) {
   const retry = useRetry(watchlist.status, actions.retryWatchlist, { ready: ACCOUNT_COPY.loaded.watchlist, failed: copy.failed })
   const data = accountDataRequest(person.id)
   const end = accountDeleteRequest(person.id)
@@ -52,7 +54,7 @@ export default function Data({ person, watchlist, deletion, lab, actions, ...pla
       opened={opened ?? <MissingValue variant="label" subject={ACCOUNT_COPY.opened} reason={MISSING_REASON.notKnown} />}
       requests={[
         { title: data.title, link: mail(data), line: byEmail ? undefined : data.line },
-        { title: end.title, link: byEmail ? mail(end) : <Deletion person={person} deletion={deletion} lab={lab} actions={actions} onRetry={retryDeletion} /> },
+        { title: end.title, link: byEmail ? mail(end) : <Deletion person={person} deletion={deletion} lab={lab} keyGoesOn={keyGoesOn} actions={actions} onRetry={retryDeletion} /> },
       ]}
       line={byEmail ? data.line : undefined}
     />
@@ -60,9 +62,9 @@ export default function Data({ person, watchlist, deletion, lab, actions, ...pla
 }
 
 /** The end of the account, at the end of its row: the verb, its wait, or that it did not load. */
-function Deletion({ person, deletion, lab, actions, onRetry }: Pick<Props, 'person' | 'deletion' | 'lab' | 'actions'> & Readonly<{ onRetry: () => void }>) {
+function Deletion({ person, deletion, lab, keyGoesOn, actions, onRetry }: Pick<Props, 'person' | 'deletion' | 'lab' | 'keyGoesOn' | 'actions'> & Readonly<{ onRetry: () => void }>) {
   if (deletion.status === 'loading') return <Wait />
-  if (deletion.status === 'ready') return <DeleteAccount person={person} lab={lab} actions={actions} look="text" />
+  if (deletion.status === 'ready') return <DeleteAccount person={person} lab={lab} keyGoesOn={keyGoesOn} actions={actions} look="text" />
   return (
     <span className={styles.failed} data-failed="">
       <MissingValue variant="label" subject={accountDeleteRequest(null).title} reason={MISSING_REASON.notLoaded} />
@@ -166,7 +168,7 @@ function Companies({ watchlist, onRetry }: Readonly<{ watchlist: Watchlist; onRe
       {value.length > 0 ? (
         <ul className={styles.plates} aria-label="Your companies">
           {value.slice(0, SHOWN).map((ticker) => (
-            <li key={ticker}><Link href={`/stocks/${encodeURIComponent(ticker)}`} prefetch={false} className={styles.plate}>{ticker}</Link></li>
+            <li key={ticker}><Link href={companyHref(ticker)} prefetch={false} className={styles.plate}>{ticker}</Link></li>
           ))}
           {more > 0 ? <li className={styles.more}>and {more.toLocaleString('en-US')} more</li> : null}
         </ul>

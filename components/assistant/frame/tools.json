@@ -1,0 +1,442 @@
+[
+  {
+    "name": "search_companies",
+    "description": "Finds companies covered by Vesconte by name or stock symbol. Returns up to 10 matches with symbol, name and page link. Does not include funds, indices, currencies or other instruments, nor figures.",
+    "inputSchema": {
+      "additionalProperties": false,
+      "properties": {
+        "query": {
+          "description": "Company name or stock symbol, or the start of one.",
+          "maxLength": 64,
+          "minLength": 2,
+          "title": "Query",
+          "type": "string"
+        }
+      },
+      "required": [
+        "query"
+      ],
+      "title": "SearchInput",
+      "type": "object"
+    }
+  },
+  {
+    "name": "company_brief",
+    "description": "Key figures of one company from its SEC filings: latest fiscal year, latest quarter, change from a year earlier, recent reports, and links to its Vesconte page. Changes and margins are fractions (0.05 is 5%); knownAt is when Vesconte first recorded the value. Each figure is a \"fact\", as filed, or a \"calculation\" from filed figures. Share figures are for the filed share, which can differ from the listed ADR or class. No prices, estimates or ratings. Empty lists with nothing omitted mean Vesconte holds no SEC figures.",
+    "inputSchema": {
+      "additionalProperties": false,
+      "properties": {
+        "ticker": {
+          "description": "Stock symbol, for example AAPL.",
+          "maxLength": 32,
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9.\\-^=_]{0,31}$",
+          "title": "Ticker",
+          "type": "string"
+        }
+      },
+      "required": [
+        "ticker"
+      ],
+      "title": "BriefInput",
+      "type": "object"
+    }
+  },
+  {
+    "name": "company_financials",
+    "description": "One statement from the SEC filings of one company, as columns of periods, newest first. Amounts are in full units of the stated currency; payments are negative. Each value is a \"fact\", as filed, or a \"calculation\" from filed figures, explained in the note; null means no value. knownAt is when Vesconte last recorded a value of that period. sourceUrl is where the values of that period come from, unless the row has sources: there 0 is sourceUrl, 1 the first of otherSourceUrls, and so on. A vesconte.com source means no single filing is linked. Share figures are for the filed share, which can differ from the listed ADR or class. No prices, estimates, valuation ratios or segment detail. Empty columns mean Vesconte holds no SEC figures.",
+    "inputSchema": {
+      "additionalProperties": false,
+      "properties": {
+        "ticker": {
+          "description": "Stock symbol, for example AAPL.",
+          "maxLength": 32,
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9.\\-^=_]{0,31}$",
+          "title": "Ticker",
+          "type": "string"
+        },
+        "statement": {
+          "enum": [
+            "income_statement",
+            "balance_sheet",
+            "cash_flow"
+          ],
+          "title": "Statement",
+          "type": "string"
+        },
+        "period": {
+          "enum": [
+            "annual",
+            "quarterly"
+          ],
+          "title": "Period",
+          "type": "string"
+        },
+        "periods": {
+          "default": 4,
+          "description": "How many, newest first.",
+          "maximum": 8,
+          "minimum": 1,
+          "title": "Periods",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "ticker",
+        "statement",
+        "period"
+      ],
+      "title": "FinancialsInput",
+      "type": "object"
+    }
+  },
+  {
+    "name": "company_filings",
+    "description": "Lists the most recent SEC filings of one company, newest first: form, filing date, period and link to the document. Does not include the text of the filings. An empty list means Vesconte holds none.",
+    "inputSchema": {
+      "additionalProperties": false,
+      "properties": {
+        "ticker": {
+          "description": "Stock symbol, for example AAPL.",
+          "maxLength": 32,
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9.\\-^=_]{0,31}$",
+          "title": "Ticker",
+          "type": "string"
+        },
+        "form": {
+          "anyOf": [
+            {
+              "enum": [
+                "10-K",
+                "10-K/A",
+                "10-Q",
+                "10-Q/A",
+                "8-K",
+                "8-K/A",
+                "20-F",
+                "20-F/A",
+                "40-F",
+                "40-F/A",
+                "6-K",
+                "6-K/A",
+                "DEF 14A"
+              ],
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Only this SEC form. All forms when left out.",
+          "title": "Form"
+        },
+        "limit": {
+          "default": 10,
+          "maximum": 20,
+          "minimum": 1,
+          "title": "Limit",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "ticker"
+      ],
+      "title": "FilingsInput",
+      "type": "object"
+    }
+  },
+  {
+    "name": "company_prices",
+    "description": "Closing prices of one company from a data provider: the last close, the change over the window (a fraction, 0.05 is 5%), the highest and the lowest close, and a line of closes, oldest first: each day for 1m and 3m, the last day of each week for 1y, of each month for 5y. Not live: the last close has its day. Adjusted for splits and dividends, so an older close is not what was paid that day. GBp is pence. Empty lists mean Vesconte holds no price in the window.",
+    "inputSchema": {
+      "additionalProperties": false,
+      "properties": {
+        "ticker": {
+          "description": "Stock symbol, for example AAPL.",
+          "maxLength": 32,
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9.\\-^=_]{0,31}$",
+          "title": "Ticker",
+          "type": "string"
+        },
+        "window": {
+          "default": "1y",
+          "description": "How far back from today.",
+          "enum": [
+            "1m",
+            "3m",
+            "1y",
+            "5y"
+          ],
+          "title": "Window",
+          "type": "string"
+        }
+      },
+      "required": [
+        "ticker"
+      ],
+      "title": "PricesInput",
+      "type": "object"
+    }
+  },
+  {
+    "name": "company_estimates",
+    "description": "What analysts expect of one company, from a data provider: earnings per share and revenue of the next result, and what was expected and reported in up to 4 past results, newest first. period has the day of the result; that of the next one can change. The provider does not state the currency, and its earnings can leave out items that the SEC filing includes, so do not compare them with company_financials. No ratings or price targets. An empty list means Vesconte holds none.",
+    "inputSchema": {
+      "additionalProperties": false,
+      "properties": {
+        "ticker": {
+          "description": "Stock symbol, for example AAPL.",
+          "maxLength": 32,
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9.\\-^=_]{0,31}$",
+          "title": "Ticker",
+          "type": "string"
+        }
+      },
+      "required": [
+        "ticker"
+      ],
+      "title": "EstimatesInput",
+      "type": "object"
+    }
+  },
+  {
+    "name": "prepare_lab_test",
+    "description": "Checks a trading idea as a Model Lab test and returns a link that opens it filled in. A test trains a model on daily price measures (momentum, volatility, liquidity) of stocks the person names and checks how following it would have done in the past. It cannot test company figures, earnings, news or fixed rules such as \"buy when RSI is below 30\": say so and do not call it; offer the nearest test only if the person accepts the change. Agree the stocks, the outcome and the trading days first. Do not pick stocks because they did well recently. Prefer one value per setting: each extra value adds tests, and the best of many can be luck. It runs, saves and spends nothing, and you cannot see runs or results: never say a test was run, predict its result or tell someone what to buy. Give the link, what the test uses and what was not checked, in the person's language; the page is in English.",
+    "inputSchema": {
+      "additionalProperties": false,
+      "properties": {
+        "outcome": {
+          "description": "outperform: beat the benchmark, US-listed stocks only. barrier: gain before loss",
+          "enum": [
+            "rise",
+            "outperform",
+            "barrier"
+          ],
+          "type": "string"
+        },
+        "stocks": {
+          "description": "Symbols the person chose",
+          "items": {
+            "maxLength": 32,
+            "type": "string"
+          },
+          "maxItems": 100,
+          "minItems": 1,
+          "type": "array"
+        },
+        "days": {
+          "description": "Trading days ahead to predict, not hold: week 5, month 20",
+          "items": {
+            "maximum": 120,
+            "minimum": 1,
+            "type": "integer"
+          },
+          "maxItems": 8,
+          "minItems": 1,
+          "type": "array"
+        },
+        "measures": {
+          "description": "What the model learns from",
+          "items": {
+            "enum": [
+              "Momentum",
+              "Volatility",
+              "Liquidity"
+            ],
+            "type": "string"
+          },
+          "minItems": 1,
+          "type": "array"
+        },
+        "benchmark": {
+          "default": "market",
+          "enum": [
+            "market",
+            "big-tech",
+            "total-market",
+            "small-caps",
+            "cash",
+            "ticker"
+          ],
+          "type": "string"
+        },
+        "benchmark_symbol": {
+          "description": "With benchmark ticker",
+          "maxLength": 32,
+          "type": "string"
+        },
+        "when": {
+          "default": "any",
+          "description": "VIX in the top fifth of its last 60 days (volatile) or not (calm)",
+          "enum": [
+            "any",
+            "calm",
+            "volatile"
+          ],
+          "type": "string"
+        },
+        "gains": {
+          "description": "Percent to predict, no selling rule; barrier only, needed",
+          "items": {
+            "maximum": 50,
+            "minimum": 1,
+            "type": "number"
+          },
+          "maxItems": 8,
+          "minItems": 1,
+          "type": "array"
+        },
+        "losses": {
+          "description": "Same; positive",
+          "items": {
+            "maximum": 50,
+            "minimum": 1,
+            "type": "number"
+          },
+          "maxItems": 8,
+          "minItems": 1,
+          "type": "array"
+        },
+        "settings": {
+          "additionalProperties": {
+            "items": {
+              "maxLength": 32,
+              "type": [
+                "number",
+                "string"
+              ]
+            },
+            "type": "array"
+          },
+          "description": "Only what the person changes, e.g. {\"trading_cost_bps\": [5]}. See lab_vocabulary",
+          "propertyNames": {
+            "enum": [
+              "years_of_history",
+              "model",
+              "learning_window_days",
+              "test_period_days",
+              "embargo",
+              "lag",
+              "regularisation",
+              "trees",
+              "calib",
+              "confidence_percent",
+              "exit_confidence_percent",
+              "smooth",
+              "minhold",
+              "cool",
+              "if_model_fades",
+              "sizing",
+              "maxexp",
+              "trading_cost_bps",
+              "slippage_bps",
+              "exec",
+              "pmode",
+              "direction",
+              "portfolio",
+              "top_n",
+              "window",
+              "beat_by_points"
+            ]
+          },
+          "type": "object"
+        },
+        "model_preset": {
+          "default": "prudent",
+          "enum": [
+            "standard",
+            "prudent"
+          ],
+          "type": "string"
+        },
+        "model_settings": {
+          "additionalProperties": {
+            "items": {
+              "maxLength": 32,
+              "type": [
+                "number",
+                "string"
+              ]
+            },
+            "type": "array"
+          },
+          "description": "e.g. {\"gbm.max_depth\": [3]}",
+          "propertyNames": {
+            "maxLength": 32
+          },
+          "type": "object"
+        },
+        "holdout_months": {
+          "description": "Latest months held back for a last look",
+          "maximum": 36,
+          "minimum": 12,
+          "type": "integer"
+        },
+        "rigor": {
+          "default": "standard",
+          "enum": [
+            "quick",
+            "standard",
+            "thorough"
+          ],
+          "type": "string"
+        }
+      },
+      "required": [
+        "outcome",
+        "stocks",
+        "days",
+        "measures"
+      ],
+      "type": "object"
+    }
+  },
+  {
+    "name": "lab_vocabulary",
+    "description": "Lists the settings of one Model Lab topic: names, ranges, defaults, and what is closed today and why. You rarely need it: prepare_lab_test fills what you leave out and explains mistakes.",
+    "inputSchema": {
+      "additionalProperties": false,
+      "properties": {
+        "topic": {
+          "default": "job",
+          "description": "Where each name is. stocks: stocks, years_of_history. target: days, gains, losses, beat_by_points, benchmark, benchmark_symbol. features: measures, lag. model: model, learning_window_days, test_period_days, window, embargo, regularisation, trees, calib, model_preset. rules: when, confidence_percent, exit_confidence_percent, smooth, minhold, cool, if_model_fades, direction, portfolio, top_n, sizing, maxexp, pmode, trading_cost_bps, slippage_bps, exec. review: rigor, holdout_months.",
+          "enum": [
+            "job",
+            "stocks",
+            "target",
+            "features",
+            "model",
+            "model_settings",
+            "rules",
+            "review"
+          ],
+          "title": "Topic",
+          "type": "string"
+        },
+        "model": {
+          "anyOf": [
+            {
+              "enum": [
+                "logit",
+                "ridge",
+                "knn",
+                "svm",
+                "forest",
+                "gbm"
+              ],
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Only with topic model_settings, and required there.",
+          "title": "Model"
+        }
+      },
+      "title": "VocabularyInput",
+      "type": "object"
+    }
+  }
+]

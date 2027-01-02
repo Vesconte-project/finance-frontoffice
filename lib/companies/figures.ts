@@ -2,6 +2,7 @@
  * What the page says about each figure. Never which direction is better.
  */
 import { formatFullDay } from '../format-date'
+import { SOURCE_UNNAMED } from '../research-provenance'
 import type { FigureKey, FigurePeriod, FigureSource, FigureValue, MissingCode } from './contract'
 
 export type FigureWords = {
@@ -93,10 +94,20 @@ const UP_TO: Record<Exclude<FigurePeriod, 'latest'>, string> = {
   'last-fiscal-year': 'Fiscal year to',
 }
 
-const SOURCE: Record<FigureSource, string> = {
+const SOURCE: Readonly<Record<string, string>> = {
   filings: 'Company filings',
   yahoo: 'Yahoo Finance',
   both: 'Company filings and Yahoo Finance',
+}
+/** Any other source comes with its name. */
+const sourceWords = (source: FigureSource): string => (typeof source === 'string' ? [source] : source).map((one) => (Object.hasOwn(SOURCE, one) ? SOURCE[one] : one)).join(' and ')
+
+const together = new Intl.ListFormat('en-GB', { type: 'conjunction' })
+/** "Figures from company filings and Yahoo Finance.": who says the figures of a page, from `sourcesOf`, by name, and one without a name last. Null when there is none. */
+export function figuresFrom(sources: readonly (string | null)[]): string | null {
+  const names = sources.flatMap((source) => (source === null ? [] : source === 'filings' ? 'company filings' : sourceWords(source))).sort((a, b) => a.localeCompare(b, 'en'))
+  const all = sources.includes(null) ? [...names, 'a source whose name is not available now'] : names
+  return all.length ? `Figures from ${together.format(all)}.` : null
 }
 
 /**
@@ -110,6 +121,6 @@ export function provenance(period: FigurePeriod, value: FigureValue): { when: st
   return {
     when: end && period !== 'latest' ? `${UP_TO[period]} ${end}` : price ? `Price of ${price}` : null,
     day: end ?? price,
-    who: value.source ? SOURCE[value.source] : null,
+    who: value.source ? sourceWords(value.source) : SOURCE_UNNAMED,
   }
 }

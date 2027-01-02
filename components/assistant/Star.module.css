@@ -1,0 +1,36 @@
+.star {
+  flex: none;
+  fill: currentColor;
+}
+
+.network {
+  display: block;
+  flex: none;
+  width: 100%;
+  height: 132px;
+  border-bottom: 1px solid var(--line-soft);
+  background: var(--surface-soft);
+}
+
+.network line {
+  stroke: var(--line);
+}
+
+.network line[data-lit] {
+  stroke: color-mix(in srgb, var(--accent) 45%, var(--surface-soft));
+}
+
+.network circle {
+  fill: var(--surface-soft);
+  stroke: color-mix(in srgb, var(--text-muted) 55%, var(--surface-soft));
+  stroke-width: 1.2;
+}
+
+.network .centre {
+  fill: var(--text);
+  stroke: none;
+}
+
+.network .lit {
+  fill: var(--surface);
+}

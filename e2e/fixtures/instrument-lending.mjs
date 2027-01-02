@@ -8,7 +8,7 @@ import { instrumentMarketsFixture } from './instrument-markets.mjs'
  * - `credit:qa-lending-one`     small firms alone, for two years: too short for a usual range, with a quarter missing, and as many banks on each side in the last one
  * - `credit:qa-lending-behind`  small firms without the newest quarter
  * - `credit:qa-lending-none`, `-old`, `-down`, `-broken`  no figures, a backend that does not know the line, one that fails, and an answer that is not the contract's
- * - `credit:qa-lending-late`, `-late-none`, `-late-down`  long after the page
+ * - `credit:qa-lending-late`, `-late-none`, `-late-down`  long after the page; `-late-1440`, or any number: held back until the test that asks for it lets it go (`/__qa/held` of the stub) or 7 seconds have passed
  */
 const LARGE = 'large-and-middle-market-firms', SMALL = 'small-firms', PERCENT = { kind: 'percent', currency: null }
 const CREDIT = 'Source: Board of Qa, survey of lending officers.'
@@ -50,11 +50,15 @@ const large = { borrowers: LARGE, points: lineOf(1, [-3.1, 0, 1.7]) }, small = {
 const short = quarters([2025, 1], [2026, 4]).map((date, index) => ({ date, value: [6, 3.5, -2, 9, 0, 4, -1.5, 0][index] })).filter(({ date }) => date !== '2026-01-01')
 const HELD = { '': [large, small], '-one': [{ borrowers: SMALL, points: short, holes: [{ from: '2025-10-01', to: '2026-04-01' }] }], '-behind': [large, { ...small, points: small.points.slice(0, -1) }], '-late': [large, small] }
 const WAYS = ['', '-one', '-behind', '-none', '-old', '-down', '-broken', '-late', '-late-none', '-late-down'], nameOf = (way) => `Qa${way.replaceAll('-', ' ')} company lending`
-const LATE = 2500
+const LATE = 2500, HELD_BACK = /^-late-\d+$/, HELD_MS = 7000
 
 /** What the backend answers on one of them, or null for an address that is not here. */
 export function instrumentLendingFixture(path, query = new URLSearchParams()) {
   const [, name = '', end] = path.match(/^\/v1\/instruments\/([^/]+)\/(study|related)$/) ?? [], id = decodeURIComponent(name), way = id.replace(/^credit:qa-lending/, '')
+  if (HELD_BACK.test(way)) {
+    const sent = instrumentLendingFixture(path.replace(/(-late)-\d+\//, '$1/'), query), waits = end === 'study' && query.get('line') === 'lending_standards'
+    return { status: sent.status, body: { ...sent.body, instrument: { ...sent.body.instrument, id, name: nameOf(way) } }, ...(waits ? { held: { ms: HELD_MS, then: 0 } } : {}) }
+  }
   if (way === id || !WAYS.includes(way)) return null
   const instrument = { id, kind: 'credit', name: nameOf(way) }, delayMs = way.startsWith('-late') ? LATE : 0
   if (end === 'related' || query.get('line') !== 'lending_standards') { const { status, body } = instrumentMarketsFixture(`/v1/instruments/credit:qa-bonds/${end}`, query); return { status, body: { ...body, instrument } } }

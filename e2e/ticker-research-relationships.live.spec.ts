@@ -1,4 +1,4 @@
-import { expect, test, type Page, type TestInfo } from '@playwright/test'
+import { expect, test, type Page, type TestInfo } from './fixtures/test'
 
 const runLiveTickerQa = process.env.RUN_TICKER_LIVE_QA === '1'
 
@@ -114,7 +114,7 @@ test.describe('Phase 3 relationship evidence', () => {
 
   test('fund and partial equity states stay compact and asset-aware', async ({ page }, testInfo) => {
     await page.setViewportSize({ width: 1440, height: 900 })
-    await page.goto('/stocks/QQQ/relationships')
+    await page.goto('/funds/QQQ#related-companies')
     // The map, the chapter's Being built block, or the retry state when the data
     // cannot be read — never internal wording.
     await expect(page.locator('[data-research-chapter="related-companies"]').or(page.getByRole('button', { name: 'Try again' }))).toBeVisible()

@@ -93,7 +93,7 @@
   margin: 0.5rem 0 0;
   color: var(--text);
   font-family: var(--font-mono);
-  font-size: clamp(1.5rem, 3vw, 2.25rem);
+  font-size: clamp(1.5rem, 3 * var(--page-width) / 100, 2.25rem);
   font-variant-numeric: tabular-nums;
   overflow-wrap: anywhere;
 }

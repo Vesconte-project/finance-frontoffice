@@ -110,7 +110,7 @@ export default function Cities({ first, stops, at, hour, walks }: { first: City;
         <Plate key={city.id} city={city.id} sky={skyOf(city.id)} className={styles.over} />
         <Words key={`words-${city.id}`} city={city} at={at} id={id} hour={hour} />
         {row ? (
-          <div className={styles.others} role="group" aria-label="City">
+          <div className={styles.others} role="group" data-one-of="" aria-label="City">
             {stops.map(({ id: next, name }) => (
               <button key={next} type="button" aria-pressed={next === chosen} onClick={() => void go(next)} onPointerEnter={() => reach(next)} onFocus={() => reach(next)}>{name}</button>
             ))}

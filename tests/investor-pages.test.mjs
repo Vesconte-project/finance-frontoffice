@@ -160,11 +160,10 @@ test('a company on the list has the line, last in Company facts', () => {
   assert.ok(draw(' edp.ls ').includes(LINE(pages['EDP.LS'])))
 })
 
-test('a company that is not on the list, and a fund, have no line', () => {
-  for (const html of [draw('QAS'), draw('SPY', { kind: 'fund' }), draw('AAPL', { kind: 'fund' })]) {
-    assert.doesNotMatch(html, /investor/i)
-    assert.deepEqual(labels(html), ['Type', 'Exchange', 'Sector', 'ISIN'])
-  }
+test('a company that is not on the list has no line', () => {
+  const html = draw('QAS')
+  assert.doesNotMatch(html, /investor/i)
+  assert.deepEqual(labels(html), ['Type', 'Exchange', 'Sector', 'ISIN'])
 })
 
 test('the line follows the type when nothing else is reported, and a page is sent no other company’s address', () => {
@@ -172,6 +171,14 @@ test('the line follows the type when nothing else is reported, and a page is sen
   assert.match(html, />Company facts</)
   assert.deepEqual(labels(html), ['Type', 'Investor relations'])
   for (const [symbol, address] of Object.entries(pages)) assert.equal(html.includes(address), symbol === 'AAPL', symbol)
+})
+
+test('the line under the description names who wrote it, by the name in the answer', () => {
+  const under = (fundamentals) => draw('QAS', { description: 'It makes things.', fundamentals: { aboutFetchedAt: '2026-10-30T23:55:00Z', holdings: [], sectorWeights: [], distributions: [], risk: [], ...fundamentals } }).match(/data-description-source="">(.*?)<\/p>/)?.[1]
+  assert.equal(under({ aboutSource: 'yahoo_finance' }), 'Source: Yahoo Finance · retrieved Oct 30, 2026')
+  assert.equal(under({ aboutSource: 'yahoo_finance', aboutSourceName: 'Yahoo Finance' }), 'Source: Yahoo Finance · retrieved Oct 30, 2026')
+  assert.equal(under({ aboutSource: 'another_source', aboutSourceName: 'Another source' }), 'Source: Another source · retrieved Oct 30, 2026')
+  assert.equal(under({ aboutSource: 'another_source', aboutSourceName: null }), undefined)
 })
 
 /* ---- The check run by hand ---- */

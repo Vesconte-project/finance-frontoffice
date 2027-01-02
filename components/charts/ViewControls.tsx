@@ -1,12 +1,13 @@
 'use client'
 
-import { Suspense, useId, useRef, useState } from 'react'
+import { Suspense, useId, useLayoutEffect, useRef, useState } from 'react'
 import Link from 'next/link'
 import { Check, ChevronDown } from 'lucide-react'
 import { usePathname, useSearchParams } from 'next/navigation'
 import { CurrencyFace, CurrencyList } from '@/components/stocks/DisplayCurrencySelect'
 import currency from '@/components/stocks/DisplayCurrencySelect.module.css'
 import Dialog from '@/components/ui/Dialog'
+import { useAddressTurn } from '@/hooks/useAddressTurn'
 import { useDisplayCurrencies, useDisplayCurrencyParam } from '@/hooks/useDisplayCurrency'
 import { offersChoice } from '@/lib/choice'
 import { formatInstrumentDate } from '@/lib/instruments/format'
@@ -65,9 +66,11 @@ function Controls({ views: given, places: kept, className }: { views: readonly V
   const asked = useDisplayCurrencyParam()
   const views = given.flatMap<View>((view) => (isCurrency(view) ? [view] : [withAsked(view, searchParams?.get(view.param))].filter(drawn)))
   const places = kept.filter(({ param }) => !views.some((view) => view.param === param))
-  // Which list is open: one choice's, or `all` for the phone's sheet.
-  const [open, setOpen] = useState<string | null>(null)
-  const opener = useRef<HTMLButtonElement | null>(null)
+  // Which list is open: one choice's, or `all` for the phone's sheet. It is of the page it was opened on, and of a choice that is there.
+  const [opened, setOpened] = useState<{ what: string; on: string | null } | null>(null)
+  const open = opened && opened.on === pathname && (opened.what === 'all' ? views.length > 1 : views.some((view) => view.param === opened.what)) ? opened.what : null
+  const setOpen = (what: string | null) => setOpened(what === null ? null : { what, on: pathname })
+  const opener = useRef<HTMLButtonElement | null>(null), capsules = useRef<HTMLDivElement>(null)
   const titleId = useId(), groupId = useId()
 
   const money = views.find(isCurrency)
@@ -86,6 +89,7 @@ function Controls({ views: given, places: kept, className }: { views: readonly V
   const sheet = open === 'all'
   // One list closes on a choice; the sheet stays, since the reader may set two.
   const chosen = () => { if (!sheet) setOpen(null) }
+  const [, ask] = useAddressTurn(), choose = (param: View['param'], value: string | null) => ask((query) => withViewParam(`${pathname}${query}`, param, value))
   const show = (what: string, button: HTMLButtonElement) => {
     opener.current = button
     setOpen(what)
@@ -100,6 +104,14 @@ function Controls({ views: given, places: kept, className }: { views: readonly V
   // One capsule for all: the first choice, as on a page with one, then whatever the reader changed.
   const held = views.filter((view, index) => index === 0 || changed(view)).map(labelOf).join(', ')
 
+  // On a phone another choice puts one capsule in the place of the one that was there: it takes the focus from it, or the focus that a list gives back.
+  useLayoutEffect(() => {
+    const all = [...capsules.current?.querySelectorAll<HTMLButtonElement>(':scope > button') ?? []], gone = (one: Element | null) => one !== null && !one.getClientRects().length
+    const stands = all.find((one) => !gone(one)) ?? null, focused = all.find((one) => one === document.activeElement) ?? null
+    if (gone(opener.current)) opener.current = stands
+    if (gone(focused)) stands?.focus({ preventScroll: true })
+  }, [views.length])
+
   if (!views.length && !places.length) return null
   const list = (view: View) => (isCurrency(view) ? (
     <CurrencyList
@@ -111,6 +123,7 @@ function Controls({ views: given, places: kept, className }: { views: readonly V
       status={view.codes ? 'ready' : currencies.status === 'loading' ? 'loading' : available ? 'ready' : 'unavailable'}
       hrefFor={(code) => withViewParam(address, 'currency', code)}
       onChoose={chosen}
+      onAsk={(code) => choose('currency', code)}
     />
   ) : (
     <ul className={cn(currency.list, view.options.length > 6 && currency.grid)} aria-label={view.label}>
@@ -126,6 +139,7 @@ function Controls({ views: given, places: kept, className }: { views: readonly V
               className={currency.row}
               aria-current={current ? 'true' : undefined}
               onClick={chosen}
+              onNavigate={(event) => { event.preventDefault(); choose(view.param, option.value === viewDefault(view) ? null : option.value) }}
             >
               <span className={styles.option}>{option.label}</span>
               {current ? <Check className={currency.check} size={15} strokeWidth={1.5} aria-hidden="true" /> : null}
@@ -138,7 +152,7 @@ function Controls({ views: given, places: kept, className }: { views: readonly V
   const listed = views.filter((view) => sheet || view.param === open)
 
   return (
-    <div className={cn(styles.root, className)} data-view-controls={views.length}>
+    <div ref={capsules} className={cn(styles.root, className)} data-view-controls={views.length}>
       {views.map((view) => (
         <button
           key={view.param}

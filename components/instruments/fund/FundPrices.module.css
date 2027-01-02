@@ -1,0 +1,8 @@
+.tools {
+  display: flex;
+  gap: 8px;
+}
+
+.tools[aria-busy] {
+  opacity: 0.6;
+}

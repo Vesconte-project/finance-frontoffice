@@ -1,8 +1,9 @@
 import { mkdirSync } from 'node:fs'
 import { join } from 'node:path'
-import { expect, test, type Page } from '@playwright/test'
+import { expect, test, type Page } from './fixtures/test'
 import { fixtureId } from '../lib/model-lab/fixtures/random'
 import { streamed } from './fixtures/streaming'
+import { hydrated } from './fixtures/hydrated'
 
 /*
  * Run page polish (README free unit 7) on the round-3 board RunReport-Checks: a failed guard is
@@ -50,6 +51,19 @@ test('guards that block a keep are one inline warning above the tally, and only 
       await expect(warning.getByRole('link', { name: /^See the guards?$/ })).toHaveAttribute('href', /\?tab=checks(&[^#]*)?#check-/)
     }
   }
+  // The picture fills the warning's height, and the words stand clear of it.
+  const compact = page.locator('[data-report-checks] [data-prompt-panel][data-compact]')
+  await page.setViewportSize({ width: 640, height: 844 })
+  const { gap, short } = await compact.evaluate((panel) => {
+    const picture = panel.firstElementChild!.getBoundingClientRect()
+    return { gap: panel.lastElementChild!.getBoundingClientRect().left - picture.right, short: panel.clientHeight - picture.height }
+  })
+  expect(gap).toBeGreaterThanOrEqual(12)
+  expect(Math.abs(short)).toBeLessThanOrEqual(1)
+  // On a phone the picture goes, and the words keep their distance from the edge.
+  await page.setViewportSize({ width: 390, height: 844 })
+  await expect(compact.locator(':scope > :first-child')).toBeHidden()
+  expect(await compact.evaluate((panel) => panel.lastElementChild!.getBoundingClientRect().left - panel.getBoundingClientRect().left - panel.clientLeft)).toBe(12)
   // At least one state had a blocking guard, so the warning and its link were really checked.
   expect(blockedSomewhere).toBeGreaterThan(0)
 })
@@ -65,7 +79,7 @@ test('whole-page captures for the contact sheet (PLAYWRIGHT_CAPTURE=1)', async (
       const p = await context.newPage()
       await p.route('**/api/analytics/event', (route) => route.fulfill({ status: 204 }))
       await open(p, `role=${role};detail=audit`)
-      await p.waitForLoadState('networkidle').catch(() => undefined)
+      await hydrated(p)
       await p.screenshot({ path: join(out, `run-${role}-${scheme}-1440.png`), fullPage: true, animations: 'disabled' })
       await context.close()
     }

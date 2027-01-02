@@ -12,6 +12,9 @@ type Answers = readonly Promise<Answer<Said | null>>[]
 /** After who published them, the figures that are not as published: all of them, or which. */
 const oursOf = ({ figures, ours, ofDays }: IndicatorSources[number]) => (!ours.length ? null : ` · our calculation${ofDays ? ' from the daily prices' : ''}${ours.length < figures.length ? `: ${listed(ours)}` : ''}`)
 
+/** Who published some figures and which of them are worked out, a source to a line. For the foot of one block; a whole tab has `SourceLines`. */
+export const SourceWords = ({ sources }: { sources: IndicatorSources }) => sources.map((source) => <span key={source.words} className={styles.each}>{sources.length > 1 && source.figures.length ? `${listed(source.figures)} · ` : ''}{source.ours.length ? creditOf(source).replace(/\.$/, '') : creditOf(source)}{oursOf(source)}</span>)
+
 /**
  * The last line of a tab: who published its figures, each source once, whatever the blocks that use it, and which of them
  * the backend worked out. `children` says what the page itself subtracts.
@@ -29,7 +32,7 @@ function Lines({ answers, elsewhere = [], children }: { answers: Answers; elsewh
   if (!sources.length) return null
   return (
     <p className={styles.source}>
-      {sources.map((source) => <span key={source.words}>{sources.length > 1 ? `${listed(source.figures)} · ` : ''}{source.ours.length ? creditOf(source).replace(/\.$/, '') : creditOf(source)}{oursOf(source)}</span>)}
+      <SourceWords sources={sources} />
       {links.length ? <span>{links.map(({ label, href }, index) => <Fragment key={href}>{index ? ' · ' : null}<a href={href} target="_blank" rel="noreferrer">{label}</a></Fragment>)}</span> : null}
       {children ? <span>{children}</span> : null}
     </p>

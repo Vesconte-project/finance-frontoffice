@@ -212,6 +212,14 @@ test('a price of several tries says its sum, and a run that may not end in time 
   assert.equal(words.priceSum(read.readAsk(example('ask.forecast'), 'ask').price!), null)
 })
 
+test('a strong link opens: how often it lasts, without the number that nobody measured', () => {
+  const link = example('answer.link') as unknown as { trust: { statements: Record<string, unknown>[] } }
+  const a = read.readAnswer({ ...link, trust: { ...link.trust, statements: link.trust.statements.map((one) => ({ ...one, next: { state: 'measured', held_in_100: 89, held_when_nothing_in_100: null, stretches: 3581 } })) } }, 'answer')
+  const next = words.fiveNumbers(a.trust!.statements[0], a).numbers.find((one) => one.id === 'next')!
+  assert.deepEqual(next.value, { number: '89', unit: 'times in 100' })
+  assert.match(next.says, /kept its direction in the years after 89 times in 100\.$/)
+})
+
 test('a row that has no name of its own is a case, with its length', () => {
   assert.equal(words.rowsText(12, 'other'), '12 cases')
   assert.equal(words.rowLength({ row_length: '5 sessions' }), 'One case every 5 trading days')

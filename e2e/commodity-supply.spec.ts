@@ -1,4 +1,4 @@
-import { expect, test, type BrowserContext, type Page } from '@playwright/test'
+import { expect, test, type BrowserContext, type Page } from './fixtures/test'
 
 /** What the world makes, uses, stores and trades of a commodity (e2e/fixtures/instrument-commodity-supply.mjs). */
 
@@ -6,7 +6,7 @@ import { expect, test, type BrowserContext, type Page } from '@playwright/test'
 const chapter = (page: Page, id: string) => page.locator(`[data-research-chapter="${id}"]`).filter({ visible: true })
 const stocks = (page: Page) => page.getByRole('region', { name: 'Stocks at year end' })
 const supplyTab = (slug: string) => `/commodities/${slug}/supply-demand`, economyTab = (slug: string) => `/commodities/${slug}/economy`
-const CROPS = ['qa-maize', 'qa-berries', 'qa-fibre', 'qa-tubers', 'qa-husks', 'qa-chaff', 'qa-canes'], WITHOUT = ['qa-weeds', 'qa-seeds', 'qa-roots', 'qa-stalks', 'qa-stems']
+const CROPS = ['qa-maize', 'qa-berries', 'qa-fibre', 'qa-tubers', 'qa-husks', 'qa-chaff', 'qa-canes'], METALS = ['qa-nuggets', 'qa-flakes', 'qa-ingots'], ENERGY = ['qa-crude', 'qa-methane'], WITHOUT = ['qa-weeds', 'qa-seeds', 'qa-roots', 'qa-stalks', 'qa-stems']
 const WIDTHS = [1440, 1024, 768, 390, 320]
 /** Letters a fiftieth of their size further apart, because they are wider on some machines. */
 const wider = (context: BrowserContext) => context.addInitScript(() => {
@@ -42,9 +42,12 @@ for (const [tab, addressOf] of [['supply', supplyTab], ['economy', economyTab]] 
     const seen: string[] = []
     page.on('pageerror', (error) => seen.push(error.message))
     await wider(context)
-    for (const path of CROPS.map(addressOf)) {
+    for (const path of [...CROPS, ...METALS, ...ENERGY].map(addressOf)) {
       expect((await page.goto(path))!.status(), path).toBe(200)
       await expect(page.locator('[aria-busy="true"]'), path).toHaveCount(0)
+      // The longer names and amounts are those of the reserves.
+      const reserves = page.getByRole('radio', { name: /reserves$/i })
+      if (await reserves.count()) await reserves.click()
       for (const width of WIDTHS) {
         await page.setViewportSize({ width, height: 900 })
         // The charts are drawn again for the width they are given.
@@ -107,8 +110,8 @@ for (const width of [1440, 768, 390, 320]) {
       if (away.length) moved[path] = away
     }
     const waiting = [
-      ...['qa-maize-later', 'qa-fibre-later', 'qa-weeds-later', 'qa-maize-late', 'qa-berries-late', 'qa-fibre-late', 'qa-husks-late', 'qa-weeds-late', 'qa-stalks-late'].map((slug) => (page: Page) => economy(page, slug)),
-      ...['qa-husks-later', 'qa-seeds-late'].map((slug) => (page: Page) => supply(page, slug)),
+      ...['qa-maize-later', 'qa-fibre-later', 'qa-weeds-later', 'qa-maize-late', 'qa-berries-late', 'qa-fibre-late', 'qa-husks-late', 'qa-weeds-late', 'qa-stalks-late', 'qa-nuggets-late'].map((slug) => (page: Page) => economy(page, slug)),
+      ...['qa-husks-later', 'qa-seeds-late', 'qa-flakes-late'].map((slug) => (page: Page) => supply(page, slug)),
     ]
     // A few at once: the more there are, the longer each takes to show its place.
     await Promise.all(Array.from({ length: 4 }, async () => {
@@ -126,7 +129,7 @@ test('the four blocks have the figures of one crop year, and the rest of both ta
   await page.goto(supplyTab('qa-maize'))
   await expect(stocks(page)).toContainText('World20.3%usual 24.1%')
   await expect(stocks(page)).toContainText('World without China10.9%')
-  await expect(page.locator('[data-being-built]')).toHaveCount(2)
+  await expect(page.locator('[data-being-built]')).toHaveCount(1)
   for (const block of [stocks(page), chapter(page, 'producers'), chapter(page, 'balance')]) await expect(block).toContainText('rop year 2026/27, projection')
   const list = chapter(page, 'producers').getByRole('list', { name: 'Countries that produce the most Qa maize' })
   await expect(list.getByRole('listitem')).toHaveCount(8)
@@ -140,6 +143,51 @@ test('the four blocks have the figures of one crop year, and the rest of both ta
   await expect(trade.getByRole('listitem')).toHaveCount(9)
   await expect(trade.getByRole('listitem').first()).toContainText('US39.3% of world trade+81.0')
   await expect(page.getByText('Source: Qa Farm Office')).toHaveCount(1)
+})
+
+test('the weeks of the US are read by keyboard beside their usual range, and a week without a figure says so', async ({ page }) => {
+  await page.goto(supplyTab('qa-crude'))
+  const storage = page.getByRole('region', { name: 'Qa crude in storage' }), line = storage.getByRole('slider', { name: 'Qa crude in storage, US', exact: true }), weeks = storage.getByRole('slider', { name: /change by week/ })
+  await expect(storage).toContainText('US, million barrels, end of each week')
+  await expect(page.locator('[data-being-built]')).toHaveCount(2)
+  await line.focus()
+  await page.keyboard.press('End')
+  await expect(line).toHaveAttribute('aria-valuetext', /^Dec 25, 2026: .*Usual range \d+\.\d to \d+\.\d/)
+  await weeks.focus()
+  await page.keyboard.press('End')
+  await expect(weeks).toHaveAttribute('aria-valuetext', /^Week to Dec 25, 2026: /)
+  // Each press is read before the next one.
+  for (const day of ['Dec 18', 'Dec 11', 'Dec 4', 'Nov 27', 'Nov 20', 'Nov 13']) {
+    await page.keyboard.press('ArrowLeft')
+    await expect(weeks).toHaveAttribute('aria-valuetext', new RegExp(`^Week to ${day}, 2026: `))
+  }
+  await expect(weeks).toHaveAttribute('aria-valuetext', /^Week to Nov 13, 2026: .*Not known/)
+  await storage.getByRole('radio', { name: 'Strategic reserve' }).first().click()
+  await expect(storage).toContainText('Qa crude in the strategic reserve of the United States, end of the week.')
+  await expect(chapter(page, 'balance')).toContainText('US, million barrels a day, average of each week')
+})
+
+for (const width of [1440, 390, 320]) test(`the long lines come after the page and move nothing, and one that fails is asked for again, ${width} wide`, async ({ page }) => {
+  await page.setViewportSize({ width, height: 900 })
+  let go = () => {}, turn = 0
+  const held = new Promise<void>((done) => { go = done })
+  await page.route('**/national?part=stocks', async (route) => { turn += 1; await held; if (turn === 1) await route.fulfill({ status: 502, json: { error: 'backend_unavailable' } }); else await route.continue() })
+  await page.route('**/national?part=flows', async (route) => { await held; await route.continue() })
+  await page.goto(supplyTab('qa-crude'))
+  const storage = page.getByRole('region', { name: 'Qa crude in storage' }), heights = () => page.evaluate(() => [...document.querySelectorAll<HTMLElement>('[data-series-chart], [data-research-chapter]')].filter((one) => one.offsetParent).map((one) => Math.round(one.getBoundingClientRect().height)))
+  await expect(storage.getByRole('status', { name: 'Loading the weeks and months' })).toBeVisible()
+  await expect(storage).toContainText('410.2')
+  await page.evaluate(() => document.fonts.ready)
+  await page.waitForTimeout(300)
+  const before = await heights()
+  go()
+  await expect(storage.getByText('This chart didn’t load')).toBeVisible()
+  await expect(chapter(page, 'balance').getByRole('slider')).toBeVisible()
+  expect(await heights()).toEqual(before)
+  await storage.getByRole('button', { name: 'Try again' }).click()
+  await expect(storage.getByRole('slider', { name: 'Qa crude in storage, US', exact: true })).toBeVisible()
+  await page.waitForTimeout(300)
+  expect(await heights()).toEqual(before)
 })
 
 test('a phone shows every row of both lists without a press', async ({ page }) => {
@@ -180,6 +228,54 @@ test('the usual level stands at its own height, and the end of the line is seen 
   await expect(stocks(page).getByRole('listitem').filter({ hasText: /^World$/ })).toHaveCount(1)
 })
 
+for (const [size, viewport] of [['wide', { width: 1440, height: 900 }], ['a phone', { width: 390, height: 844 }]] as const) {
+  test(`a metal shows who mines it and who has reserves, one at a time and by keyboard, ${size}`, async ({ page }) => {
+    await page.setViewportSize(viewport)
+    await page.goto(supplyTab('qa-nuggets'))
+    const block = chapter(page, 'producers'), production = block.getByRole('radio', { name: 'Production' }), reserves = block.getByRole('radio', { name: 'Reserves' })
+    await expect(block).toContainText('Share of world mine production, 2025, estimate')
+    await expect(block).toContainText('World total: 4,200 tonnes, rounded by the source.')
+    const made = block.getByRole('list', { name: 'Countries that produce the most Qa nuggets' }).getByRole('listitem')
+    // A phone opens on five rows and the rest, as every long list does.
+    if (viewport.width < 768) await block.getByRole('button', { name: 'Show all 8' }).click()
+    await expect(made).toHaveCount(9)
+    for (const row of await made.all()) await expect(row).toBeVisible()
+    await expect(made.nth(7)).toContainText('USWithheld')
+    await expect(made.last()).toContainText('Rest of the worldabout 1,010 tonnesabout 24%')
+    await expect(block.getByRole('slider')).toHaveAttribute('aria-valuetext', 'Australia: Mine production 900 tonnes')
+    // The choice stays under the finger that made it.
+    await production.focus()
+    const top = (await production.boundingBox())!.y
+    await page.keyboard.press('ArrowRight')
+    await expect(reserves).toBeFocused()
+    await expect(reserves).toBeChecked()
+    await expect(block).toContainText('Share of world reserves, latest')
+    await expect(block.getByRole('list', { name: 'Countries with the largest Qa nuggets reserves' }).getByRole('listitem').first()).toContainText('Australia21,000 tonnes29.6%')
+    await expect(block.getByRole('slider', { name: 'Qa nuggets reserves by country, on a map' })).toHaveAttribute('aria-valuetext', 'Australia: Reserves 21,000 tonnes')
+    expect(Math.abs((await reserves.boundingBox())!.y - top)).toBeLessThanOrEqual(1)
+    // What the source does not have waits as before.
+    await expect(page.locator('[data-being-built]')).toHaveCount(3)
+    await expect(page.getByText('Not known')).toHaveCount(0)
+    await expect(page.getByText('Shares and the rest of the world: our calculation.')).toBeVisible()
+  })
+
+  test(`reserves of a group of metals say so over the figures, ${size}`, async ({ page }) => {
+    await page.setViewportSize(viewport)
+    await page.goto(supplyTab('qa-flakes'))
+    const block = chapter(page, 'producers')
+    await expect(block.getByRole('listitem').last()).toContainText('Rest of the worldToo small to tell')
+    const choice = block.getByRole('radio', { name: 'Group reserves' }), top = (await choice.boundingBox())!.y
+    await choice.click()
+    await expect(block).toContainText('Qa-group metals together, kilograms, latest')
+    const rows = block.getByRole('list', { name: 'Countries with the largest reserves, qa-group metals together' }).getByRole('listitem')
+    await expect(rows.first()).toContainText('South Africa63,000,000')
+    await expect(rows.nth(1)).toContainText('RussiaEstimate12,000,000')
+    await expect(rows.nth(4)).toContainText('USOnly a lower limit')
+    await expect(block).toContainText('World total: only a lower limit.')
+    expect(Math.abs((await choice.boundingBox())!.y - top)).toBeLessThanOrEqual(1)
+  })
+}
+
 test('a year with stocks under zero has no column, stops the line and says why', async ({ page }) => {
   await page.goto(supplyTab('qa-canes'))
   // Twenty years, a hole, two years, and two that are not over.
@@ -193,7 +289,7 @@ test('a year with stocks under zero has no column, stops the line and says why',
 test('without supply, whatever the reason, both tabs are as they were', async ({ page }) => {
   for (const slug of WITHOUT) {
     await page.goto(supplyTab(slug))
-    await expect(page.locator('[data-being-built]'), slug).toHaveCount(5)
+    await expect(page.locator('[data-being-built]'), slug).toHaveCount(4)
     await expect(page.getByText(/Farm Office|didn’t load/), slug).toHaveCount(0)
     await page.goto(economyTab(slug))
     await expect(chapter(page, 'net-exports').locator('[data-being-built]'), slug).toHaveCount(1)

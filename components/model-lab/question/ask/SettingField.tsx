@@ -2,6 +2,7 @@
 
 import { useId, useState } from 'react'
 import { ChoiceControl } from '@/components/instruments/Choice'
+import { BareSelect } from '@/components/ui/Select'
 import { isTries, LENGTH_UNITS, lengthLike, lengthParts, numbersIn, setMoves, settingOptions, valueKey, valuesOf, withValue, type LengthUnit } from '@/lib/model-lab/question/find'
 import type { Move, Setting } from '@/lib/model-lab/question/types'
 import { ASK } from '@/lib/model-lab/question/words'
@@ -32,9 +33,9 @@ function LengthField({ setting, onMove }: Props) {
     <form className={styles.length} onSubmit={(event) => { event.preventDefault(); if (whole !== null) { onMove(setMoves(setting, lengthLike(whole, unit, setting))); setN('') } }}>
       <label htmlFor={id}>{ASK.otherLength}</label>
       <input id={id} className={styles.input} inputMode="numeric" size={4} maxLength={5} value={n} onChange={(event) => setN(event.target.value)} />
-      <select className={styles.input} aria-label={`${ASK.otherLength}, unit`} value={unit} onChange={(event) => setUnit(event.target.value as LengthUnit)}>
+      <BareSelect className={styles.input} aria-label={`${ASK.otherLength}, unit`} value={unit} onChange={(event) => setUnit(event.target.value as LengthUnit)}>
         {LENGTH_UNITS.map((one) => <option key={one} value={one}>{one}</option>)}
-      </select>
+      </BareSelect>
       <button type="submit" className={styles.quiet} aria-disabled={whole === null || undefined}>{ASK.set}</button>
     </form>
   )

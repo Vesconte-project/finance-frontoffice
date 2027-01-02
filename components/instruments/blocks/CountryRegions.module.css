@@ -1,0 +1,171 @@
+.regions {
+  display: grid;
+  gap: 1rem;
+  min-width: 0;
+}
+
+.regions > *,
+.pair > * {
+  min-width: 0;
+}
+
+.pair {
+  display: grid;
+  gap: 1.25rem 2.5rem;
+}
+
+@container instrument-page (width >= 60rem) {
+  .pair {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+/* The country over its regions, where its number would leave no room for theirs on one scale. */
+.listed {
+  display: grid;
+  grid-template-rows: auto 1fr;
+  gap: 0.5rem;
+}
+
+.whole {
+  margin: 0;
+  color: var(--text-body);
+  font-size: 0.8125rem;
+}
+
+.whole strong {
+  color: var(--text);
+  font-family: var(--font-mono), monospace;
+  font-weight: 500;
+}
+
+/* What the map shows of the chosen one, where the list is further down; beside it, the list says it. */
+.chosen {
+  display: flex;
+  gap: 0.75rem;
+  justify-content: center;
+  margin: 0.75rem 0 0;
+  font-size: 0.875rem;
+  text-align: center;
+}
+
+.chosen span {
+  font-variant-numeric: tabular-nums;
+}
+
+/* The chosen place with what its figure is made of. One without figures keeps the room of the others. */
+.told {
+  min-height: 12.5rem;
+  margin-top: 1rem;
+  padding-top: 0.75rem;
+  border-top: 1px solid var(--line-soft);
+}
+
+.told > p {
+  display: flex;
+  gap: 0.75rem;
+  justify-content: space-between;
+  margin: 0;
+  font-size: 0.875rem;
+}
+
+.told > p span,
+.told dd {
+  font-variant-numeric: tabular-nums;
+}
+
+.told dl {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.625rem 1rem;
+  margin: 0.625rem 0 0;
+}
+
+.told dt {
+  color: var(--text-small);
+  font-size: 0.75rem;
+}
+
+.told dd {
+  margin: 0;
+  overflow-wrap: anywhere;
+  color: var(--text);
+  font-size: 0.875rem;
+}
+
+/* The five on one line, or on two beside the list. */
+@media (min-width: 768px) {
+  .told {
+    min-height: 6.5rem;
+  }
+
+  .told dl {
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+  }
+}
+
+@container instrument-page (width >= 60rem) {
+  .told {
+    min-height: 9.5rem;
+  }
+
+  .told dl {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+
+@container instrument-page (width >= 80rem) {
+  .told {
+    min-height: 6.5rem;
+  }
+
+  .told dl {
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+  }
+}
+
+.search {
+  display: grid;
+  gap: 0.25rem;
+}
+
+.search p {
+  min-height: 1.125rem;
+  margin: 0;
+  color: var(--text-small);
+  font-size: 0.75rem;
+}
+
+.listed[data-searched] {
+  align-content: start;
+}
+
+.busy {
+  transition: opacity 160ms;
+}
+
+.busy[aria-busy='true'] {
+  opacity: 0.6;
+}
+
+@container instrument-page (width >= 60rem) {
+  .chosen {
+    display: none;
+  }
+}
+
+/* A region without figures keeps the room of one with a line. */
+.line {
+  min-height: 20rem;
+}
+
+/* Each on a line of its own, at the foot of a block. */
+.foot {
+  display: block;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .busy {
+    transition: none;
+  }
+}

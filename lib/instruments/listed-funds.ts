@@ -1,32 +1,19 @@
 import 'server-only'
 import { after } from 'next/server'
-import { BackendDataError, fetchBackendJson } from '../backend'
-import { currencyCode } from './currency-code'
+import { BackendDataError } from '../backend'
+import { forgetSearchList, readSearchList } from '../search/list'
 import type { InstrumentKind } from './kinds'
+import type { Listed, ListedFund, ListedInstrument } from './listed-rows'
+
+export type { ListedFund, ListedInstrument } from './listed-rows'
 
 /**
  * What the search list says of every instrument but companies. Which tickers are funds, for the address that funds and companies share. Every company page asks
- * before its band is drawn, so the answer stays in this server's memory: the public search list, read
- * once an hour, of which the companies are not kept. A list past its hour is still used while the next
+ * before its band is drawn, so the answer stays in this server's memory: the list of the search
+ * (`lib/search/list.ts`), asked for once an hour. A list past its hour is still used while the next
  * one is read. No page waits long for a server's first read: it goes on without the page, which is then
  * the company's, and serves the next one. After a read that failed nobody waits again for a while.
  */
-export type ListedFund = {
-  symbol: string
-  name: string
-  /** What it is, in the registry's words: "ETF", "Country fund". */
-  line: string | null
-  /** The currency it trades in. */
-  currency: string | null
-}
-
-/** What the list says of an instrument that is no listing: a country, a currency, a central bank. */
-export type ListedInstrument = { name: string; code: string | null; line: string | null }
-
-type Funds = ReadonlyMap<string, ListedFund>
-/** The funds by ticker, and every instrument that is no listing by its id (`central-bank:norges-bank`). */
-type Listed = { funds: Funds; others: ReadonlyMap<string, ListedInstrument> }
-
 const FRESH_MS = 60 * 60_000
 /** A company page never waits longer than this for a server's first read of the list. */
 const WAIT_MS = 1_500
@@ -48,37 +35,13 @@ export type FundPart = 'list' | 'spread' | 'moves' | 'payouts'
 export type FundRead = 'exposure' | 'income'
 const seen = new Map<string, { has: boolean; at: number }>()
 
-const word = (value: unknown) => (typeof value === 'string' && value.trim() ? value.trim() : null)
-
-/** The funds of the search list. Throws when the answer is not one. */
-export function fundsOf(payload: unknown): Funds {
-  const items = (payload as { items?: unknown } | null)?.items
-  if (!Array.isArray(items)) throw new Error('The search list has no items')
-  const funds = new Map<string, ListedFund>()
-  for (const item of items as Record<string, unknown>[]) {
-    const symbol = word(item?.id)?.toUpperCase()
-    if (item?.kind !== 'fund' || !symbol || symbol.includes(':')) continue
-    funds.set(symbol, { symbol, name: word(item.name) ?? symbol, line: word(item.line), currency: word(item.currency) })
-  }
-  return funds
-}
-
-/** The instruments of the search list that are no listing, so that one without figures still has its page. */
-export function othersOf(payload: unknown): ReadonlyMap<string, ListedInstrument> {
-  const items = (payload as { items?: unknown } | null)?.items
-  return new Map((Array.isArray(items) ? items as Record<string, unknown>[] : []).flatMap((item) => {
-    const id = word(item?.id), name = word(item?.name)
-    return id?.includes(':') && id === `${item.kind}:${item.slug}` && name ? [[id, { name, code: word(item.code) ?? currencyCode(item), line: word(item.line) }] as const] : []
-  }))
-}
-
 /** One reader's limit or session says nothing about the list: the others may still read it. */
 const ownRefusal = (error: unknown) => error instanceof BackendDataError && [401, 403, 429].includes(error.status ?? 0)
 
 async function read(): Promise<Listed> {
   try {
-    const payload = await fetchBackendJson<unknown>('/v1/instruments/index', { context: 'backend.instruments.funds', timeoutMs: READ_MS })
-    held = { funds: fundsOf(payload), others: othersOf(payload), at: Date.now() }
+    const { funds, others } = await readSearchList({ context: 'backend.instruments.funds', timeoutMs: READ_MS })
+    held = { funds, others, at: Date.now() }
     return held
   } catch (error) {
     if (!ownRefusal(error)) pausedUntil = Date.now() + PAUSE_MS
@@ -150,6 +113,15 @@ export async function surelyListed(id: string, options: { hold?: Hold } = {}): P
   return list.others.get(id) ?? null
 }
 
+/** The same of a fund, by its ticker. */
+export async function surelyFund(symbol: string, options: { hold?: Hold } = {}): Promise<ListedFund | null> {
+  const found = held && await listedFund(symbol, options)
+  if (found || (held && Date.now() - held.at <= NOTHING_MS)) return found
+  const shared = reading !== null
+  const list = await readOnce().catch((error) => { if (shared && ownRefusal(error)) return read(); throw error })
+  return list.funds.get(symbol.toUpperCase()) ?? null
+}
+
 /** What was seen, undefined when nobody has asked lately. */
 function lately(key: string, nothingMs: number): boolean | undefined {
   const last = seen.get(key)
@@ -178,4 +150,5 @@ export function forgetListedFunds() {
   reading = null
   pausedUntil = 0
   seen.clear()
+  forgetSearchList()
 }

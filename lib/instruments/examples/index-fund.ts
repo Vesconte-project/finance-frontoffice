@@ -17,7 +17,7 @@ import { inMoney } from './reader-money'
 import { besideMarket, MARKETS, marketIn, REGION_PRICES } from './markets'
 import { dailySeries, LAST_DAY, seeded, weeklySeries, withPayouts } from './seed'
 import { FUND } from './shell'
-import { allot, round, sum } from './sums'
+import { placeOn, allot, round, sum } from './sums'
 import { dollarChoice } from '../view-choices'
 import type { TabChoices } from '../../view-params'
 
@@ -41,7 +41,7 @@ const { payouts: PAYOUTS, reinvested: WITH_DIVIDENDS } = withPayouts(US_PRICE, 1
 
 /* ---------- Overview ---------- */
 
-const at = (points: readonly SeriesPoint[], date: string) => points.find((point) => point.date === date)!.value
+const at = (points: readonly SeriesPoint[], date: string) => points[placeOn(points, date)].value
 const between = (points: readonly SeriesPoint[], from: string, to: string) => (at(points, to) / at(points, from) - 1) * 100
 const pairs = STOPS.flatMap((from, index) => STOPS.slice(index + 1).map((to) => ({ from, to })))
 const gainOf = (code: string, weight: number, from: Stop, to: Stop) => (weight * returnBetween(code, from, to)) / 100
@@ -122,7 +122,7 @@ const BESIDE_RANGES = [{ key: '1Y', months: 12, step: 3 }, { key: '5Y', months: 
 const beside = (currency: string): CompareSeries[] => REGIONS.map(({ key, label, href, points }) => ({
   key, label, href,
   byRange: Object.fromEntries(BESIDE_RANGES.map((range) => {
-    const shown = inCurrency(points.filter((point) => point.date >= daysBefore(range.months)), currency)
+    const shown = inCurrency(points.slice(placeOn(points, daysBefore(range.months))), currency)
     return [range.key, shown.filter((_, index) => index === 0 || (shown.length - 1 - index) % range.step === 0).map((point) => ({ date: point.date, value: round((point.value / shown[0].value - 1) * 100) }))]
   })),
 }))
@@ -311,7 +311,10 @@ const PRICED_NOW = 21.9
 const PROFITS = dailySeries('1993-01-29', { seed: 2203, noise: 0.012, memory: 0.996, decimals: 4, through: [['1993-01-29', 3], ['1996-01-02', 3.9], ['2000-09-01', 6.2], ['2002-02-01', 4.8], ['2004-06-01', 6.8], ['2007-10-01', 10.4], ['2009-04-01', 5.7], ['2011-06-01', 9.9], ['2014-10-01', 12.5], ['2016-03-01', 11.9], ['2018-10-01', 17.1], ['2019-12-31', 17.9], ['2020-06-01', 13.2], ['2021-12-31', 22.4], ['2023-02-01', 22.1], ['2024-12-31', 27], ['2025-12-18', 29.2], [LAST_DAY, 32.2]] })
 const LAST_PROFIT = latest(PROFITS).value, profitOf = new Map(PROFITS.map(({ date, value }) => [date, (value / LAST_PROFIT) * (latest(US_PRICE).value / PRICED_NOW)]))
 const PRICED = DAYS.map(({ date, value }) => ({ date, value: round(value / profitOf.get(date)!, 1) }))
-const PROFIT_GROWTH = DAYS.filter((point, index) => (DAYS.length - 1 - index) % 5 === 0 && point.date >= '1995').map(({ date }) => ({ date, value: round((profitOf.get(date)! / profitOf.get(US_PRICE.find((point) => point.date >= daysBefore(12, date))!.date)! - 1) * 100, 1) }))
+const PROFIT_GROWTH = DAYS.filter((point, index) => (DAYS.length - 1 - index) % 5 === 0 && point.date >= '1995').map(({ date }) => {
+  const before = daysBefore(12, date)
+  return { date, value: round((profitOf.get(date)! / profitOf.get(US_PRICE[placeOn(US_PRICE, before)].date)! - 1) * 100, 1) }
+})
 /** Members above their average price of 200 days, percent, by week: most of them when the index stands above its own. */
 const ABOVE = (() => {
   const random = seeded(2207)

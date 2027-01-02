@@ -79,7 +79,7 @@ type FrameProps = Readonly<{
 /**
  * The site's Dialog, made safe to open from inside any row: it stands in the page's body, so no style
  * of the row reaches it and a row that moves (a phone turned on its side) does not take it out of the
- * browser's top layer. It is left out of session recordings and gives way to an identity check.
+ * browser's top layer. It is left out of click capture and gives way to an identity check.
  * It is drawn only after a press, so there is always a body to stand in.
  */
 function Frame({ sheet, attempt, labelledBy, describedBy, initialFocusRef, returnFocusRef, name, children }: FrameProps) {
@@ -105,7 +105,7 @@ function Frame({ sheet, attempt, labelledBy, describedBy, initialFocusRef, retur
       describedBy={describedBy}
       initialFocusRef={initialFocusRef}
       returnFocusRef={aside ? undefined : returnFocusRef}
-      className={cn(styles.dialog, 'analytics-ignore ph-no-capture')}
+      className={cn(styles.dialog, 'analytics-ignore')}
     >
       <div data-account-dialog={name}>
         {children}
@@ -120,7 +120,7 @@ type FormSheetProps = Omit<FrameProps, 'labelledBy' | 'describedBy'> & Readonly<
   /** What the form is about, in the reader's own words: the address, the provider. */
   subject?: ReactNode
   /** What the reader must know before they answer. It is the dialog's own words, so it is read with the title. */
-  lead?: string
+  lead?: ReactNode
   /** Drawn before the title: the two-step mark of an added email. */
   mark?: ReactNode
   /** A dialog with more to read than to fill in starts at its title: a phone scrolls to whatever has the focus. */
@@ -255,13 +255,15 @@ type ConfirmProps = Readonly<{
   act: () => Promise<ActionResult>
   /** Announced once it went through. */
   said: string
+  /** Said after the state's own sentence. */
+  more?: ReactNode
   /** What it was about, for `JustSaved`. */
   saved?: SavedAbout
   failedText?: string
 }>
 
 /** The question before an act that closes a way in. The safe answer has the focus. */
-export function ConfirmSheet({ sheet, state, params, returnFocusRef, act, said, saved, failedText }: ConfirmProps) {
+export function ConfirmSheet({ sheet, state, params, returnFocusRef, act, said, more, saved, failedText }: ConfirmProps) {
   const id = useId()
   const copy = stateCopy(state, params)
   const action = useSheetAction(sheet)
@@ -284,7 +286,7 @@ export function ConfirmSheet({ sheet, state, params, returnFocusRef, act, said, 
         section={copy.section}
         title={copy.title}
         titleId={`${id}-title`}
-        description={copy.description}
+        description={more ? <>{copy.description} {more}</> : copy.description}
         descriptionId={`${id}-line`}
         actions={
           <div className={styles.answers}>

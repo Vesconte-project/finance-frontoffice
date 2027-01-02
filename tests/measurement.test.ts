@@ -13,7 +13,6 @@ test('browser measurement is off until readers can choose', () => {
   assert.match(tracker, /export function trackEvent\([^)]*\): void \{\n  if \(!BROWSER_MEASUREMENT \|\| /)
   assert.match(tracker, /if \(!BROWSER_MEASUREMENT\) \{\n    forgetMeasurement\(window\.localStorage\)\n    return\n  \}/)
   assert.match(read('app/layout.tsx'), /\{BROWSER_MEASUREMENT \? <AnalyticsProvider \/> : null\}/)
-  assert.match(read('app/layout.tsx'), /\{BROWSER_MEASUREMENT \? <OptionalSessionReplay \/> : null\}/)
   assert.match(read('app/api/analytics/event/route.ts'), /if \(!BROWSER_MEASUREMENT\) return new NextResponse\(null, \{ status: 410/)
 })
 
@@ -23,11 +22,10 @@ test('ids from earlier visits are cleared', () => {
   assert.deepEqual([...kept.keys()], ['atlas_notebook_v1'])
 })
 
-test('the only outside analytics code is the session recorder behind the same switch', () => {
+test('no outside analytics code is in the site', () => {
   const files = ['app', 'components', 'hooks', 'lib'].flatMap((root) => readdirSync(root, { recursive: true, encoding: 'utf8' }).map((path) => join(root, path)))
     .filter((path) => /\.tsx?$/.test(path)).concat('instrumentation-client.ts')
-  assert.deepEqual(files.filter((path) => /posthog|gtag\(|googletagmanager|@vercel\/(analytics|speed-insights)|plausible\.io/i.test(read(path))), ['components/analytics/OptionalSessionReplay.tsx'])
-  assert.equal(files.filter((path) => /OptionalSessionReplay/.test(read(path)) && !path.endsWith('OptionalSessionReplay.tsx')).join(), 'app/layout.tsx')
+  assert.deepEqual(files.filter((path) => /posthog|gtag\(|googletagmanager|@vercel\/(analytics|speed-insights)|plausible\.io/i.test(read(path))), [])
 })
 
 test('what a reader types and who they are never become an event', () => {

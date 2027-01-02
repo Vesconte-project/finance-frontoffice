@@ -1,6 +1,7 @@
 import 'server-only'
 import type { AccountPlanModel } from './account/model'
 import { accountPlanModel } from './account/plan-model'
+import { assistantReleased } from './assistant/released'
 import { featureState } from './feature-access'
 import { labContext } from './model-lab/context'
 import { platformAccess, type PlatformAccess } from './platform-server'
@@ -22,8 +23,8 @@ export async function loadAccountPlan(): Promise<AccountPlan> {
     return { ok: false }
   }
   // Without the right there is nothing to run, so the page does not wait for the Lab.
-  const labRuns = featureState(access, 'research.ai') === 'open' && await labCanRun()
-  return { ok: true, plan: accountPlanModel(access, { labRuns }) }
+  const [labRuns, assistant] = await Promise.all([featureState(access, 'research.ai') === 'open' && labCanRun(), assistantReleased()])
+  return { ok: true, plan: accountPlanModel(access, { labRuns, assistant }) }
 }
 
 /** The Lab's own word on this account: whether it has a balance to run with. */

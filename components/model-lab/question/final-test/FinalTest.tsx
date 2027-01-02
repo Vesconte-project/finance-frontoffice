@@ -141,7 +141,7 @@ export default function FinalTest({ answer, coins }: FinalTestProps) {
 
   const short = coins && price && coins.remaining < price.amount
   const button = (label: string, quiet = false) => price ? (
-    <button type="button" onClick={() => void start()} aria-disabled={busy || undefined} aria-busy={busy || undefined} className={cn(buttonClass({ variant: quiet ? 'secondary' : 'primary' }), 'min-h-11 aria-disabled:opacity-60')} data-final-test-run="">
+    <button type="button" data-in-person="" onClick={() => void start()} aria-disabled={busy || undefined} aria-busy={busy || undefined} className={cn(buttonClass({ variant: quiet ? 'secondary' : 'primary' }), 'min-h-11 aria-disabled:opacity-60')} data-final-test-run="">
       {label} · {priceText(price)}
     </button>
   ) : null
@@ -173,7 +173,7 @@ export default function FinalTest({ answer, coins }: FinalTestProps) {
               {run?.queue ? (run.queue.before === 0 ? RUN_TEXT.nextSays : `${count(run.queue.before)} ${run.queue.before === 1 ? 'run' : 'runs'} before it.`) : run?.stages[run.current_stage]?.detail ? `${run.stages[run.current_stage].detail}.` : 'You can leave this page. It goes on.'}
             </p>
           </div>
-          <button type="button" onClick={() => void stop()} aria-disabled={busy || undefined} className={cn(buttonClass({ variant: 'secondary' }), 'min-h-11')}>Stop it</button>
+          <button type="button" data-in-person="" onClick={() => void stop()} aria-disabled={busy || undefined} className={cn(buttonClass({ variant: 'secondary' }), 'min-h-11')}>Stop it</button>
         </div>
       ) : null}
       {test.state === 'failed' || test.state === 'stopped' ? (

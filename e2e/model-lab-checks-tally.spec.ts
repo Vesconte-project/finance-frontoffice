@@ -1,5 +1,7 @@
-import { expect, test, type Page } from '@playwright/test'
+import { expect, test, type Page } from './fixtures/test'
+import { serveSearch } from './fixtures/search'
 import { fixtureId } from '../lib/model-lab/fixtures/random'
+import { runTitle } from './fixtures/run-day'
 import { streamed } from './fixtures/streaming'
 import { pageLength } from './fixtures/page-length'
 
@@ -18,7 +20,7 @@ const SET = `/lab/runs/${fixtureId('results:set-1')}`
 const LINES = ['holdup', 'stress', 'luck', 'holdout', 'guards'] as const
 
 test.beforeEach(async ({ page }) => {
-  await page.route('**/api/tickers/index', (route) => route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ items: [] }) }))
+  await serveSearch(page, [])
   await page.route('**/api/analytics/event', (route) => route.fulfill({ status: 204 }))
 })
 
@@ -205,7 +207,8 @@ test('All evidence on Pro: luck is locked by plan, and each page names itself, f
   await expect(page.locator('[data-evidence-entry="calib"]')).toContainText('Beats base rate (locked)')
   await luck.getByRole('link').click()
   await expect(page).toHaveURL(/evidence=luck$/)
-  await expect(page).toHaveTitle(/^Could it be luck\? · [A-Z][a-z]{2} \d{1,2} run · Vesconte$/)
+  const title = await runTitle(page, page.url())
+  await expect(page).toHaveTitle(new RegExp(`^Could it be luck\\? · ${title} · Vesconte$`))
   // One block, headed by its own title, which takes focus on arrival; the plan's panel over its shape (C2-luck-locked).
   await expect(page.getByRole('heading', { name: 'Could it be luck?', exact: true })).toBeFocused()
   const locked = page.locator('[data-luck-locked]')
@@ -220,7 +223,7 @@ test('All evidence on Pro: luck is locked by plan, and each page names itself, f
   // "‹ All evidence" returns to the index with focus on the entry of the page left.
   await nav.getByRole('link', { name: '‹ All evidence' }).click()
   await expect(page).toHaveURL(/evidence=all#evidence-entry-luck$/)
-  await expect(page).toHaveTitle(/^All evidence · [A-Z][a-z]{2} \d{1,2} run · Vesconte$/)
+  await expect(page).toHaveTitle(new RegExp(`^All evidence · ${title} · Vesconte$`))
   await expect(page.locator('#evidence-entry-luck a')).toBeFocused()
   // Every entry, What drove it included, names what the run served, or Being built: never an empty status.
   for (const entry of await page.locator('[data-evidence-entry]').all()) await expect(entry.locator('a > span').nth(1)).not.toBeEmpty()
@@ -389,7 +392,7 @@ test('Back from an evidence page returns to the row, with focus on its link', as
     if (width < 768) await lineButton(page, 'guards').click()
     await page.locator('#check-snapshot_by_content_hash a').click()
     await expect(page).toHaveURL(/evidence=tested/)
-    await expect(page).toHaveTitle(/^What was tested · [A-Z][a-z]{2} \d{1,2} run · Vesconte$/)
+    await expect(page).toHaveTitle(new RegExp(`^What was tested · ${await runTitle(page, QUIET)} · Vesconte$`))
     await page.goBack()
     await expect(page).toHaveURL(/tab=checks#check-snapshot_by_content_hash$/)
     await expect(page.locator('#check-snapshot_by_content_hash a')).toBeFocused()
@@ -399,7 +402,7 @@ test('Back from an evidence page returns to the row, with focus on its link', as
 test('Placebo and leakage on a phone: each group behind one line that keeps its values, within 1700 px closed', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 })
   await open(page, `${QUIET}?tab=checks&evidence=leak`, 'role=investor;plan=internal;detail=audit')
-  await expect(page).toHaveTitle(/^Placebo and leakage · [A-Z][a-z]{2} \d{1,2} run · Vesconte$/)
+  await expect(page).toHaveTitle(new RegExp(`^Placebo and leakage · ${await runTitle(page, QUIET)} · Vesconte$`))
   await expect(page.getByRole('heading', { name: 'Placebo and leakage', exact: true })).toBeFocused()
   const lines = page.locator('[data-phone-line^="audit-"]')
   expect(await lines.count()).toBeGreaterThan(0)

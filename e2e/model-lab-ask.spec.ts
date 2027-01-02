@@ -1,4 +1,4 @@
-import { expect, test, type Page, type Request } from '@playwright/test'
+import { expect, test, type Page, type Request } from './fixtures/test'
 import { openQuestion, TEST } from './support/question'
 
 /* The page to ask (pictures 01, 02, 09, 11, 12, 14 and the states that were not drawn), on the examples of the contract. */

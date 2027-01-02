@@ -112,9 +112,8 @@ test('protection is still decided by isProtectedRoute, not by the matcher', () =
   assert.equal(guarded.length, 1, 'the only auth.protect() must be guarded by isProtectedRoute')
 })
 
-test('personal AI establishes verified session context, and usage events never read a session', () => {
+test('usage events never read a session', () => {
   const source = readProxySource()
-  assert.ok(matcherRoutes(source).includes('/api/ai-analyst(.*)'))
   assert.ok(!matcherRoutes(source).some((route) => route.startsWith('/api/analytics')))
 })
 

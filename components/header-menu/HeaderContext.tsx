@@ -10,8 +10,8 @@ import {
   type HeaderMenuTileData,
 } from '@/components/header-menu/header-menus'
 import { headerPlace, subscribeHeaderPlace } from '@/components/header-menu/header-place'
-import { allStockResearchItems, stockResearchKeyFromPath } from '@/components/stocks/stock-nav-config'
-import { useIndexedTicker } from '@/components/search/TickerSearchCombobox'
+import { isListing, readInstrumentPath, tabNameAt } from '@/lib/instruments/href'
+import { useListing } from '@/lib/search/use-listing'
 import { tickerEntityDisplayName } from '@/lib/ticker-search'
 import { tickerMark } from '@/lib/ticker-mark'
 import { useScrollRuntime } from '@/components/motion/ScrollRuntime'
@@ -27,18 +27,8 @@ const DESTINATIONS = [...HEADER_MENUS.flatMap((menu) => menu.tiles), ...ACCOUNT_
   .sort((a, b) => b.href.length - a.href.length)
 
 function placeFor(pathname: string, named: HeaderMenuTileData | null): Place | null {
-  const company = /^\/stocks\/([^/]+)/.exec(pathname)
-  if (company) {
-    let symbol = company[1]
-    try {
-      symbol = decodeURIComponent(symbol)
-    } catch {
-      // Keep the raw segment.
-    }
-    const key = stockResearchKeyFromPath(pathname)
-    const tab = allStockResearchItems.find((item) => item.key === key)?.label ?? 'Overview'
-    return { kind: 'company', symbol: symbol.toUpperCase(), tab }
-  }
+  const path = readInstrumentPath(pathname)
+  if (path && isListing(path.kind)) return { kind: 'company', symbol: path.slug, tab: tabNameAt(path) }
   const here = (item: { href: string }) => pathname === item.href || pathname.startsWith(`${item.href}/`)
   // A page behind a feature names itself: the menus written here do not carry it.
   const destination = named && here(named) ? named : DESTINATIONS.find(here)
@@ -116,7 +106,7 @@ function focusPageTop() {
 
 /**
  * Where the reader is, for the compact header once the page's own heading has
- * scrolled away: the company (its ticker as listed, its name, the tab) or the
+ * scrolled away: the company or the fund (its ticker as listed, its name, the tab) or the
  * header destination (its menu mark and name). A press returns to the top of
  * the page. Pages the header menus do not name show nothing.
  */
@@ -124,9 +114,13 @@ export default function HeaderContext() {
   const pathname = usePathname()
   const named = useSyncExternalStore(subscribeHeaderPlace, headerPlace, () => null)
   const place = useMemo(() => placeFor(pathname, named), [pathname, named])
-  const entry = useIndexedTicker(place?.kind === 'company' ? place.symbol : null)
   const { runtime, reducedMotion } = useScrollRuntime()
   const away = useHeadingAway(pathname)
+  // Asked for when the page's own heading has gone, never on every page opened. What was found stays on the way back up.
+  const symbol = place?.kind === 'company' ? place.symbol : null
+  const [wanted, setWanted] = useState<string | null>(null)
+  if (away && symbol && wanted !== symbol) setWanted(symbol)
+  const entry = useListing(symbol && wanted === symbol ? symbol : null)
   const backToTop = () => {
     runtime.scrollTo(0, { smooth: !reducedMotion })
     focusPageTop()

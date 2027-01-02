@@ -4,10 +4,11 @@ import { GET } from '../app/api/instruments/[id]/members/route'
 import { NOT_KNOWN, othersOf } from '../lib/instruments/charts-funds'
 import { formatInstrumentDate } from '../lib/instruments/format'
 import type { TreemapGroup } from '../lib/instruments/charts'
-import { AROUND, CLOSE_FROM, readIncome, readMembers, readMoves, readOverlap, readRelated, readRows, readStudy, readThrough, ROWS_FIRST } from '../lib/instruments/fund-reader'
-import { findFund, fundIncome, fundMap, fundMembers, fundMoves, fundOverlap, fundRelated, fundRows, fundStudy, moneyAsked } from '../lib/instruments/fund-source'
+import { AROUND, CLOSE_FROM, readChanges, readIncome, readMembers, readMoves, readOverlap, readRelated, readRows, readStudy, readThrough as readHistory, ROWS_FIRST } from '../lib/instruments/fund-reader'
+import { findFund, fundChanges, fundIncome, fundMap, fundMembers, fundMoves, fundOverlap, fundRelated, fundRows, fundStudy, fundThrough, moneyAsked } from '../lib/instruments/fund-source'
 import { AnswerError } from '../lib/instruments/contract'
-import { forgetListedFunds, fundsOf, listedFund } from '../lib/instruments/listed-funds'
+import { forgetListedFunds, listedFund } from '../lib/instruments/listed-funds'
+import { fundsOf } from '../lib/instruments/listed-rows'
 import { runsOf, timed } from '../lib/instruments/series'
 
 /** The page of a real fund: what the reader makes of the backend's answers, and which tickers get the page. */
@@ -16,9 +17,12 @@ type Json = Record<string, any> // eslint-disable-line @typescript-eslint/no-exp
 type Sent = { status: number; body: Json; headers?: Record<string, string> }
 // The answers the browser specs use too.
 const { instrumentFundFixture, instrumentFundRows } = require('../../e2e/fixtures/instrument-funds.mjs') as { instrumentFundFixture: (path: string, search?: URLSearchParams) => Sent | null; instrumentFundRows: () => Json[] } // eslint-disable-line @typescript-eslint/no-require-imports
+const { instrumentIndexFundsFixture } = require('../../e2e/fixtures/instrument-index-funds.mjs') as { instrumentIndexFundsFixture: (path: string, search?: URLSearchParams) => Sent | null } // eslint-disable-line @typescript-eslint/no-require-imports
 const { currenciesFixture } = require('../../e2e/fixtures/display-currency.mjs') as { currenciesFixture: () => Json } // eslint-disable-line @typescript-eslint/no-require-imports
 const TODAY = '2026-12-19'
 const sent = (id: string, end: string, search = ''): Json => structuredClone(instrumentFundFixture(`/v1/instruments/${id}/${end}`, new URLSearchParams(search))!.body)
+/** What a fund held: never null, as it is for an index without a list. */
+const readThrough = (answer: unknown, id: string) => readHistory(answer, id, TODAY)!
 const sum = (values: readonly number[]) => values.reduce((all, value) => all + value, 0)
 const close = (actual: number, expected: number, room: number, words: string) => assert.ok(Math.abs(actual - expected) <= room, `${words}: ${actual}, not ${expected}`)
 
@@ -156,10 +160,10 @@ test('what a fund owes is not followed, and is said', () => {
 
 test('what moves a fund: the figures of the answer, under the site’s names', () => {
   const answer = sent('QAFLC', 'exposure', 'currency=EUR'), { link, currency } = readMoves(answer, 'QAFLC')
-  assert.deepEqual(link!.factors.map((factor) => [factor.name, factor.code, factor.href]), [['Large US companies', 'SPY', '/stocks/SPY'], ['Long US government bonds', 'TLT', '/stocks/TLT'], ['Qa Neighbour 3 ETF', 'QAFXC', '/stocks/QAFXC']])
-  assert.deepEqual(link!.factors.map((factor) => Object.keys(factor.link)), [['1Y', '3Y', '10Y'], ['1Y', '3Y', '10Y'], ['1Y']])
+  assert.deepEqual(link!.factors.map((factor) => [factor.name, factor.code, factor.href]), [['Large US companies', 'SPY', '/funds/SPY'], ['Long US government bonds', 'TLT', '/funds/TLT'], ['Qa Neighbour 3 ETF', 'QAFXC', '/funds/QAFXC']])
+  assert.deepEqual(link!.factors.map((factor) => Object.keys(factor.windows)), [['1Y', '3Y', '10Y'], ['1Y', '3Y', '10Y'], ['1Y']])
   assert.equal(link!.basis, 'with payouts, in euros')
-  assert.deepEqual([link!.factors[1].link['3Y'], link!.factors[1].weeks.other], [answer.others[1].windows[1].link, answer.others[1].weeks.other])
+  assert.deepEqual(link!.factors[1].windows['3Y'].link, answer.others[1].windows[1].link)
   assert.deepEqual(currency!.views.map((view) => view.key), ['EUR', 'GBP', 'JPY'])
   assert.deepEqual(currency!.series, [{ key: 'own', name: 'In US dollars' }, { key: 'rate', name: 'Exchange rate' }])
   const last = currency!.views[0].columns.at(-1)!, year = answer.effects[0].years.at(-1)
@@ -203,8 +207,7 @@ test('a year that cannot be measured leaves the note of the open one, and a year
 
 test('answers on moves and payouts that are not the contract’s are refused', () => {
   const broken = (end: string, read: (payload: unknown, symbol: string) => unknown, change: (answer: Json) => void) => { const answer = sent('QAFLC', end); change(answer); assert.throws(() => read(answer, 'QAFLC'), AnswerError) }
-  broken('exposure', readMoves, (answer) => { answer.others[0].weeks.own.pop() })
-  broken('exposure', readMoves, (answer) => { answer.others[0].windows[0].link.rows = 9999 })
+  broken('exposure', readMoves, (answer) => { answer.others[0].windows[0].worst = null })
   broken('exposure', readMoves, (answer) => { answer.instrument.id = 'QAX' })
   broken('exposure', readMoves, (answer) => { delete answer.effects[0].years[0].to })
   broken('income', readIncome, (answer) => { answer.years[0].quarters.pop() })
@@ -492,17 +495,22 @@ async function withBackend(reply: (path: string, search: URLSearchParams) => Rep
 }
 const INDEX = '/v1/instruments/index'
 const index = (): Sent => ({ status: 200, body: { items: [{ id: 'QAA', kind: 'company', name: 'Qa A' }, { id: 'currency:euro', kind: 'currency', name: 'Euro' }, ...instrumentFundRows()] } })
-const whole = (path: string, search: URLSearchParams): Reply => (path === INDEX ? index() : path === '/v1/currencies' ? { status: 200, body: currenciesFixture() } : instrumentFundFixture(path, search) ?? { status: 503, body: {} })
+const whole = (path: string, search: URLSearchParams): Reply => (path === INDEX ? index() : path === '/v1/currencies' ? { status: 200, body: currenciesFixture() } : path.startsWith('/v1/tickers/') ? { status: 404, body: { detail: 'not_found' } } : instrumentFundFixture(path, search) ?? { status: 503, body: {} })
 const down = (status: number, headers?: Record<string, string>): Sent => ({ status, body: { detail: 'no' }, headers })
 
-test('a fund with holdings has the page; a company, a fund without them and an unknown ticker do not', () => withBackend(whole, async (asked) => {
+test('every fund of the list has the page, also one whose holdings are not held; a company and an unknown ticker do not', () => withBackend(whole, async (asked) => {
   const found = await findFund('qaflc')
   assert.equal(found!.fund.name, 'Qa Large Companies ETF')
-  assert.equal(found!.band.value!.date, '2026-12-18')
-  assert.equal(await findFund('QAFNL'), null)
+  assert.equal((await found!.band).value!.date, '2026-12-18')
+  const without = await findFund('QAFNL')
+  assert.equal(without!.fund.name, 'Qa Unlisted Holdings ETF')
+  assert.ok((await without!.band).value, 'it has its price')
+  // Its Exposure has what its source says of its holdings, or their places.
+  assert.equal(await without!.has.exposure, true)
+  await without!.has.income
   asked.length = 0
-  // Neither asks for anything: the list is remembered, and so is the fund without one.
-  for (const ticker of ['QAA', 'QAZZ', 'QAFNL']) assert.equal(await findFund(ticker), null)
+  // Neither asks for anything: the list is remembered.
+  for (const ticker of ['QAA', 'QAZZ']) assert.equal(await findFund(ticker), null)
   assert.deepEqual(asked, [])
 }))
 
@@ -515,8 +523,8 @@ test('a fund shows the tabs it has something for, and asks once', () => withBack
   return whole(path, search)
 }, async (asked) => {
   for (const [code, exposure, income] of [['QAFLC', true, true], ['QAFOW', true, false], ['QAFMI', true, false], ['QAFLB', false, true]] as const) assert.deepEqual(await tabsHad(code), { exposure, income }, code)
-  // Once the backend is known to have the read, a list with more than one country is enough.
-  assert.deepEqual(asked.filter((path) => path.includes('/exposure')), ['/v1/instruments/QAFLC/exposure?currency=USD', '/v1/instruments/QAFLB/exposure?currency=USD'])
+  // A list with more than one country is enough.
+  assert.deepEqual(asked.filter((path) => path.includes('/exposure')), ['/v1/instruments/QAFLB/exposure?currency=USD'])
   asked.length = 0
   // What a fund never had is not asked again either, an hour long.
   const now = Date.now
@@ -525,16 +533,16 @@ test('a fund shows the tabs it has something for, and asks once', () => withBack
   assert.deepEqual(asked.filter((path) => /exposure|income/.test(path)), [])
 }))
 
-test('a backend without the two new reads leaves their tabs out, and they come with it', async () => {
+test('a backend without the two new reads leaves out the tabs that have nothing else, and they come with it', async () => {
   let here = false
   await withBackend((path, search) => (!here && /\/(exposure|income)$/.test(path) ? down(404) : whole(path, search)), async (asked) => {
-    // QAFLC's list alone could draw the first block of Exposure.
-    assert.deepEqual(await tabsHad('QAFLC'), { exposure: false, income: false })
+    // QAFLC's list alone draws the first block of Exposure.
+    assert.deepEqual([await tabsHad('QAFLC'), await tabsHad('QAFLB')], [{ exposure: true, income: false }, { exposure: false, income: false }])
     // No error: what the tab would draw is nothing.
     assert.deepEqual(await fundIncome('QAFLC', 'EUR'), { state: 'ready', data: null })
     assert.deepEqual(await fundMoves('QAFLC', 'EUR', 'USD'), { state: 'ready', data: { missing: false, link: null, currency: null } })
     asked.length = 0
-    assert.deepEqual((await findFund('QAFLB'))!.has, { exposure: false, income: false })
+    assert.deepEqual(await tabsHad('QAFLB'), { exposure: false, income: false })
     assert.deepEqual(asked.filter((path) => /exposure|income/.test(path)), [], 'one fund’s answer is enough for all')
     here = true
     const now = Date.now
@@ -543,20 +551,20 @@ test('a backend without the two new reads leaves their tabs out, and they come w
   })
 })
 
-test('a page does not wait for what moves the fund, nor for what it paid', () => withBackend(whole, async (asked) => {
+test('a page does not wait for what moves the fund, nor for what it paid', () => withBackend(whole, async () => {
   const quick = globalThis.fetch, held: (() => void)[] = []
   globalThis.fetch = (input, init) => (/\/(exposure|income)/.test(String(input)) ? new Promise<Response>((resolve, reject) => { held.push(() => { quick(input, init).then(resolve, reject) }) }) : quick(input, init))
-  const found = await Promise.race([findFund('QAFLC'), new Promise<never>((_, reject) => { setTimeout(() => reject(new Error('the page waited')), 1_500).unref() })])
-  assert.ok(found!.band.value && found!.has.exposure instanceof Promise && found!.has.income instanceof Promise)
-  assert.equal(held.length, 2)
+  const soon = (ticker: string) => Promise.race([findFund(ticker), new Promise<never>((_, reject) => { setTimeout(() => reject(new Error('the page waited')), 1_500).unref() })])
+  const found = await soon('QAFLC')
+  // What its list draws needs no link, on a server that has only just started too.
+  assert.ok((await found!.band).value && await Promise.race([found!.has.exposure, new Promise((resolve) => { setTimeout(resolve, 1_500, 'waited').unref() })]) === true && found!.has.income instanceof Promise)
+  // One country and no sectors: only the links can say.
+  const bonds = await soon('QAFLB')
+  assert.ok(bonds!.has.exposure instanceof Promise)
+  while (held.length < 3) await new Promise((resolve) => { setTimeout(resolve, 5) })
+  assert.equal(held.length, 3)
   for (const send of held) send()
-  assert.deepEqual([await found!.has.exposure, await found!.has.income], [true, true])
-  // A fund without a list is known before either is asked for.
-  held.length = 0
-  asked.length = 0
-  forgetListedFunds()
-  assert.equal(await findFund('QAFNL'), null)
-  assert.deepEqual([held.length, asked.filter((path) => /exposure|income/.test(path))], [0, []])
+  assert.deepEqual([await found!.has.income, await bonds!.has.exposure], [true, true])
 }))
 
 test('a tab is there while nobody knows that it has nothing', async () => {
@@ -581,7 +589,7 @@ test('moves and payouts follow the reader’s currency, and stay in the fund’s
   }
 }))
 
-test('a list that cannot be read leaves every ticker its company page, and is not asked for again at once', () => withBackend((path) => (path === INDEX ? down(503) : whole(path, new URLSearchParams())), async (asked) => {
+test('a list that cannot be read makes no ticker a fund, and is not asked for again at once', () => withBackend((path) => (path === INDEX ? down(503) : whole(path, new URLSearchParams())), async (asked) => {
   assert.equal(await findFund('QAFLC'), null)
   assert.equal(await findFund('QAA'), null)
   assert.deepEqual(asked, [INDEX])
@@ -639,7 +647,7 @@ test('a fund seen before keeps its page when its holdings do not come, and says 
   await withBackend((path, search) => (broken && path !== INDEX ? down(500) : whole(path, search)), async () => {
     assert.ok(await findFund('QAFLC'))
     broken = true
-    assert.deepEqual((await findFund('QAFLC'))!.band, { value: null, change: null })
+    assert.deepEqual(await (await findFund('QAFLC'))!.band, { value: null, change: null })
     assert.deepEqual(await fundMembers('QAFLC'), { state: 'failed' })
   })
 })
@@ -668,7 +676,7 @@ test('issuers still being added up do not hold back the page or the map, and tak
   }
 })
 
-test('a fund whose holdings do not come has its page at once, and one without a list is asked for again after a minute', async () => {
+test('a fund whose holdings do not come has its page at once, and one without a list has its list as soon as there is one', async () => {
   for (const reply of [down(500), down(503), down(429, { 'retry-after': '60' }), new Error('timeout')]) {
     await withBackend((path, search) => (path.endsWith('/members') ? reply : whole(path, search)), async () => {
       assert.equal((await findFund('QAFLC'))!.fund.symbol, 'QAFLC')
@@ -679,14 +687,15 @@ test('a fund whose holdings do not come has its page at once, and one without a 
   const now = Date.now
   await withBackend((path, search) => (lost && path.endsWith('/members') ? down(404) : whole(path, search)), async (asked) => {
     try {
-      assert.equal(await findFund('QAFLC'), null)
+      assert.ok(await findFund('QAFLC'))
+      assert.deepEqual(await fundMembers('QAFLC'), { state: 'ready', data: null })
+      assert.equal((await tabsHad('QAFLC')).exposure, true)
       lost = false
       asked.length = 0
-      Date.now = () => now() + 50_000
-      assert.equal(await findFund('QAFLC'), null)
-      assert.deepEqual(asked, [])
       Date.now = () => now() + 61_000
-      assert.ok(await findFund('QAFLC'))
+      const members = await fundMembers('QAFLC')
+      assert.ok(members.state === 'ready' && members.data)
+      assert.equal(asked.filter((path) => path.endsWith('/members')).length, 1)
     } finally { Date.now = now }
   })
 })
@@ -731,7 +740,7 @@ test('what is still being worked out is asked for once more, and the band does n
   }
   await withBackend(half, async () => {
     const start = Date.now(), found = await findFund('QAFLC')
-    assert.ok(found!.band.value && Date.now() - start < 1_000)
+    assert.ok((await found!.band).value && Date.now() - start < 1_000)
     study = 0
     const [prices, near] = await Promise.all([fundStudy('QAFLC', null), fundRelated('QAFLC', null, 'USD')])
     assert.ok(prices.state === 'ready' && prices.data.study!.measures.length === 5)
@@ -778,4 +787,108 @@ test('the site’s own route sends one page of rows, and errors as they came', (
   await get('QAFLM', 'date=2026-09-30&page=0')
   const limited = await get('QAFLM', 'date=2026-09-30&page=0')
   assert.deepEqual([limited.status, limited.headers.get('retry-after'), await limited.json()], [429, '240', { error: 'limit_reached', signedIn: false }])
+}))
+
+/* ---------- An index, seen through a fund ---------- */
+
+const seen = (slug: string, end: string, search = ''): Json => structuredClone(instrumentIndexFundsFixture(`/v1/instruments/index:${slug}/${end}`, new URLSearchParams(search))!.body)
+const listsOf = (slug: string, date: string) => [0, 1].map((page) => seen(slug, 'members', `date=${date}&page=${page}`))
+
+test('an index has the list of the fund that follows it, under the fund’s name and its day', () => {
+  const answer = seen('qa-followed', 'members'), { map, holdings } = readMembers(answer, 'index:qa-followed', TODAY)!, { through } = holdings.list
+  assert.deepEqual(through, { code: 'QAFLC', name: 'Qa Large Companies ETF', href: '/funds/QAFLC', published: '2026-11-24', others: { count: 2, share: answer.others.weight * 100 } })
+  assert.deepEqual([holdings.list.date, holdings.list.old, holdings.itemName, holdings.table.symbol, holdings.table.count], ['2026-09-30', false, 'Share', 'index:qa-followed', 1230])
+  assert.equal(map.ariaLabel, 'Shares held by QAFLC, by sector')
+  // Two kinds of shares of one company are two lines, told apart by their tickers.
+  assert.deepEqual(holdings.table.rows.flatMap(({ name }) => (/^Qa Company 1( |$)/.test(name) ? [name] : [])), ['Qa Company 1 (QAC1)', 'Qa Company 1 (QAC1B)'])
+  // Any contract is something else than a share, however small.
+  answer.derivatives = { ...answer.derivatives, count: 1, amountShare: 0.0001 }
+  assert.deepEqual(readMembers(answer, 'index:qa-followed', TODAY)!.holdings.list.contracts, { count: 1, share: 0.01 })
+  const { past, concentration, list } = readHistory(seen('qa-followed', 'members/history'), 'index:qa-followed', TODAY)!
+  assert.deepEqual([list!.through!.code, list!.date, past![0].label, concentration!.lead.words], ['QAFLC', '2026-09-30', 'Share', 'of QAFLC in its 10 largest shares'])
+  // Its age is the backend's to say, not the site's.
+  const old = readMembers(seen('qa-followed-old', 'members'), 'index:qa-followed-old', TODAY)!.holdings.list
+  assert.deepEqual([old.old, old.through!.name, old.through!.href], [true, null, null])
+})
+
+test('an index without a list, or whose figures do not say whose they are, has none', () => {
+  for (const slug of ['qa-followed-none', 'qa-followed-ended', 'qa-followed-unsaid']) {
+    assert.equal(readMembers(seen(slug, 'members'), `index:${slug}`, TODAY), null, slug)
+    assert.equal(readHistory(seen(slug, 'members/history'), `index:${slug}`, TODAY), null, slug)
+    assert.equal(readChanges([seen(slug, 'members')], [], `index:${slug}`, TODAY), null, slug)
+    assert.throws(() => readRows(seen(slug, 'members'), `index:${slug}`, 0), AnswerError)
+  }
+  // What the words of the page would not be true of is refused.
+  for (const wrong of [{ official: true }, { relation: 'like' }, { every: 'day' }]) {
+    const answer = seen('qa-followed', 'members')
+    Object.assign(answer.through, wrong)
+    assert.throws(() => readMembers(answer, 'index:qa-followed', TODAY), AnswerError)
+  }
+})
+
+test('a filing that calls no line a share is said to say none, and never to hold none', () => {
+  const id = 'index:qa-followed-bare', bare = readMembers(seen('qa-followed-bare', 'members'), id, TODAY)!, past = readHistory(seen('qa-followed-bare', 'members/history'), id, TODAY)!
+  assert.deepEqual([bare.map.list.through!.unsaid, bare.holdings.list.through!.unsaid, past.list!.through!.unsaid, past.past, past.concentration], [true, true, true, undefined, null])
+  assert.equal(readChanges([seen('qa-followed-bare', 'members')], [], id, TODAY)!.unsaid, '2026-09-30')
+  // Shares beside the word are a broken answer.
+  assert.throws(() => readMembers({ ...seen('qa-followed', 'members'), noShares: true }, 'index:qa-followed', TODAY), AnswerError)
+  // One such list among others is left out, and nothing is new or gone beside it.
+  const gap = 'index:qa-followed-gap', whole = readHistory(seen('qa-followed', 'members/history'), 'index:qa-followed', TODAY)!, some = readHistory(seen('qa-followed-gap', 'members/history'), gap, TODAY)!
+  assert.deepEqual(some.unsaid, ['2026-06-30'])
+  assert.deepEqual(some.past![0].frames.map(({ date }) => date), ['2025-12-31', '2026-03-31', '2026-09-30'])
+  assert.deepEqual(some.past![0].frames[0].rows, whole.past![0].frames[0].rows)
+  assert.equal(some.concentration!.series[0].points.length, 3)
+  // Without the newest the older ones stay: none is called the latest, so nothing is said to be missing from it.
+  const turn = readHistory(seen('qa-followed-turn', 'members/history'), 'index:qa-followed-turn', TODAY)!
+  assert.deepEqual([turn.list!.date, turn.list!.through!.unsaid, turn.list!.old, turn.unsaid], ['2026-06-30', undefined, false, ['2026-09-30']])
+  assert.deepEqual(turn.past![0].frames.map(({ date }) => date), ['2025-12-31', '2026-03-31', '2026-06-30'])
+  assert.ok(turn.past![0].frames.every(({ rows }) => rows.length > 0 && rows.every(({ mark }) => mark !== 'gone')))
+  // Its age is its own, and not that of the newest.
+  assert.equal(readHistory(seen('qa-followed-turn', 'members/history'), 'index:qa-followed-turn', '2027-07-15')!.list!.old, true)
+  const changes = readChanges(listsOf('qa-followed-gap', '2026-09-30'), [seen('qa-followed-gap', 'members', 'date=2026-06-30&page=0')], gap, TODAY)!
+  assert.deepEqual([changes.unsaid, changes.entered, changes.gone], ['2026-06-30', [], []])
+})
+
+test('what is in one list and not in the next is told from both, whole', () => {
+  const id = 'index:qa-followed', now = listsOf('qa-followed', '2026-09-30'), before = listsOf('qa-followed', '2026-06-30'), changes = readChanges(now, before, id, TODAY)!
+  assert.deepEqual([changes.from, changes.list.date], ['2026-06-30', '2026-09-30'])
+  // The last one stands on the second page.
+  assert.deepEqual(changes.entered.map(({ name }) => name), ['Qa Company 9', 'Qa Company 20', 'Qa Company 1230'])
+  assert.deepEqual(changes.gone.map(({ name, href, weight }) => [name, href, weight]), [['Qa Left Company', '/stocks/QALFT', 0.31], ['Qa Merged Company', undefined, 0.02]])
+  assert.deepEqual(readChanges(now, [], id, TODAY), { ...changes, from: null, entered: [], gone: [] })
+  // A list that is not whole, two that are mixed, or an older one without a share would call shares new or gone that are not.
+  const mixed = structuredClone(now); mixed[1].list.reference = 'another'
+  const bare = seen('qa-followed-bare', 'members'); bare.instrument.id = id; bare.list.date = '2026-06-30'; delete bare.noShares
+  for (const [one, two] of [[now.slice(0, 1), before], [now, before.slice(0, 1)], [mixed, before], [now, [bare]], [before, now]]) assert.throws(() => readChanges(one, two, id, TODAY), AnswerError)
+})
+
+test('an index asks for its lists once each, and has none where the backend does not know the question', async () => {
+  const of = (path: string, search: URLSearchParams): Reply => (instrumentIndexFundsFixture(path, search) as Reply | null) ?? down(404), at = '/v1/instruments/index:qa-followed/members'
+  await withBackend(of, async (asked) => {
+    const came = await fundChanges('index:qa-followed')
+    assert.ok(came.state === 'ready' && came.data!.entered.length === 3)
+    assert.deepEqual(asked.map((path) => decodeURIComponent(path)).sort(), [at, `${at}?date=2026-06-30&page=0`, `${at}?date=2026-06-30&page=1`, `${at}?date=2026-09-30&page=1`])
+    const once = await fundChanges('index:qa-followed-once')
+    assert.ok(once.state === 'ready' && once.data!.from === null)
+    const answer = await GET(new Request('https://site.example.test/api/instruments/x/members?date=2026-09-30&page=1'), { params: Promise.resolve({ id: 'index:qa-followed' }) })
+    assert.equal((await answer.json()).rows.length, 230)
+    for (const id of ['INDEX:QA-FOLLOWED', 'index:', 'index:../x', 'country:qa-followed']) assert.equal((await GET(new Request('https://site.example.test/api/instruments/x/members?date=2026-09-30&page=1'), { params: Promise.resolve({ id }) })).status, 400, id)
+  })
+  for (const status of [404, 422]) await withBackend(() => down(status), async () => {
+    for (const read of [fundMembers, fundThrough, fundChanges]) assert.deepEqual(await read('index:qa-followed'), { state: 'ready', data: null })
+  })
+  await withBackend(() => down(500), async () => {
+    for (const read of [fundMembers, fundThrough, fundChanges]) assert.deepEqual(await read('index:qa-followed'), { state: 'failed' })
+  })
+})
+
+test('no page of a fund waits for its list of holdings', () => withBackend(whole, async () => {
+  const quick = globalThis.fetch
+  let send = () => {}
+  const gate = new Promise<void>((resolve) => { send = resolve })
+  globalThis.fetch = (input, init) => (/\/members/.test(String(input)) ? gate.then(() => quick(input, init)) : quick(input, init))
+  const found = await Promise.race([findFund('QAFLC'), new Promise<never>((_, reject) => { setTimeout(() => reject(new Error('the page waited')), 1_500).unref() })])
+  assert.ok((await found!.band).value)
+  send()
+  assert.equal(await found!.has.exposure, true)
 }))

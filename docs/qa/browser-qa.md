@@ -8,7 +8,7 @@ npx playwright install chromium
 npm run qa:browser
 ```
 
-`qa:browser` first checks that the project Chromium executable exists, then delegates the full run to Playwright. `playwright.config.ts` starts the deterministic backend fixture, then the application server on the fixed internal URL `http://localhost:3100`, waits for readiness, pipes server logs, applies a startup timeout, and shuts both down. Locally it runs `npm run dev` with the isolated `.next-playwright` output directory; when `PLAYWRIGHT_SERVER_MODE=production` is set it runs `npm run start` against the build already in `.next`. The isolated output avoids contention with a normal `.next/dev/lock`; Playwright does not silently reuse a process on the QA port. `PLAYWRIGHT_BASE_URL` is the explicit opt-in for an intentionally managed external server.
+`qa:browser` first checks that the project Chromium executable exists, then delegates the full run to Playwright. `playwright.config.ts` starts the deterministic backend fixture, the assistant's chat frame on `http://localhost:3102` (`docs/operations/assistant-frame.md`), then the application server on the fixed internal URL `http://localhost:3100`, waits for readiness, pipes server logs, applies a startup timeout, and shuts both down. Locally it runs `npm run dev` with the isolated `.next-playwright` output directory; when `PLAYWRIGHT_SERVER_MODE=production` is set it runs `npm run start` against the build already in `.next`. The isolated output avoids contention with a normal `.next/dev/lock`; Playwright does not silently reuse a process on the QA port. `PLAYWRIGHT_BASE_URL` is the explicit opt-in for an intentionally managed external server.
 
 Do not start or stop a server manually, select another port, invoke Chromium directly, or repair browser locks during a QA run. The committed smoke test is deliberately content-light and checks homepage load, console/page errors, horizontal overflow, and deliberate screenshot capture across representative viewports.
 
@@ -18,8 +18,14 @@ verify, a production build and the full browser candidate set. Metadata-only
 `app/robots.ts` / `app/sitemap.ts` changes run verify and a production build,
 without UI/browser assertions. Adding any UI path restores full browser QA.
 Package dependencies, runtime scripts and QA harness/workflow changes always
-select the full candidate. Only a package.json `scripts.test` edit can stay on
-the non-visual path. Mixed changes never use the narrowest file's scope.
+select the full candidate. So does a file that a page, a route or a browser
+test reads, straight or through others, such as most of `lib/`: the classifier
+follows the imports. What only the two metadata files read needs their build. A
+file that is gone, by deletion or by another name, has no reader left to
+follow, so it selects the full candidate too, unless it was a unit test
+(`tests/**/*.test.*`), under `docs/` or a `.md` file. Only a package.json
+`scripts.test` edit can stay on the non-visual path. Mixed changes never use
+the narrowest file's scope.
 
 CI calls the same canonical `npm run verify`, `npm run build` and
 `npm run qa:browser` commands as `qa:frontend`, as separate timed steps. It does
@@ -28,9 +34,12 @@ candidate remains available locally as `npm run qa:frontend`.
 GitHub-connected Vercel—not Actions—creates the frontend Preview.
 
 CI prepares the candidate once. For browser changes it archives the production
-build without its build cache and runs fourteen Playwright shards on separate runners,
+build without its build cache and runs twenty Playwright shards on separate runners,
 each with one worker and its own runtime preflight and report. The build receives
 the Clerk publishable key. The Clerk secret is scoped to each browser runtime.
+One build serves the features the backend has released and those it has not: a spec opens
+them for its reader with the `model_lab_preview` cookie (`qa=open`, `qa=released`), and
+without it finds them closed.
 The `Frontend candidate` check requires prepare and every shard to pass for
 browser changes, and requires prepare alone when browser QA is not applicable.
 
@@ -60,8 +69,19 @@ These are load-bearing. Each was learned from a failure that looked like an appl
 - **Candidate QA exercises the production runtime.** `qa:frontend` already builds, so Frontend QA sets `PLAYWRIGHT_SERVER_MODE=production` and the browser suite runs against that build via `next start`, which is what Vercel serves. Local `qa:browser` still defaults to `next dev`. Do not let a green `next dev` run stand alone as release evidence for a runtime concern.
 - **CI uses the shared Clerk Development instance.** Browser QA needs the keys wherever `clerkMiddleware()` runs, so the workflow supplies them through a repository variable and secret, scoped to the single candidate-check step rather than the job or workflow. They name the account's one Development instance, the same one that DEV and the Previews trust, not a disposable application, and that step runs the pull request's code. The suite signs nobody in, but it cannot run without the secret key: a browser can lose Clerk's cookie between two pages, and the handshake that follows is verified only with that key. Never point CI at production credentials, and never commit key values.
 - **Local QA must use an explicit existing Development key pair.** The preflight reads the same `.env*` mode as Next and refuses missing, incomplete or Production keys before starting either server. The app server disables Clerk keyless mode explicitly, so a missing configuration cannot create a temporary instance or redirect through keyless synchronization. An intentionally external `PLAYWRIGHT_BASE_URL` does not need local keys. This configuration check does not replace the real Clerk browser preflight.
+- **Wait for what the test needs, never for a quiet network.** Now and then Chromium never reports `networkidle` although every request has ended, and a wait without a limit then takes all of the test's time. `hydrated()` in `e2e/fixtures/hydrated.ts` waits until the page has come whole and answers; anything else a test needs (a response, a drawing, an address) it waits for by name.
+- **Specs take `test` from `e2e/fixtures/test.ts`.** While a page streams in, it holds a second, hidden copy of a part for a moment, and a selector finds both. Its pages have come whole when `goto`, `reload` or `goBack` ends; lint refuses Playwright's own `test` in a spec. After a form or a link that opens another page, call `streamed()`; to look at a page before it is whole, go with `waitUntil: 'commit'` and read only what is visible.
 - **Playwright `page.route()` cannot mock server-side fetching.** It intercepts browser requests only, so anything a server component or route handler fetches during render is out of reach. A page whose data is fetched server-side will render its empty or error state no matter what the browser mock returns.
 - **Server-side backend dependencies use the local fixture backend.** `scripts/e2e-backend-stub.mjs` serves repository-owned synthetic data from `e2e/fixtures/`, and `playwright.config.ts` points `BACKEND_BASE_URL` at it. Paths the fixture does not model answer 503, matching what the application already sees when no backend is reachable. Fixture data is deliberately unmistakable and must never reach a production data path.
+
+## What tests share
+
+Two tests run at once on a local run, one in each shard of CI, against one app server and one stub backend, in any order. A test that changes something there, or counts what was asked for, has a key of its own; it does not run alone.
+
+- **The Model Lab's made-up world** lives in the app server. A test that runs, keeps, proposes, deletes or reads something has its own: `inOwnWorld()` in `e2e/fixtures/own-world.ts` puts it in the preview cookie.
+- **Answers that change, count or wait** are kept by the stub for each instrument: a ticker whose answers change belongs to one spec (`QAQP`), a fund that answers differently every other time to one test (`QAFIP`), and a late answer to one test, by the number in its name (`credit:qa-debt-late-390`). A late answer is let go by the test (`POST /__qa/held`), not by a clock.
+- **The auctions** have one state for the whole stub, and only the United States' bonds page asks for it: every test of that page is in the group of `e2e/instrument-events.spec.ts` that runs in order.
+- **The signed-in tests** share one account. They run only where a sign-in is given, and none runs in CI.
 
 ## Infrastructure blockers
 
@@ -93,7 +113,7 @@ Frontend QA keeps viewport screenshots as a CI artifact for review. The reviewer
 
 ### CI time budget
 
-Frontend QA runs the browser suite with one worker per shard on fourteen shards, under Playwright's 15-minute global timeout per shard. The timeout stops a run that hangs: a shard needs about half of it, because the slowest runners take one and a half times the usual. `PLAYWRIGHT_CAPTURE=1` is on in CI, so a capture test runs there and its screenshots reach the review artifact; keep each capture to screenshots a reviewer opens. A benchmark or other measurement that asserts nothing and only writes numbers runs locally behind its own variable, such as `BACKDROP_MEASURE=1` for the header backdrop frame cost: CI runners composite in software, so their numbers are not evidence, and that benchmark took half of the slowest shard. Shards take the files in alphabetical order, each a share of the number of tests given by `PWTEST_SHARD_WEIGHTS` in `frontend-qa.yml`: fewer tests where they are long, so that every shard takes about the same time. When a shard passes 8 minutes, set the weights again from the durations in the `browser-results.json` of each shard's artifact, on at least two runs. The variable is internal to Playwright: when Playwright is upgraded, check that the shards still follow it. A test that needs the fixture world in a given state (for example unread Model Lab alerts) runs before the tests that change it, in a file that runs in order, with a bounded action timeout; a wait without a timeout turns a missing control into a run that only stops at the global timeout. Job time outside Playwright is mostly `npm ci` and the Chromium system packages; the workflow caches those `.deb` files per Playwright version and week, because the Ubuntu archive sometimes serves them slowly enough to take minutes.
+Frontend QA runs the browser suite with one worker per shard on twenty shards, under Playwright's 15-minute global timeout per shard. The timeout stops a run that hangs: a shard needs about half of it, because the slowest runners take one and a half times the usual. `PLAYWRIGHT_CAPTURE=1` is on in CI, so a capture test runs there and its screenshots reach the review artifact; keep each capture to screenshots a reviewer opens. A benchmark or other measurement that asserts nothing and only writes numbers runs locally behind its own variable, such as `BACKDROP_MEASURE=1` for the header backdrop frame cost: CI runners composite in software, so their numbers are not evidence, and that benchmark took half of the slowest shard. Shards take the files in alphabetical order, each a share of the number of tests given by `PWTEST_SHARD_WEIGHTS` in `frontend-qa.yml`: fewer tests where they are long, so that every shard takes about the same time. When a shard takes much longer than the others, set the weights again from the durations in the `browser-results.json` of each shard's artifact, on at least two runs. GitHub runs about twenty jobs of this repository at once, so a shard more than that only waits: make the slowest tests shorter first. A test that measures the same page at many widths visits it once and changes the window, unless the page reads its width in a script as it starts. The variable is internal to Playwright: when Playwright is upgraded, check that the shards still follow it. A capture has a bounded action timeout: a wait without one turns a missing control into a run that only stops at the global timeout. Job time outside Playwright is mostly `npm ci` and the Chromium system packages; the workflow caches those `.deb` files per Playwright version and week, because the Ubuntu archive sometimes serves them slowly enough to take minutes.
 
 Automated checks, screenshots, traces, and Preview evidence establish technical and review evidence only. They do not constitute visual, product, or release acceptance; the human approver records those decisions separately. Non-visual changes may mark Preview and visual acceptance not applicable with a reason.
 

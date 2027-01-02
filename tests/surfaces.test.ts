@@ -6,7 +6,8 @@ import { FEATURE_KEYS, featureReadable, featureState, OPEN_WITHOUT_ACCOUNT } fro
 import { API_SURFACES, isFeature, PAGE_SURFACES, surfaceOf } from '../lib/surfaces'
 import { ACCOUNT_MENU_TILES, HEADER_LINKS, HEADER_MENUS } from '../components/header-menu/header-menus'
 import { FOOTER_LINKS } from '../components/marketing/site-config'
-import { allStockResearchItems, stockResearchHref, stockResearchPrimaryItems } from '../components/stocks/stock-nav-config'
+import { companyHref } from '../lib/instruments/href'
+import { companyTabs, INSTRUMENT_KINDS } from '../lib/instruments/kinds'
 import { INDEXABLE_PAGES, publicSitemap } from '../lib/crawl-policy'
 import { ALERTS_PATH, LAB_BASE } from '../lib/model-lab/ia'
 import { FEATURE_LINKS } from '../lib/navigation'
@@ -41,7 +42,7 @@ test('an address takes the class of the page Next opens for it', () => {
   assert.equal(surfaceOf('/stocks/AAPL'), 'public')
   // A written segment wins over a named one, and a catch-all takes the rest.
   assert.equal(surfaceOf('/dashboard/research/synthetic'), PAGE_SURFACES['/dashboard/research/synthetic'])
-  assert.equal(surfaceOf('/stocks/AAPL/financials/income'), PAGE_SURFACES['/stocks/[ticker]/financials/[statement]'])
+  assert.equal(surfaceOf('/stocks/AAPL/financials'), PAGE_SURFACES['/stocks/[ticker]/financials'])
   assert.equal(surfaceOf('/account'), 'account')
   assert.equal(surfaceOf('/account/security/keys'), 'account')
   assert.equal(surfaceOf('/account/closing'), PAGE_SURFACES['/account/closing'])
@@ -59,14 +60,14 @@ test('every menu, footer, ticker tab and sitemap entry opens a classified page',
     ...HEADER_LINKS.map((link) => link.href),
     ...ACCOUNT_MENU_TILES.map((tile) => tile.href),
     ...FOOTER_LINKS.map((link) => link.href),
-    ...allStockResearchItems.map((item) => stockResearchHref('AAPL', item)),
+    ...INSTRUMENT_KINDS.company.tabs.filter(({ hidden }) => !hidden).map(({ key }) => companyHref('AAPL', key)),
     ...Object.values(FEATURE_LINKS).map((link) => link.href),
   ]
   for (const href of entries) assert.notEqual(surfaceOf(href), null, href)
   // The sitemap and the ticker tabs are what an anonymous reader is sent to: always a public page.
   for (const { path } of INDEXABLE_PAGES) assert.equal(surfaceOf(path), 'public', path)
-  for (const { url } of publicSitemap('https://example.invalid', ['AAPL', 'BRK.B'])) assert.equal(surfaceOf(new URL(url).pathname), 'public', url)
-  for (const item of stockResearchPrimaryItems) assert.equal(surfaceOf(stockResearchHref('AAPL', item)), 'public', item.key)
+  for (const { url } of publicSitemap('https://example.invalid', [{ ticker: 'AAPL', fund: false }, { ticker: 'BRK.B', fund: false }, { ticker: 'SPY', fund: true }])) assert.equal(surfaceOf(new URL(url).pathname), 'public', url)
+  for (const { key } of companyTabs(false)) assert.equal(surfaceOf(companyHref('AAPL', key)), 'public', key)
 })
 
 test('every link written in the home, the marketing pages, the header and the footer opens a classified page', () => {
@@ -86,7 +87,7 @@ test('every link written in the home, the marketing pages, the header and the fo
 
 test('"Explore this" is on pages written for everybody, so it asks for the right before it reads or draws anything', () => {
   // The pages have only the empty place. The words, the links and the readers of the Lab come after the answer about the reader.
-  for (const file of ['components/instruments/InstrumentFrame.tsx', 'components/instruments/InstrumentBand.tsx', 'components/stocks/StockTickerChrome.tsx', 'app/(app)/stocks/[ticker]/layout.tsx']) {
+  for (const file of ['components/instruments/InstrumentFrame.tsx', 'components/instruments/InstrumentBand.tsx', 'components/instruments/CompanyBand.tsx']) {
     const source = readFileSync(file, 'utf8')
     assert.doesNotMatch(source, /model-lab\/(?:ia|question\/(?:words|client|api|draft))|labHref|Model Lab<|ExploreParts/, file)
   }
@@ -171,6 +172,18 @@ test('a page behind a feature runs under the Clerk proxy, or its access could no
     const first = path.startsWith('/api/') ? path.split('/').slice(0, 3).join('/') : `/${path.split('/')[1]}`
     assert.ok(proxy.includes(`'${first}(.*)'`), path)
   }
+})
+
+test('the page that ends the chat’s login is the same for everyone: public, and outside the Clerk proxy', () => {
+  const proxy = readFileSync('proxy.ts', 'utf8')
+  const entries = [...proxy.slice(proxy.indexOf('matcher: [')).matchAll(/^ {4}'([^']+)',$/gm)].map(([, entry]) => new RegExp(`^${entry}$`))
+  assert.ok(entries.length > 20, 'the matcher was not found')
+  assert.ok(entries.some((entry) => entry.test('/stocks/AAPL')))
+  const path = '/assistant-connect'
+  assert.equal(API_SURFACES[path], 'public')
+  assert.ok(!entries.some((entry) => entry.test(path)))
+  // The frame is a site of its own.
+  assert.ok(!('/assistant-frame' in API_SURFACES))
 })
 
 test('a feature is open to an account, locked by its plan, or closed, as the access answer says', () => {

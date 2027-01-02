@@ -1,8 +1,10 @@
-import { expect, test, type Locator, type Page } from '@playwright/test'
+import { expect, test, type Locator, type Page } from './fixtures/test'
+import { serveSearch } from './fixtures/search'
 import { fixtureId } from '../lib/model-lab/fixtures/random'
 import { DEFAULT_FIXTURE_STATE, FixtureSource, worldNamed } from '../lib/model-lab/fixtures/source'
 import { pageLength } from './fixtures/page-length'
 import { streamed } from './fixtures/streaming'
+import { hydrated } from './fixtures/hydrated'
 
 /*
  * The run report (FO-4; boards RunReport, RunReport-Checks, RunSet, ResultBlocks) on the
@@ -24,7 +26,7 @@ const BARRIER = `/lab/runs/${fixtureId('test:board-barrier-1')}`
 const SET = `/lab/runs/${fixtureId('results:set-1')}`
 
 test.beforeEach(async ({ page }) => {
-  await page.route('**/api/tickers/index', (route) => route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ items: [] }) }))
+  await serveSearch(page, [])
   await page.route('**/api/analytics/event', (route) => route.fulfill({ status: 204 }))
 })
 
@@ -302,7 +304,7 @@ test('what drove a run: every input in plain words, whole at every width, its co
 // state and in the served states that lengthen Checks (a seen hold-out; a set picked after results).
 // `asked checks` is one variant picked from the grid: its header names the variant's settings and Back to set.
 const PAGES = { overview: SET, checks: `${SET}?tab=checks`, 'all evidence': `${SET}?tab=checks&evidence=all`, 'asked checks': `${SET}?tab=checks&variant=v014`, falls: `${SET}?tab=falls`, costs: `${SET}?tab=costs`, variants: `${SET}?tab=variants` } as const
-// `holdout=kept` is sealed, or opened once the hold-out spec has opened it on this server.
+// `holdout=kept` is sealed.
 const STATES = ['set=kept', 'set=kept;holdout=kept', 'set=kept;holdout=seen', 'set=honest', 'set=honest;holdout=kept', 'set=honest;holdout=seen'] as const
 for (const plan of ['free', 'pro', 'internal'] as const) {
   for (const [width, max] of [[1440, 1800], [390, 1700]] as const) {
@@ -332,6 +334,33 @@ for (const width of [1440, 390]) {
     const row = page.locator('#check-snapshot_by_content_hash')
     await expect(row).toBeVisible()
     await expect(row).toBeInViewport()
+  })
+}
+
+for (const width of [1440, 390]) {
+  test(`a reload and Back keep the reader's place on Checks, at ${width} px`, async ({ page }) => {
+    await page.setViewportSize({ width, height: width > 800 ? 500 : 844 })
+    const row = page.locator('#check-snapshot_by_content_hash')
+    const kept = async (top: number) => {
+      await streamed(page)
+      await expect(row).toBeVisible()
+      await page.waitForTimeout(1500)
+      expect(Math.abs(await page.evaluate(() => window.scrollY) - top)).toBeLessThanOrEqual(24)
+    }
+    await open(page, `${QUIET}?tab=checks#check-snapshot_by_content_hash`, 'role=investor;plan=pro;detail=v2')
+    await expect(row).toBeInViewport()
+    await hydrated(page)
+    await page.keyboard.press('Escape')
+    await page.evaluate(() => window.scrollTo({ top: 120, behavior: 'instant' }))
+    await page.waitForTimeout(300)
+    await expect(row).not.toBeInViewport()
+    await page.reload()
+    await kept(120)
+    await tabs(page).filter({ hasText: 'Overview' }).evaluate((link: HTMLElement) => link.click())
+    await expect(page.locator('[data-run-report]')).toHaveAttribute('data-run-report', 'overview')
+    await page.waitForTimeout(500)
+    await page.goBack()
+    await kept(120)
   })
 }
 

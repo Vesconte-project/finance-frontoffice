@@ -13,10 +13,8 @@ import {
   getFeaturedIndexItems,
   listingsOnly,
   normalizeTickerIndexPayload,
-  prepareSearchSoon,
   searchIndexItems,
 } from '../lib/ticker-search'
-import { allStockResearchItems } from '../components/stocks/stock-nav-config'
 import { examplePages } from './fixtures/example-pages'
 import { MORE_CURRENCIES, SERVED_CURRENCIES } from './fixtures/currency-rows'
 import { OTHER_ROWS } from './fixtures/search-rows'
@@ -104,7 +102,7 @@ test('6. things that are not companies, and pairs of currencies', () => {
 
 test('a word many currencies end in is the one the index calls by it alone, in every pair and language', async () => {
   // Through the site's own route, which writes each currency's code, and with no ranks: as a reader's browser gets them.
-  const listed = async (rows: readonly { name: string }[]) => normalizeTickerIndexPayload(await (await withPagesBeingBuilt(new Request('https://site.test/api'), async () => Response.json({ items: rows }))).json(), null)!.items.filter(({ kind }) => kind === 'currency')
+  const listed = async (rows: readonly { name: string }[]) => normalizeTickerIndexPayload({ items: withPagesBeingBuilt(rows) }, null)!.items.filter(({ kind }) => kind === 'currency')
   const served = await listed(SERVED_CURRENCIES), all = await listed([...SERVED_CURRENCIES, ...MORE_CURRENCIES].sort((a, b) => (a.name < b.name ? -1 : 1)))
   assert.deepEqual([served.length, all.length], [31, 58])
   const page = (slug: string, money?: string) => `/currencies/${slug}${money ? `?currency=${money}` : ''}`
@@ -150,6 +148,25 @@ test('a coin and a currency with one word have it by who has it as a code, which
   for (const order of [rows, [...rows].reverse()]) assert.deepEqual(rankRows(prepare(order), 'sol usd').slice(0, 1).map(({ row, against }) => [row.id, against?.code]), [['crypto:solana', 'USD']])
 })
 
+test('a pair written as one word is read from the codes the list has, however long, and never out of a word or a ticker', () => {
+  const coin = (code: string, name: string): SearchableRow => ({ id: `crypto:${name.toLowerCase()}`, kind: 'crypto', name, code }), money = (code: string, name: string): SearchableRow => ({ id: `currency:${code.toLowerCase()}`, kind: 'currency', name, code })
+  const coins = [coin('BTC', 'Bitcoin'), coin('DOGE', 'Dogecoin'), coin('LINK', 'Chainlink'), coin('AVAX', 'Avalanche'), coin('NEAR', 'Near'), coin('HYPE', 'Hyperliquid'), coin('S', 'Sonic'), coin('OP', 'Optimism'), coin('SAND', 'Sandbox'), coin('USDT', 'Tether'), coin('T', 'Threshold')]
+  const others: SearchableRow[] = [money('USD', 'US dollar'), money('EUR', 'Euro'), money('TOP', 'Tongan paanga'), money('TRY', 'Turkish lira'), { id: 'STOP', kind: 'company', name: 'Stop Shops', code: 'STOP' }, { id: 'OPTY', kind: 'company', name: 'Optryx', code: 'OPTY' }, { id: 'LINE', kind: 'company', name: 'Lineage', code: 'LINE' }]
+  const with_ = prepare([...coins, ...others]), without = prepare(others), top = (typed: string) => { const [one] = rankRows(with_, typed); return one && [one.row.id, one.against?.code] }
+  for (const [typed, id, against] of [['btcusd', 'bitcoin', 'USD'], ['dogeusd', 'dogecoin', 'USD'], ['DOGEUSD', 'dogecoin', 'USD'], ['usddoge', 'dogecoin', 'USD'], ['linkeur', 'chainlink', 'EUR'], ['avaxusd', 'avalanche', 'USD'], ['neareur', 'near', 'EUR'], ['hypeusd', 'hyperliquid', 'USD'], ['opeur', 'optimism', 'EUR'], ['usdteur', 'tether', 'EUR'], ['doge/usd', 'dogecoin', 'USD'], ['link eur', 'chainlink', 'EUR']])
+    assert.deepEqual(top(typed), [`crypto:${id}`, against], typed)
+  // The other half is a currency: two coins are no pair, and a word of the list or the start of one is itself.
+  for (const typed of ['sandlink', 'stop', 'optry', 'usdt', 'near', 'link', 'hype']) assert.ok(rankRows(with_, typed).every(({ against }) => !against), typed)
+  assert.deepEqual([top('stop'), top('optry'), top('usdt')], [['STOP', undefined], ['OPTY', undefined], ['crypto:tether', undefined]])
+  // A commodity of two letters is an ending of a ticker and a small word; one of three is a pair as before.
+  const metals = prepare([...others, money('PAB', 'Panamanian balboa'), money('CSK', 'Koruna of old'), { id: 'commodity:palladium', kind: 'commodity', name: 'Palladium', code: 'PA' }, { id: 'commodity:cattle', kind: 'commodity', name: 'Live cattle', code: 'LE' }, { id: 'commodity:gold', kind: 'commodity', name: 'Gold', code: 'XAU' }, { id: 'CS.PA', kind: 'company', name: 'AXA', code: 'CS.PA' }])
+  for (const typed of ['CS.PA', 'le dollar', 'le usd', 'leusd', 'paeur', 'pa eur']) assert.ok(rankRows(metals, typed).every(({ row, against }) => !against || row.kind !== 'commodity'), typed)
+  assert.equal(rankRows(metals, 'CS.PA')[0].row.id, 'CS.PA')
+  assert.deepEqual(rankRows(metals, 'xauusd').slice(0, 1).map(({ row, against }) => [row.id, against?.code]), [['commodity:gold', 'USD']])
+  // Without the coin there is no pair to read.
+  assert.ok(rankRows(without, 'dogeusd').every(({ against }) => !against))
+})
+
 test('7. an ambiguous word shows its meanings first', () => {
   const gold = searchIndexItems(index.items, 'gold').slice(0, 4).map(({ item }) => item.kind)
   assert.equal(gold[0], 'commodity')
@@ -159,22 +176,23 @@ test('7. an ambiguous word shows its meanings first', () => {
 })
 
 test('8. a second word opens the tab that answers it', () => {
-  for (const [typed, href] of [['apple dividend', '/stocks/AAPL/fundamentals'], ['nvidia earnings', '/stocks/NVDA/events'], ['spy holdings', '/stocks/SPY/holdings'], ['spy dividends', '/stocks/SPY/income'], ['spy exposure', '/stocks/SPY/exposure'],
+  for (const [typed, href] of [['apple dividend', '/stocks/AAPL/fundamentals'], ['nvidia earnings', '/stocks/NVDA/events'], ['spy holdings', '/funds/SPY/holdings'], ['spy dividends', '/funds/SPY/income'], ['spy exposure', '/funds/SPY/exposure'],
     ['germany inflation', '/countries/germany/economy'], ['euro rates', '/currencies/euro/rates'], ['apple signals', '/stocks/AAPL'], ['apple', '/stocks/AAPL']]) {
     assert.equal(searchHref(searchIndexItems(index.items, typed)[0]), href, typed)
   }
+  const [apple] = searchIndexItems(index.items, 'apple')
+  assert.equal(searchHref({ ...apple, tab: 'ai-research' }), '/stocks/AAPL/ai-research')
 })
 
 test('every tab a second word can open is a tab of that kind of page', () => {
   for (const [topic, { tabs }] of Object.entries(TOPICS)) {
     for (const [kind, tab] of Object.entries(tabs)) {
-      const known = kind === 'company' ? allStockResearchItems : INSTRUMENT_KINDS[kind as InstrumentKind].tabs
-      assert.ok(known.some(({ key }) => key === tab), `${topic}: ${kind} has no "${tab}" tab`)
+      assert.ok(INSTRUMENT_KINDS[kind as InstrumentKind].tabs.some(({ key }) => key === tab), `${topic}: ${kind} has no "${tab}" tab`)
     }
   }
   // A fund's page draws only some of its kind's tabs, and the search offers no other.
-  const drawn = [...readFileSync('components/instruments/pages/fund.tsx', 'utf8').matchAll(/^        (?:\.\.\.\(has\.[a-z]+ !== false \? \{ )?([a-z]+): \(.*=> <Fund/gm)].map((match) => match[1])
-  assert.deepEqual(drawn, ['overview', 'holdings', 'exposure', 'income'])
+  const drawn = [...readFileSync('components/instruments/pages/fund.tsx', 'utf8').matchAll(/^        (?:\.\.\.\(has\.[a-z]+ !== false \? \{ )?([a-z]+): \(.*=> Fund/gm)].map((match) => match[1])
+  assert.deepEqual(drawn, ['overview', 'holdings', 'exposure', 'returns', 'income'])
   for (const [topic, { tabs }] of Object.entries(TOPICS)) if (tabs.fund) assert.ok(drawn.includes(tabs.fund), topic)
 })
 
@@ -216,19 +234,16 @@ test('one index holds every kind; whoever needs symbols asks for the listings', 
   assert.deepEqual(getFeaturedIndexItems(mixed.items).map(({ id }) => id), ['currency:euro', 'QAF'])
 })
 
-/** The index as the site sends it, over what the backend answers to the question it is asked. */
-const asSent = (answer: (asked: string | null) => Response, held?: string) =>
-  withPagesBeingBuilt(new Request('https://example.com/api/tickers/index', held ? { headers: { 'if-none-match': held } } : {}), async (request) => answer(request.headers.get('if-none-match')))
+/** The list as the site's server ranks it, over the rows the backend sends. */
+const asRanked = (rows: readonly unknown[]) => normalizeTickerIndexPayload({ items: withPagesBeingBuilt(rows) }, null)!
 
 test('the search lists every page that is being built, whether or not its kind already asks for figures', async () => {
-  const body = await (await asSent(() => Response.json({ version: 'v', items: [{ id: 'QAA', kind: 'company', name: 'Qa A' }] }))).json()
-  assert.equal(body.version, 'v')
-  const { items } = normalizeTickerIndexPayload(body, null)!
+  const { items } = asRanked([{ id: 'QAA', kind: 'company', name: 'Qa A' }])
   assert.equal(items.length, WITHOUT_FIGURES.length + 1)
   // One whose kind asks for figures keeps its row and its page until the backend lists it. Indicators have no drawn page.
   const pages = [...Object.entries(examplePages()).flatMap(([kind, drawn]) => Object.keys(drawn.pages).map((slug) => instrumentHref(kind as PageKind, slug))), '/economy/us-inflation', '/economy/euro-area-inflation', '/economy/us-unemployment', '/economy/euro-area-unemployment']
   assert.deepEqual(items.slice(1).map((item) => searchHref({ item })).sort(), pages.sort())
-  // The row says so as it was sent, as the browser reads it, and as the reader's session keeps it.
+  // The row says so as it is ranked, and as it is sent to the reader.
   const kept = normalizeTickerIndexPayload(JSON.parse(JSON.stringify({ items })), null)!.items
   for (const rows of [items, kept]) assert.deepEqual(rows.filter((item) => item.beingBuilt).map(({ id }) => id), WITHOUT_FIGURES.map(({ id }) => id))
   // None of them is a listing, so no list that works with symbols takes one.
@@ -248,35 +263,20 @@ test('unemployment has the names of the catalogue, so its row says the same once
 
 test('a row the backend lists says «Being built» when its kind has no figures, and no other does', async () => {
   const sent = [{ id: 'QAA', kind: 'company', name: 'Qa A' }, { id: 'QAF', kind: 'fund', name: 'Qa Fund' }, ...(Object.keys(INSTRUMENT_KINDS) as InstrumentKind[]).filter((kind) => kind !== 'company' && kind !== 'fund').map((kind) => ({ id: `${kind}:qa`, kind, slug: 'qa', name: 'Qa' }))]
-  const items = normalizeTickerIndexPayload(await (await asSent(() => Response.json({ items: sent }))).json(), null)!.items.slice(0, sent.length)
+  const items = asRanked(sent).items.slice(0, sent.length)
   assert.deepEqual(items.filter((item) => !item.beingBuilt).map(({ id }) => id).sort(), ['QAA', 'QAF', ...KINDS_READ.map((kind) => `${kind}:qa`)].sort())
 })
 
 test('the backend’s own row of a country takes the place of ours, and no longer says «Being built»', async () => {
-  const { items } = await (await asSent(() => Response.json({ items: [{ id: 'country:portugal', kind: 'country', slug: 'portugal', name: 'Portugal' }] }))).json() as { items: { id: string; beingBuilt?: true }[] }
+  const items = withPagesBeingBuilt([{ id: 'country:portugal', kind: 'country', slug: 'portugal', name: 'Portugal' }]) as { id: string; beingBuilt?: true }[]
   assert.deepEqual(items.filter(({ id }) => id.startsWith('country:')).map(({ id, beingBuilt }) => [id, beingBuilt]), [['country:portugal', undefined], ['country:japan', true]])
 })
 
-test("the backend's own row wins over one of a page being built, and an error goes through as it came", async () => {
+test("the backend's own row wins over one of a page being built", () => {
   const real = { id: 'commodity:gold', kind: 'commodity', slug: 'gold', code: null, name: 'Gold', line: 'Commodity', aliases: [], rank: 3 }
-  const { items } = await (await asSent(() => Response.json({ items: [real] }))).json()
-  assert.deepEqual(items.filter(({ id }: { id: string }) => id === 'commodity:gold'), [real])
+  const items = withPagesBeingBuilt([real]) as { id: string }[]
+  assert.deepEqual(items.filter(({ id }) => id === 'commodity:gold'), [real])
   assert.equal(items.length, WITHOUT_FIGURES.length)
-  const refused = Response.json({ error: 'backend_unreachable' }, { status: 502 })
-  assert.equal(await asSent(() => refused), refused)
-  assert.equal(await (await asSent(() => new Response('not json'))).text(), 'not json')
-})
-
-test('a reader who holds other rows of ours is sent the index again', async () => {
-  const backend = (asked: string | null) => (asked === '"v"' ? new Response(null, { status: 304, headers: { etag: '"v"' } }) : Response.json({ items: [] }, { headers: { etag: '"v"' } }))
-  const first = await asSent(backend), etag = first.headers.get('etag')!
-  assert.equal(first.status, 200)
-  assert.notEqual(etag, '"v"')
-  const again = await asSent(backend, etag)
-  assert.deepEqual([again.status, again.headers.get('etag'), await again.text()], [304, etag, ''])
-  // The backend's own etag, from before the rows were added, and one with rows that have changed since.
-  for (const held of ['"v"', '"v+00000000"']) assert.equal((await asSent(backend, held)).status, 200, held)
-  assert.equal((await asSent((asked) => { assert.equal(asked, 'W/"v"'); return new Response(null, { status: 304 }) }, `W/${etag}`)).status, 304)
 })
 
 test('5,000 rows are ranked in under 8 ms per key at the 95th percentile', () => {
@@ -329,11 +329,11 @@ test('the full name of every company and fund opens its own first page', () => {
   const twins = new Set(['TM', '7203.T'])
   for (const [shape, items] of SHAPES) {
     const listed = new Set(items.map(({ id }) => id))
-    const wrong = LISTED.flatMap(([, symbol, , name]) => {
+    const wrong = LISTED.flatMap(([kind, symbol, , name]) => {
       if (!listed.has(symbol)) return []
       const page = opens(items, name)
       const right = twins.has(symbol) ? [...twins] : [symbol]
-      return right.some((code) => page === `/stocks/${encodeURIComponent(code)}`) ? [] : [`${shape}: "${name}" opens ${page}, not ${symbol}`]
+      return right.some((code) => page === `/${kind === 'fund' ? 'funds' : 'stocks'}/${encodeURIComponent(code)}`) ? [] : [`${shape}: "${name}" opens ${page}, not ${symbol}`]
     })
     assert.deepEqual(wrong, [])
   }
@@ -347,7 +347,7 @@ test('searches that went wrong once open the right page on both shapes', () => {
     ['Apple Inc.', '/stocks/AAPL'], ['Apple Inc. (AAPL)', '/stocks/AAPL'], ['AAPL.US', '/stocks/AAPL'], ['NASDAQ:AAPL', '/stocks/AAPL'],
     ['Capital One', '/stocks/COF'], ['Realty Income', '/stocks/O'],
     ['eon', '/stocks/EOAN.DE'], ['e.on', '/stocks/EOAN.DE'], ['E.ON SE', '/stocks/EOAN.DE'],
-    ['State Street SPDR S&P Bank ETF', '/stocks/KBE'], ['Alphabet Inc. Class A', '/stocks/GOOGL'], ['goog class c', '/stocks/GOOG'],
+    ['State Street SPDR S&P Bank ETF', '/funds/KBE'], ['Alphabet Inc. Class A', '/stocks/GOOGL'], ['goog class c', '/stocks/GOOG'],
     ['micro', '/stocks/MSFT'], ['tsmc', '/stocks/TSM'], ['sales force', '/stocks/CRM'], ['energy t', '/stocks/ET'], ['space ex', '/stocks/SPCX'],
     ['aplle', '/stocks/AAPL'], ['tsela', '/stocks/TSLA'], ['nividia', '/stocks/NVDA'], ['mircosoft', '/stocks/MSFT'], ['addidas', '/stocks/ADS.DE'],
     ['luis vuitton', '/stocks/MC.PA'], ['microsoft earnings date', '/stocks/MSFT/events'], ['tesla stock today', '/stocks/TSLA'], ['maersk', '/stocks/MAERSK-B.CO'],
@@ -355,7 +355,7 @@ test('searches that went wrong once open the right page on both shapes', () => {
   ]
   for (const [shape, items] of SHAPES) for (const [query, page] of both) assert.equal(opens(items, query), page, `${shape}: ${query}`)
 
-  for (const [query, page] of [['ON', '/stocks/ON'], ['msci world', '/stocks/URTH'], ['world', '/stocks/URTH'], ['bund', null]] as const) assert.equal(opens(today, query), page, query)
+  for (const [query, page] of [['ON', '/stocks/ON'], ['msci world', '/funds/URTH'], ['world', '/funds/URTH'], ['bund', null]] as const) assert.equal(opens(today, query), page, query)
   assert.deepEqual(new Set(searchIndexItems(today, 's&p 500 ucits').map(({ item }) => item.id)), new Set(['CSPX.L', 'VUAA.DE', 'VUSA.AS']))
 
   for (const [query, page] of [
@@ -392,7 +392,10 @@ test('a question with several extra words finds its subject and the tab that ans
     ['nestle dividendo 2027', '/stocks/NESN.SW/fundamentals'], ['nvidea earnings date', '/stocks/NVDA/events'], ['netflix password sharing', '/stocks/NFLX'],
   ])
   checkPages(EVERY, [
-    ['next ecb meeting', '/economy/ea-depositrate'], ['gold price per ounce', '/commodities/gold'], ['gdp per capita', '/economy/us-gdp'], ['us trade balance', '/countries/us/debt-trade'],
+    ['next ecb meeting', '/economy/ea-depositrate'], ['gold price per ounce', '/commodities/gold'], ['gdp per capita', '/economy/us-gdp'], ['us trade balance', '/countries/us/debt-trade'], ['portugal mortgage', '/countries/pt/property'], ['casas em portugal', '/countries/pt/property'], ['us housing', '/countries/us/property'], ['cost of living portugal', '/countries/pt/cost-of-living'], ['custo de vida em portugal', '/countries/pt/cost-of-living'], ['portugal electricity', '/countries/pt/cost-of-living'], ['portugal gas', '/countries/pt/cost-of-living'], ['price level portugal', '/countries/pt/cost-of-living'], ['portugal price level', '/countries/pt/cost-of-living'], ['gas portugal', '/countries/pt/cost-of-living'],
+    ['gas price portugal', '/countries/pt/cost-of-living'], ['us price level', '/countries/us/cost-of-living'],
+    // A cost by itself is a fund's, and gas is a commodity.
+    ['cost of debt portugal', '/countries/pt'], ['portugal fees', '/countries/pt'], ['gas', '/commodities/natgas'], ['oil gas stocks', '/funds/XOP'], ['us gas price', '/funds/UNG'],
     ['ienes para euros', '/currencies/jpy?currency=EUR'], ['libras em reais', '/currencies/gbp?currency=BRL'],
   ])
   const both = searchIndexItems(every, 'visa or mastercard').map(({ item }) => item.id)
@@ -485,7 +488,7 @@ test('a registry row of another kind reaches the search and opens its page, with
     { id: 'currency:qa-crown', kind: 'currency', slug: 'qa-crown', name: 'Qa crown', aliases: ['QAK'] },
     { id: 'macro:qa-prices', kind: 'macro', slug: 'qa-prices', name: 'Qa prices' },
   ]
-  const { items } = normalizeTickerIndexPayload(await (await asSent(() => Response.json({ items: sent }))).json(), null)!
+  const { items } = asRanked(sent)
   for (const [typed, href] of [['qa crown', '/currencies/qa-crown'], ['qak', '/currencies/qa-crown'], ['qa prices', '/economy/qa-prices'], ['qa crown rates', '/currencies/qa-crown/rates']]) {
     assert.equal(opens(items, typed), href, typed)
   }
@@ -497,16 +500,10 @@ test('a word names a kind or a topic, never both', () => {
   assert.deepEqual(topics.filter((word) => Object.hasOwn(KIND_WORDS, word)), [])
 })
 
-test('the list is made ready in slices, and a key typed early gets the same answer', async () => {
+test('the list is made ready in short steps', () => {
   const rows = every.map((item) => ({ ...item }))
   const steps = prepareSteps(rows)
   let pauses = 0
   while (!steps.next().done) pauses += 1
   assert.ok(pauses > 50, `${pauses} pauses`)
-
-  const early = every.slice()
-  const stop = prepareSearchSoon(early)
-  await new Promise((resolve) => setTimeout(resolve, 5))
-  assert.deepEqual(searchIndexItems(early, 'apple').map(({ item }) => item.id), searchIndexItems(every, 'apple').map(({ item }) => item.id))
-  stop()
 })

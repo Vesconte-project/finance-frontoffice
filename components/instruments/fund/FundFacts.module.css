@@ -1,0 +1,119 @@
+.facts,
+.figures {
+  margin: 0;
+  border-top: 1px solid var(--line-soft);
+}
+
+.figures {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 14rem), 1fr));
+  gap: 0 1.5rem;
+}
+
+.facts > div,
+.figures > div {
+  display: flex;
+  justify-content: space-between;
+  gap: 1rem;
+  min-width: 0;
+  padding: 0.75rem 0;
+  border-bottom: 1px solid var(--line-soft);
+}
+
+.facts dt,
+.figures dt {
+  min-width: 0;
+  color: var(--text-body);
+  font-size: 0.875rem;
+}
+
+.facts dd,
+.figures dd {
+  min-width: 0;
+  margin: 0;
+  color: var(--text);
+  font-size: 0.875rem;
+  text-align: right;
+  overflow-wrap: anywhere;
+}
+
+/* A number is never cut: the name beside it wraps. */
+.figures dd {
+  min-width: auto;
+  font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums;
+  overflow-wrap: break-word;
+}
+
+.facts a {
+  color: var(--accent);
+  text-underline-offset: 0.2em;
+}
+
+/* Why a figure is not there now, under its mark. */
+.figures small {
+  display: block;
+  margin-top: 0.25rem;
+  color: var(--text-body);
+  font-family: var(--font-body), sans-serif;
+  font-size: 0.8125rem;
+  line-height: 1.4;
+}
+
+.weights {
+  display: grid;
+  gap: 0.75rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.weights li {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 0.25rem 1rem;
+  align-items: baseline;
+  font-size: 0.875rem;
+}
+
+.weights strong {
+  font-weight: 500;
+  overflow-wrap: anywhere;
+}
+
+.weights span {
+  color: var(--text-body);
+  font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums;
+}
+
+.weights div {
+  grid-column: 1 / -1;
+  height: 3px;
+  overflow: hidden;
+  border-radius: 6px;
+  background: var(--line-soft);
+}
+
+.weights i {
+  display: block;
+  height: 100%;
+  border-radius: 6px;
+  background: var(--accent);
+}
+
+.description {
+  max-width: 44rem;
+  margin: 0;
+  color: var(--text-body);
+  font-size: 1rem;
+  line-height: 1.65;
+  overflow-wrap: anywhere;
+}
+
+.source {
+  margin: 0.5rem 0 0;
+  color: var(--text-small);
+  font-size: 0.8125rem;
+  line-height: 1.5;
+}

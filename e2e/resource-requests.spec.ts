@@ -1,5 +1,6 @@
-import { test, expect } from '@playwright/test'
+import { test, expect } from './fixtures/test'
 import { mkdirSync, writeFileSync } from 'node:fs'
+import { hydrated } from './fixtures/hydrated'
 
 test('ticker events does not prefetch adjacent tabs, and choosing an event stays on the page', async ({ page }) => {
   const requests: { path: string; prefetch: boolean; rsc: boolean }[] = []
@@ -22,7 +23,7 @@ test('ticker events does not prefetch adjacent tabs, and choosing an event stays
   await expect(page.locator('[data-events-research]')).toBeVisible()
   const timeline = page.locator('[data-event-timeline], #timeline').first()
   await timeline.scrollIntoViewIfNeeded()
-  await page.waitForLoadState('networkidle')
+  await hydrated(page)
   await page.waitForTimeout(1500)
   mkdirSync('test-results/resource-audit', { recursive: true })
   writeFileSync('test-results/resource-audit/requests.json', JSON.stringify(requests, null, 2))

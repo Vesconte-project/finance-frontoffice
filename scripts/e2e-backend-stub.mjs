@@ -7,8 +7,8 @@
  * ranking (or, with E2E_STUB_PICKS=ranked, a gated one), the free weekly ranking
  * (E2E_STUB_WEEKLY=empty or down for its other states), about 640 invented companies with
  * their figures (E2E_STUB_COMPANIES=five, six, down or limit), synthetic ticker pages,
- * a company page over its limit (QALIMIT), a failing converted summary (QAS in KRW)
- * and a synthetic public calendar.
+ * a company page over its limit (QALIMIT), a failing converted summary (QAS in KRW),
+ * a synthetic public calendar, and the AI tools and connections.
  * Browser QA needs no external backend infrastructure or credentials.
  *
  * Every other path answers 503, which is what the app already sees when no
@@ -25,6 +25,7 @@ import {
 } from '../e2e/fixtures/market-atlas.mjs'
 import { instrumentIndicatorFixture, instrumentIndicatorRows } from '../e2e/fixtures/instrument-indicators.mjs'
 import { instrumentCountriesFixture, instrumentCountriesRows } from '../e2e/fixtures/instrument-countries.mjs'
+import { insiderTradesFixture } from '../e2e/fixtures/insider-trades.mjs'
 import { instrumentCompaniesFixture } from '../e2e/fixtures/instrument-companies.mjs'
 import { instrumentMarketCompaniesFixture } from '../e2e/fixtures/instrument-market-companies.mjs'
 import { AUCTION_STATES, setAuctions } from '../e2e/fixtures/instrument-auctions.mjs'
@@ -38,11 +39,16 @@ import { instrumentMarketsFixture, instrumentMarketsRows } from '../e2e/fixtures
 import { instrumentCommodityCompaniesFixture } from '../e2e/fixtures/instrument-commodity-companies.mjs'
 import { instrumentCommoditiesFixture, instrumentCommoditiesRows } from '../e2e/fixtures/instrument-commodities.mjs'
 import { instrumentLendingFixture, instrumentLendingRows } from '../e2e/fixtures/instrument-lending.mjs'
+import { instrumentCompanyDebtFixture, instrumentCompanyDebtRows } from '../e2e/fixtures/instrument-company-debt.mjs'
 import { instrumentProbabilitiesFixture, instrumentProbabilitiesRows } from '../e2e/fixtures/instrument-probabilities.mjs'
 import { instrumentCommoditySupplyFixture, instrumentCommoditySupplyRows } from '../e2e/fixtures/instrument-commodity-supply.mjs'
 import { instrumentBreaksFixture, instrumentBreaksRows } from '../e2e/fixtures/instrument-breaks.mjs'
+import { instrumentRateBreaksFixture, instrumentRateBreaksRows } from '../e2e/fixtures/instrument-rate-breaks.mjs'
+import { instrumentPropertyFixture, instrumentPropertyRows } from '../e2e/fixtures/instrument-property.mjs'
 import { instrumentStudyLinesFixture, instrumentStudyLinesRows } from '../e2e/fixtures/instrument-study-lines.mjs'
+import { instrumentTimesFixture } from '../e2e/fixtures/instrument-times.mjs'
 import { instrumentListedRows } from '../e2e/fixtures/instrument-listed.mjs'
+import { instrumentIndexFundsFixture, instrumentIndexFundsRows } from '../e2e/fixtures/instrument-index-funds.mjs'
 import { instrumentFundFixture, instrumentFundRows } from '../e2e/fixtures/instrument-funds.mjs'
 import {
   compareFixture,
@@ -57,6 +63,7 @@ import {
   weeksFixture,
 } from '../e2e/fixtures/market-atlas-pro.mjs'
 import { withManyRegions } from '../e2e/fixtures/atlas-many-regions.mjs'
+import { aiConnectionsFixture, aiRefusal, aiToolAnswer, aiToolsFixture } from '../e2e/fixtures/ai-access.mjs'
 import { calendarFails, calendarFixture } from '../e2e/fixtures/calendar.mjs'
 import { canaryRankingFixture } from '../e2e/fixtures/picks-canary.mjs'
 import { weeklyRankingFixture } from '../e2e/fixtures/picks-weekly.mjs'
@@ -215,7 +222,7 @@ function accountAccess(accountId, key) {
 const removals = createRemovals('off', { kinds: ['account', ...THINGS] })
 
 /** The backend's session routes: closed with the account. Every other read answers as to a visitor then. */
-const SESSION_ROUTE = /^\/v1\/(?:watchlist|ai-research|accounts|billing|analytics|model-lab|research|rankings)(?:\/|$)/
+const SESSION_ROUTE = /^\/v1\/(?:watchlist|ai|ai-research|accounts|billing|analytics|model-lab|research|rankings)(?:\/|$)/
 
 async function readJson(request) {
   const chunks = []
@@ -335,8 +342,82 @@ function handlePersonal(request, response, url, path) {
   return send(response, 405, { detail: 'method_not_allowed' }), true
 }
 
+// The AI tools and connections (e2e/fixtures/ai-access.mjs), for a request with a session.
+// `POST /__qa/ai?scenario=` picks `on` (tools answer, one connection in each state), `all`
+// (as `on`, with the tools that stay off until someone turns them on), `off`
+// (tools stopped, connections still served), `closed`
+// (closed to the account, blocking apart), `empty` (no connection), `stuck` (block and allow
+// fail) or `down` (every read fails); choosing one also puts the connections back.
+const AI_SCENARIOS = ['on', 'all', 'off', 'closed', 'empty', 'stuck', 'down']
+let aiScenario = 'on'
+let aiConnections = aiConnectionsFixture()
+
+async function handleAi(request, response, url, path) {
+  if (path === '/__qa/ai') {
+    const scenario = url.searchParams.get('scenario')
+    if (request.method !== 'POST' || !AI_SCENARIOS.includes(scenario)) return send(response, 422, { detail: 'unknown scenario' })
+    aiScenario = scenario
+    aiConnections = scenario === 'empty' ? [] : aiConnectionsFixture()
+    return send(response, 200, { scenario })
+  }
+  const answer = ({ status, body, retryAfter }) => {
+    if (retryAfter) response.setHeader('retry-after', String(retryAfter))
+    send(response, status, body)
+  }
+  if (!request.headers.authorization) return send(response, 401, { detail: 'Invalid user session' })
+  // The features are closed to this account; blocking a connection is never closed.
+  if (aiScenario === 'closed' && !path.endsWith('/block')) return send(response, 404, { detail: 'Not Found' })
+  if (aiScenario === 'off' && path.startsWith('/v1/ai/tools')) return answer(aiRefusal('ai_access_unavailable', 300))
+  if (aiScenario === 'down') return answer(aiRefusal('ai_access_unavailable'))
+  if (path === '/v1/ai/tools' && request.method === 'GET') return send(response, 200, aiToolsFixture(aiScenario === 'all'))
+  if (path === '/v1/ai/connections' && request.method === 'GET') return send(response, 200, { connections: aiConnections })
+  const change = path.match(/^\/v1\/ai\/connections\/([^/]+)\/(block|allow)$/)
+  if (change && request.method === 'POST') {
+    const found = aiConnections.find((item) => item.id === change[1])
+    if (!found) return answer(aiRefusal('connection_not_found'))
+    if (aiScenario === 'stuck') return answer(aiRefusal('internal_error'))
+    const status = change[2] === 'block' ? 'blocked' : 'active'
+    Object.assign(found, { status, blockedBy: status === 'blocked' ? 'user' : null })
+    return send(response, 200, { status })
+  }
+  const tool = path.match(/^\/v1\/ai\/tools\/([^/]+)$/)
+  if (tool && request.method === 'POST') {
+    let raw = ''
+    for await (const chunk of request) raw += chunk
+    let input = null
+    try { input = JSON.parse(raw) } catch { /* refused as invalid arguments */ }
+    return answer(aiToolAnswer(decodeURIComponent(tool[1]), input, searchRows(), aiScenario === 'all'))
+  }
+  send(response, 405, { detail: 'method_not_allowed' })
+}
+
+/** Every row of the search list: the page's search and the AI's read the same one. */
+const searchRows = () => [
+  ...instrumentIndexFixture().items,
+  ...[...PERSONAL_TICKERS, ...PERSONAL_MORE_TICKERS, ...PERSONAL_WATCHED_TICKERS, LATE_TICKER].map(({ symbol, name }) => ({ id: symbol, kind: 'company', name, exchange: 'FIXTURE', hasSignals: false })),
+  ...instrumentFundRows(),
+  ...instrumentIndexFundsRows(),
+  ...instrumentIndicatorRows(),
+  ...instrumentRatesRows(),
+  ...instrumentCountriesRows(),
+  ...instrumentCurrenciesRows(),
+  ...instrumentMarketsRows(),
+  ...instrumentCommoditiesRows(),
+  ...instrumentCommoditySupplyRows(),
+  ...instrumentStudyLinesRows(),
+  ...instrumentPropertyRows(),
+  ...instrumentBreaksRows(),
+  ...instrumentRateBreaksRows(),
+  ...instrumentLendingRows(),
+  ...instrumentCompanyDebtRows(),
+  ...instrumentProbabilitiesRows(),
+  ...instrumentListedRows(),
+]
+/** A ticker with fixtures of its own, or a fund of the list. finance-backend answers for its events, filings, payouts and multiples with no rows where it has none, never with a 404. */
+const isListing = (ticker) => isFixtureTicker(ticker) || searchRows().some(({ id, kind }) => kind === 'fund' && id === ticker)
+
 // Reads per ticker, for request budgets (`GET /__qa/calls?ticker=QAQ` returns and clears that
-// ticker's), as scripts/qa-ticker-backend.mjs keeps them. Per ticker, so parallel specs do not mix.
+// ticker's; `?instrument=` those of its /v1/instruments reads), as scripts/qa-ticker-backend.mjs keeps them. Per ticker, so parallel specs do not mix.
 const tickerCalls = new Map()
 
 const server = createServer((request, response) => {
@@ -358,14 +439,14 @@ const server = createServer((request, response) => {
     return send(response, 200, { released: going.length })
   }
   if (path === '/__qa/calls') {
-    const ticker = String(url.searchParams.get('ticker') || '').toUpperCase()
+    const instrument = url.searchParams.get('instrument'), ticker = instrument === null ? String(url.searchParams.get('ticker') || '').toUpperCase() : `instrument ${instrument}`
     const calls = tickerCalls.get(ticker) ?? []
     tickerCalls.delete(ticker)
     return send(response, 200, calls)
   }
-  const called = path.match(/^\/v1\/tickers\/([^/]+)\//)
+  const called = path.match(/^\/v1\/(tickers|instruments)\/([^/]+)\//)
   if (called) {
-    const ticker = decodeURIComponent(called[1]).toUpperCase()
+    const ticker = called[1] === 'tickers' ? decodeURIComponent(called[2]).toUpperCase() : `instrument ${decodeURIComponent(called[2])}`
     tickerCalls.set(ticker, [...(tickerCalls.get(ticker) ?? []), `${path}${url.search}`].slice(-500))
   }
 
@@ -376,6 +457,7 @@ const server = createServer((request, response) => {
   }
 
   if (handleRemovals(request, response, url, path)) return
+  if (path === '/__qa/ai' || path.startsWith('/v1/ai/')) return void handleAi(request, response, url, path)
   if (handlePersonal(request, response, url, path)) return
 
   // A watched company's scorecard (e2e/fixtures/personal.mjs); other symbols stay unavailable.
@@ -410,13 +492,12 @@ const server = createServer((request, response) => {
   // Every page renders the header search, which loads this once. Serving it
   // keeps the browser console clean without weakening any assertion.
   if (path === '/v1/instruments/index') {
-    const index = instrumentIndexFixture()
-    send(response, 200, { ...index, items: [...index.items, ...[...PERSONAL_TICKERS, ...PERSONAL_MORE_TICKERS, ...PERSONAL_WATCHED_TICKERS, LATE_TICKER].map(({ symbol, name }) => ({ id: symbol, kind: 'company', name, exchange: 'FIXTURE', hasSignals: false })), ...instrumentFundRows(), ...instrumentIndicatorRows(), ...instrumentRatesRows(), ...instrumentCountriesRows(), ...instrumentCurrenciesRows(), ...instrumentMarketsRows(), ...instrumentCommoditiesRows(), ...instrumentCommoditySupplyRows(), ...instrumentStudyLinesRows(), ...instrumentBreaksRows(), ...instrumentLendingRows(), ...instrumentProbabilitiesRows(), ...instrumentListedRows()] })
+    send(response, 200, { ...instrumentIndexFixture(), items: searchRows() })
     return
   }
 
   // Invented events, forecasts, what companies depend on, funds, indicators, rates, countries, currencies, markets and commodities, whole (e2e/fixtures/instrument-*.mjs).
-  const invented = instrumentBreaksFixture(path, url.searchParams) ?? instrumentStudyLinesFixture(path, url.searchParams) ?? instrumentLendingFixture(path, url.searchParams) ?? instrumentProbabilitiesFixture(path, url.searchParams) ?? instrumentBondFundsFixture(path) ?? instrumentCommodityCompaniesFixture(path) ?? instrumentYieldGapsFixture(path, url.searchParams) ?? instrumentCompaniesFixture(path, url.searchParams) ?? instrumentMarketCompaniesFixture(path, url.searchParams) ?? instrumentEventsFixture(path, url.searchParams) ?? instrumentForecastsFixture(path, url.searchParams) ?? instrumentCommoditySupplyFixture(path, url.searchParams) ?? instrumentCommoditiesFixture(path, url.searchParams) ?? instrumentIndicatorFixture(path, url.searchParams) ?? instrumentCountriesFixture(path, url.searchParams) ?? instrumentRatesFixture(path, url.searchParams) ?? instrumentCurrenciesFixture(path, url.searchParams) ?? instrumentMarketsFixture(path, url.searchParams) ?? instrumentFundFixture(path, url.searchParams)
+  const invented = instrumentTimesFixture(path, url.searchParams) ?? instrumentIndexFundsFixture(path, url.searchParams) ?? instrumentPropertyFixture(path, url.searchParams) ?? instrumentBreaksFixture(path, url.searchParams) ?? instrumentRateBreaksFixture(path, url.searchParams) ?? instrumentStudyLinesFixture(path, url.searchParams) ?? instrumentLendingFixture(path, url.searchParams) ?? instrumentCompanyDebtFixture(path, url.searchParams) ?? instrumentProbabilitiesFixture(path, url.searchParams) ?? instrumentBondFundsFixture(path) ?? instrumentCommodityCompaniesFixture(path) ?? instrumentYieldGapsFixture(path, url.searchParams) ?? instrumentCompaniesFixture(path, url.searchParams) ?? instrumentMarketCompaniesFixture(path, url.searchParams) ?? instrumentEventsFixture(path, url.searchParams) ?? instrumentForecastsFixture(path, url.searchParams) ?? instrumentCommoditySupplyFixture(path, url.searchParams) ?? instrumentCommoditiesFixture(path, url.searchParams) ?? instrumentIndicatorFixture(path, url.searchParams) ?? instrumentCountriesFixture(path, url.searchParams) ?? instrumentRatesFixture(path, url.searchParams) ?? instrumentCurrenciesFixture(path, url.searchParams) ?? instrumentMarketsFixture(path, url.searchParams) ?? instrumentFundFixture(path, url.searchParams)
   if (invented) {
     for (const [name, value] of Object.entries(invented.headers ?? {})) response.setHeader(name, value)
     const answer = () => send(response, invented.status, invented.body)
@@ -556,7 +637,7 @@ const server = createServer((request, response) => {
   // Synthetic ticker pages (QAS, QAM, QAL) for hero layout checks. Real symbols
   // stay unavailable, as before.
   const eventsRoute = path.match(/^\/v1\/tickers\/([^/]+)\/events$/)
-  if (eventsRoute && isFixtureTicker(decodeURIComponent(eventsRoute[1]))) {
+  if (eventsRoute && isListing(decodeURIComponent(eventsRoute[1]))) {
     send(response, 200, tickerEventsFixture(decodeURIComponent(eventsRoute[1])))
     return
   }
@@ -607,20 +688,26 @@ const server = createServer((request, response) => {
   }
 
   const metricsRoute = path.match(/^\/v1\/tickers\/([^/]+)\/market-metrics$/)
-  if (metricsRoute && isFixtureTicker(decodeURIComponent(metricsRoute[1]))) {
+  if (metricsRoute && isListing(decodeURIComponent(metricsRoute[1]))) {
     const ticker = decodeURIComponent(metricsRoute[1])
     sendTickerRead(response, url, 'market-metrics', ticker, tickerMarketMetricsFixture(ticker, url.searchParams.get('metric')))
     return
   }
 
   const disclosuresRoute = path.match(/^\/v1\/tickers\/([^/]+)\/disclosures$/)
-  if (disclosuresRoute && isFixtureTicker(decodeURIComponent(disclosuresRoute[1]))) {
+  if (disclosuresRoute && isListing(decodeURIComponent(disclosuresRoute[1]))) {
     send(response, 200, tickerDisclosuresFixture(decodeURIComponent(disclosuresRoute[1])))
     return
   }
 
+  const insidersRoute = path.match(/^\/v1\/tickers\/([^/]+)\/insider-trades$/)
+  if (insidersRoute && isFixtureTicker(decodeURIComponent(insidersRoute[1]))) {
+    send(response, 200, insiderTradesFixture(decodeURIComponent(insidersRoute[1]), Number(url.searchParams.get('limit') ?? 100)))
+    return
+  }
+
   const actionsRoute = path.match(/^\/v1\/tickers\/([^/]+)\/corporate-actions$/)
-  if (actionsRoute && isFixtureTicker(decodeURIComponent(actionsRoute[1]))) {
+  if (actionsRoute && isListing(decodeURIComponent(actionsRoute[1]))) {
     const ticker = decodeURIComponent(actionsRoute[1])
     sendTickerRead(response, url, 'corporate-actions', ticker, tickerCorporateActionsFixture(ticker))
     return
@@ -633,6 +720,13 @@ const server = createServer((request, response) => {
   if (atlasMember) {
     const base = JSON.parse(JSON.stringify(tickerSummaryFixture('QAS')).replaceAll('"QAS"', JSON.stringify(atlasMember.symbol)))
     send(response, 200, { ...base, quote: { ...base.quote, name: atlasMember.name } })
+    return
+  }
+
+  // Nothing is said of most funds of the list but their lists and prices, and that they have no events, filings, payouts or multiples of their own.
+  const silent = path.match(/^\/v1\/tickers\/([^/]+)\//)?.[1]
+  if (silent && !isFixtureTicker(decodeURIComponent(silent)) && isListing(decodeURIComponent(silent))) {
+    send(response, 404, { detail: 'not_found' })
     return
   }
 

@@ -131,7 +131,11 @@ export async function fetchBackendResponse(
   }: {
     context: string
     timeoutMs?: number
-    /** Sends no session, even for a signed-in reader: for an answer kept for everyone. */
+    /**
+     * Neither reads nor sends the session, even of a signed-in reader: for an answer kept for
+     * everyone. Clerk's `auth()` throws on a page that `proxy.ts` leaves out, and a session that
+     * cannot be renewed would fail a question that does not depend on it.
+     */
     asVisitor?: boolean
     init?: RequestInit & {
       next?: {

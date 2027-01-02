@@ -3,6 +3,7 @@ import type { ColumnItem, ColumnSeries } from './charts-rows'
 import type { DatedFrame, RiverFlow, RiverNode, RiverStage, StreamPart, StreamPoint, TreemapGroup } from './charts'
 import type { CompareSeries, DotItem, DotMeasure, MemberChange, MemberColumn, MemberOthers, MemberRow, OverlapData, SpanGrouping, SpanPeriod, SpanStop } from './charts-funds'
 import type { EventLane, LaneEvent } from './charts-time'
+import type { IndicatorSources } from './indicator'
 import type { Links } from './links'
 import type { StudyView } from './study'
 import type { Connection, InstrumentDate, InstrumentIdentity, InstrumentSeries, InstrumentUnit, SeriesPoint, SeriesRange } from './view'
@@ -14,6 +15,15 @@ export type ByCurrency<T> = Readonly<Record<string, T>>
 
 /** One view of a long history: the lines of every range, for one currency and one basis. */
 export type HistoryView = { series: readonly InstrumentSeries[]; ranges: readonly SeriesRange[] }
+
+/** The fund an index is seen through: its list is the fund's, never the index's own. */
+export type SeenThrough = {
+  /** What it is called where its figures stand: its ticker. */
+  code: string
+  name: string | null
+  /** Its page, when it has one. */
+  href: string | null
+}
 
 /**
  * What a list of holdings says of itself. A list is one day's, and it comes out weeks later: wherever its
@@ -28,6 +38,15 @@ export type FundList = {
   old: boolean
   /** Contracts the list of holdings leaves out, when they matter, and how much of the fund they stand for: null while the filing does not size them all. */
   contracts: { count: number; share: number | null } | null
+  /** On the page of an index: whose list it is. Every block then says so, with the day, where it is seen without opening anything. */
+  through?: SeenThrough & {
+    /** The day the list became public. */
+    published: InstrumentDate | null
+    /** What the filing does not call a share. In no figure of the page. */
+    others: { count: number; share: number } | null
+    /** Its filing calls no line a share, so nothing can be drawn: that is said, never that the fund held none. */
+    unsaid?: true
+  }
 }
 
 /** What it holds, as a map: shares by sector, or by country when few have a sector; bonds by kind, with a tile for each issuer when there are several. */
@@ -122,11 +141,29 @@ export type FundHoldings = { list: FundList; bonds: boolean; itemName: string; /
 export type FundThrough = {
   /** The day of the list, when only one is held. */
   only?: InstrumentDate
+  /** The latest of the lists that can be drawn, on the page of an index. A later one can be in `unsaid`. */
+  list?: FundList
+  /** Days left out because their filing does not say which lines are shares. */
+  unsaid?: readonly InstrumentDate[]
   past?: readonly DatedGrouping[]
   ladder?: { /** What falls due. */ title: string; series: readonly ColumnSeries[]; frames: readonly { date: InstrumentDate; columns: readonly ColumnItem[] }[]; max: number }
   /** Null for a fund of few holdings: all of them are its largest. */
   concentration: Concentration | null
 }
+
+/** Which shares are in one list and not in the one before it. */
+export type ListChanges = {
+  /** The newer of the two. */
+  list: FundList
+  /** Null when only one list is held. */
+  from: InstrumentDate | null
+  /** The one of the two whose filing does not say which lines are shares: then nothing can be compared. */
+  unsaid?: InstrumentDate
+  /** Each with its weight in the list that has it. */
+  entered: readonly ListedShare[]
+  gone: readonly ListedShare[]
+}
+export type ListedShare = { key: string; name: string; href?: string; weight: number }
 
 /** `data` is null when no other fund shares enough to be called close. */
 export type FundOverlap = { data: OverlapData | null; /** How many were compared. */ compared: number; /** What counts as close, in percent. */ floor: number }
@@ -147,7 +184,7 @@ export type FundRiver = {
 /** What moves it, from prices. Each part is null when nothing of it is known. */
 export type FundMoves = {
   /** `basis`: what the weekly moves count, "with payouts, in euros". */
-  link: (Links & { basis: string }) | null
+  link: (Links & { basis: string; /** Who published what stands in for one of the others. `of`: the kind of what it published, where that is known. */ sources: readonly (IndicatorSources[number] & { of?: string })[] }) | null
   /** Its return by year and what the exchange rate added, by currency, the reader's first. */
   currency: { series: readonly ColumnSeries[]; /** The year still running, and the last day it counts. */ open: { year: number; to: InstrumentDate } | null; views: readonly { key: string; label: string; totalLabel: string; columns: readonly ColumnItem[] }[] } | null
 }
@@ -200,3 +237,6 @@ export type IndexMembers = {
 }
 
 export type { SeriesPoint }
+
+/** What each tab of a fund is drawn from: its ticker, its own address and the currency it trades in. */
+export type FundTab = { code: string; page: string; traded: string | null; /** What it is: "ETF". */ line: string | null }

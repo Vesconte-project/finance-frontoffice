@@ -5,7 +5,7 @@ import { ModelLabError, type Draft } from '../lib/model-lab/contract'
 import { defaultValues } from '../lib/model-lab/params'
 import { DEFAULT_SENTENCE } from '../lib/model-lab/thesis-sentence'
 import { percent } from '../lib/model-lab/runs-view'
-import { allowanceMeter, allowanceWords } from '../lib/model-lab/composer-view'
+import { allowanceMeter, allowanceWords, runsOpenWithPro } from '../lib/model-lab/composer-view'
 import { createPlatformClient } from '../lib/platform-client'
 
 /*
@@ -129,6 +129,16 @@ test('GET /viewer: an unavailable balance keeps null numbers and its reason, and
   assert.equal(budget.kind, 'budget')
   assert.deepEqual(allowanceWords(budget), { state: 'missing', text: 'Not set up yet' })
   assert.notDeepEqual(allowanceWords(budget), allowanceWords(await readQuota({ remaining: 0, limit: 100, status: 'exhausted', reason: null })))
+})
+
+test('Pro opens the run only for the one reason that says a plan is all that is missing', async () => {
+  const none = { remaining: null, limit: null, period_ends_at: null, status: 'unavailable' }
+  assert.equal(runsOpenWithPro(await readQuota({ ...none, reason: 'research_plan_required' })), true)
+  for (const reason of ['feature_internal', 'internal_research_permission_required', 'entitlement_required', 'entitlement_expired', 'subscription_ineligible', 'confirmed_period_expired',
+    'billing_stale', 'billing_unavailable', 'policy_unconfigured', 'usage_policy_unavailable', 'internal_budget_not_configured', 'a_reason_added_later', null]) {
+    assert.equal(runsOpenWithPro(await readQuota({ ...none, reason })), false, String(reason))
+  }
+  assert.equal(runsOpenWithPro(await readQuota({ remaining: 0, limit: 100, status: 'exhausted', reason: null })), false)
 })
 
 test('GET /viewer: an unknown or absent status reads as unavailable, and a quota without its unit fails the read', async () => {

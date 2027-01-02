@@ -5,6 +5,7 @@ import { useParams } from 'next/navigation'
 import { useScrollRuntime } from '@/components/motion/ScrollRuntime'
 import { createUniverse, ensureOwnLinks, projectUniverse, type ProjectedNode } from '@/lib/ticker-universe'
 import { headerMenuOpen, onHeaderMenuChange } from '@/components/header-menu/menu-open-signal'
+import { onIdleFrame } from '@/lib/idle-frame'
 import {
   adoptFlight,
   ARRIVAL_MS,
@@ -55,7 +56,7 @@ export default function TickerUniverse({ node }: { node?: string }) {
 
     const flight = adoptFlight(ticker)
     const handoff = flight?.handoff ?? null
-    const universe = flight?.universe ?? createUniverse(ticker, html.clientWidth, window.innerHeight)
+    const universe = flight?.universe ?? createUniverse(ticker, document.body.clientWidth, window.innerHeight)
     // Links the node gains here (the homepage gave it too few) fade in.
     const ownLinksFrom = flight?.ownLinksFrom ?? ensureOwnLinks(universe)
     const plan = flight?.plan ?? planCamera(universe, null)
@@ -64,6 +65,8 @@ export default function TickerUniverse({ node }: { node?: string }) {
     const startedAt = flight?.startedAt ?? performance.now()
     let idle = 0
     let rafId = 0
+    /** Cancels the frame that waits for the page to be done, while one does. */
+    let resting: (() => void) | null = null
     let visible = true
     let done = !arriving
     let dpr = 1, cssW = 0, cssH = 0
@@ -118,6 +121,7 @@ export default function TickerUniverse({ node }: { node?: string }) {
 
     function frame(now: number) {
       rafId = 0
+      resting = null
       const k = done ? 1 : ease(Math.min(1, (now - startedAt) / ARRIVAL_MS))
       const box = canvas!.getBoundingClientRect()
       const band = bandOf()?.getBoundingClientRect()
@@ -173,15 +177,22 @@ export default function TickerUniverse({ node }: { node?: string }) {
     function schedule() {
       // At rest it pauses under an open header menu, as in a hidden tab
       // (menu-open-signal); an arrival flight always finishes.
-      if (rafId || !visible || document.hidden || (reducedMotion && done) || (done && headerMenuOpen())) return
-      rafId = requestAnimationFrame(tick)
+      if (rafId || resting || !visible || document.hidden || (reducedMotion && done) || (done && headerMenuOpen())) return
+      // At rest it leaves the processor to what the reader asked for.
+      if (done) resting = onIdleFrame(tick, lastFrame)
+      else rafId = requestAnimationFrame(tick)
     }
     function tick(now: number) {
       rafId = 0
-      // At rest the turn is slow enough for half the frame rate.
-      if (done && now - lastFrame < 30) { schedule(); return }
+      resting = null
       lastFrame = now
       frame(now)
+    }
+
+    /** Now, in place of a frame that waits. */
+    function redraw() {
+      resting?.()
+      tick(performance.now())
     }
 
     const observer = new IntersectionObserver(([entry]) => {
@@ -191,13 +202,13 @@ export default function TickerUniverse({ node }: { node?: string }) {
     observer.observe(canvas)
     const onVisibility = () => { if (!document.hidden) schedule() }
     const stopMenuWatch = onHeaderMenuChange((open) => { if (!open) schedule() })
-    const onResize = () => { remembered = false; if (!rafId) frame(performance.now()) }
+    const onResize = () => { remembered = false; if (!rafId) redraw() }
     // A reduced-motion page has no idle frames to repaint a theme change.
     const refreshTheme = () => {
       const next = readPalette(g)
       if (next.accent === palette.accent && next.bg === palette.bg) return
       palette = next
-      if (!rafId) frame(performance.now())
+      if (!rafId) redraw()
     }
     const scheme = window.matchMedia('(prefers-color-scheme: dark)')
     const themeObserver = new MutationObserver(refreshTheme)
@@ -211,6 +222,7 @@ export default function TickerUniverse({ node }: { node?: string }) {
 
     return () => {
       if (rafId) cancelAnimationFrame(rafId)
+      resting?.()
       observer.disconnect()
       themeObserver.disconnect()
       scheme.removeEventListener('change', refreshTheme)

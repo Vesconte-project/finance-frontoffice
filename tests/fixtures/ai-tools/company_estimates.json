@@ -1,0 +1,247 @@
+{
+  "tool": "company_estimates",
+  "reference": "ai_test0001",
+  "asOf": "2026-12-22",
+  "data": {
+    "company": {
+      "ticker": "AAPL",
+      "name": "Apple Inc.",
+      "url": "https://vesconte.com/stocks/AAPL"
+    },
+    "next": [
+      {
+        "id": "f1",
+        "label": "Expected earnings per share",
+        "item": "expected_eps",
+        "value": 1.7512,
+        "unit": "per share, currency not stated",
+        "period": "2027Q1, 2027-01-28",
+        "kind": "fact",
+        "source": "Data provider",
+        "sourceUrl": "https://vesconte.com/stocks/AAPL/events#reported-against-estimate",
+        "destination": "events.reported-against-estimate"
+      },
+      {
+        "id": "f2",
+        "label": "Expected revenue",
+        "item": "expected_revenue",
+        "value": 102123456789,
+        "unit": "currency not stated",
+        "period": "2027Q1, 2027-01-28",
+        "kind": "fact",
+        "source": "Data provider",
+        "sourceUrl": "https://vesconte.com/stocks/AAPL/events#reported-against-estimate",
+        "destination": "events.reported-against-estimate"
+      }
+    ],
+    "past": [
+      {
+        "id": "f3",
+        "label": "Expected earnings per share",
+        "item": "expected_eps",
+        "value": 1.7512,
+        "unit": "per share, currency not stated",
+        "period": "2026Q4, 2026-10-30",
+        "kind": "fact",
+        "source": "Data provider",
+        "sourceUrl": "https://vesconte.com/stocks/AAPL/events#reported-against-estimate",
+        "destination": "events.reported-against-estimate"
+      },
+      {
+        "id": "f4",
+        "label": "Expected revenue",
+        "item": "expected_revenue",
+        "value": 102123456789,
+        "unit": "currency not stated",
+        "period": "2026Q4, 2026-10-30",
+        "kind": "fact",
+        "source": "Data provider",
+        "sourceUrl": "https://vesconte.com/stocks/AAPL/events#reported-against-estimate",
+        "destination": "events.reported-against-estimate"
+      },
+      {
+        "id": "f5",
+        "label": "Reported earnings per share",
+        "item": "reported_eps",
+        "value": 1.8534,
+        "unit": "per share, currency not stated",
+        "period": "2026Q4, 2026-10-30",
+        "kind": "fact",
+        "source": "Data provider",
+        "sourceUrl": "https://vesconte.com/stocks/AAPL/events#reported-against-estimate",
+        "destination": "events.reported-against-estimate"
+      },
+      {
+        "id": "f6",
+        "label": "Reported revenue",
+        "item": "reported_revenue",
+        "value": 103123456789,
+        "unit": "currency not stated",
+        "period": "2026Q4, 2026-10-30",
+        "kind": "fact",
+        "source": "Data provider",
+        "sourceUrl": "https://vesconte.com/stocks/AAPL/events#reported-against-estimate",
+        "destination": "events.reported-against-estimate"
+      },
+      {
+        "id": "f7",
+        "label": "Expected earnings per share",
+        "item": "expected_eps",
+        "value": 1.7512,
+        "unit": "per share, currency not stated",
+        "period": "2026Q3, 2026-07-31",
+        "kind": "fact",
+        "source": "Data provider",
+        "sourceUrl": "https://vesconte.com/stocks/AAPL/events#reported-against-estimate",
+        "destination": "events.reported-against-estimate"
+      },
+      {
+        "id": "f8",
+        "label": "Expected revenue",
+        "item": "expected_revenue",
+        "value": 102123456789,
+        "unit": "currency not stated",
+        "period": "2026Q3, 2026-07-31",
+        "kind": "fact",
+        "source": "Data provider",
+        "sourceUrl": "https://vesconte.com/stocks/AAPL/events#reported-against-estimate",
+        "destination": "events.reported-against-estimate"
+      },
+      {
+        "id": "f9",
+        "label": "Reported earnings per share",
+        "item": "reported_eps",
+        "value": 1.8534,
+        "unit": "per share, currency not stated",
+        "period": "2026Q3, 2026-07-31",
+        "kind": "fact",
+        "source": "Data provider",
+        "sourceUrl": "https://vesconte.com/stocks/AAPL/events#reported-against-estimate",
+        "destination": "events.reported-against-estimate"
+      },
+      {
+        "id": "f10",
+        "label": "Reported revenue",
+        "item": "reported_revenue",
+        "value": 103123456789,
+        "unit": "currency not stated",
+        "period": "2026Q3, 2026-07-31",
+        "kind": "fact",
+        "source": "Data provider",
+        "sourceUrl": "https://vesconte.com/stocks/AAPL/events#reported-against-estimate",
+        "destination": "events.reported-against-estimate"
+      },
+      {
+        "id": "f11",
+        "label": "Expected earnings per share",
+        "item": "expected_eps",
+        "value": 1.7512,
+        "unit": "per share, currency not stated",
+        "period": "2026Q2, 2026-05-01",
+        "kind": "fact",
+        "source": "Data provider",
+        "sourceUrl": "https://vesconte.com/stocks/AAPL/events#reported-against-estimate",
+        "destination": "events.reported-against-estimate"
+      },
+      {
+        "id": "f12",
+        "label": "Expected revenue",
+        "item": "expected_revenue",
+        "value": 102123456789,
+        "unit": "currency not stated",
+        "period": "2026Q2, 2026-05-01",
+        "kind": "fact",
+        "source": "Data provider",
+        "sourceUrl": "https://vesconte.com/stocks/AAPL/events#reported-against-estimate",
+        "destination": "events.reported-against-estimate"
+      },
+      {
+        "id": "f13",
+        "label": "Reported earnings per share",
+        "item": "reported_eps",
+        "value": 1.8534,
+        "unit": "per share, currency not stated",
+        "period": "2026Q2, 2026-05-01",
+        "kind": "fact",
+        "source": "Data provider",
+        "sourceUrl": "https://vesconte.com/stocks/AAPL/events#reported-against-estimate",
+        "destination": "events.reported-against-estimate"
+      },
+      {
+        "id": "f14",
+        "label": "Reported revenue",
+        "item": "reported_revenue",
+        "value": 103123456789,
+        "unit": "currency not stated",
+        "period": "2026Q2, 2026-05-01",
+        "kind": "fact",
+        "source": "Data provider",
+        "sourceUrl": "https://vesconte.com/stocks/AAPL/events#reported-against-estimate",
+        "destination": "events.reported-against-estimate"
+      },
+      {
+        "id": "f15",
+        "label": "Expected earnings per share",
+        "item": "expected_eps",
+        "value": 1.7512,
+        "unit": "per share, currency not stated",
+        "period": "2026Q1, 2026-01-30",
+        "kind": "fact",
+        "source": "Data provider",
+        "sourceUrl": "https://vesconte.com/stocks/AAPL/events#reported-against-estimate",
+        "destination": "events.reported-against-estimate"
+      },
+      {
+        "id": "f16",
+        "label": "Expected revenue",
+        "item": "expected_revenue",
+        "value": 102123456789,
+        "unit": "currency not stated",
+        "period": "2026Q1, 2026-01-30",
+        "kind": "fact",
+        "source": "Data provider",
+        "sourceUrl": "https://vesconte.com/stocks/AAPL/events#reported-against-estimate",
+        "destination": "events.reported-against-estimate"
+      },
+      {
+        "id": "f17",
+        "label": "Reported earnings per share",
+        "item": "reported_eps",
+        "value": 1.8534,
+        "unit": "per share, currency not stated",
+        "period": "2026Q1, 2026-01-30",
+        "kind": "fact",
+        "source": "Data provider",
+        "sourceUrl": "https://vesconte.com/stocks/AAPL/events#reported-against-estimate",
+        "destination": "events.reported-against-estimate"
+      },
+      {
+        "id": "f18",
+        "label": "Reported revenue",
+        "item": "reported_revenue",
+        "value": 103123456789,
+        "unit": "currency not stated",
+        "period": "2026Q1, 2026-01-30",
+        "kind": "fact",
+        "source": "Data provider",
+        "sourceUrl": "https://vesconte.com/stocks/AAPL/events#reported-against-estimate",
+        "destination": "events.reported-against-estimate"
+      }
+    ]
+  },
+  "withheld": [
+    {
+      "topic": "prices",
+      "destination": "overview.price",
+      "url": "https://vesconte.com/stocks/AAPL#price"
+    },
+    {
+      "topic": "readings",
+      "destination": "overview.technicals",
+      "url": "https://vesconte.com/stocks/AAPL#signals"
+    }
+  ],
+  "notice": "Estimates and results from a data provider, not from the SEC. General information, not advice.",
+  "truncated": false,
+  "omitted": []
+}

@@ -60,7 +60,7 @@ const verdictsIn = (file: string) => scanCopy(file).strings
 
 test('no page or route of the site gives a buy or sell verdict in its own words', () => {
   const files = shown()
-  for (const page of ['components/stocks/StockOverviewClient.tsx', 'components/marketing/home/day/Board.tsx', 'lib/faq-content.ts', 'lib/state-copy.ts', 'app/api/tickers/index/route.ts']) {
+  for (const page of ['components/stocks/StockOverviewClient.tsx', 'components/charts/price/PriceChart.tsx', 'components/marketing/home/day/Board.tsx', 'lib/faq-content.ts', 'lib/state-copy.ts', 'app/api/tickers/search/route.ts']) {
     assert.ok(files.includes(page), `${page} is read`)
   }
   const found = files.flatMap((file) => verdictsIn(file).map(({ line, text }) => ({ file, line, text })))

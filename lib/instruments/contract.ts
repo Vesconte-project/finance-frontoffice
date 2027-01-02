@@ -58,11 +58,11 @@ export function isPending(payload: unknown, part?: string): boolean {
   return part === undefined ? pending.length > 0 : pending.includes(part)
 }
 
-/** Who the answer is about: the instrument it was asked for, and its name. */
-export function headOf(payload: unknown, id: string, kind: InstrumentKind): { raw: Raw; name: string } {
+/** Who the answer is about: the instrument it was asked for, and its name. `kinds`: what it can be. Nobody has said yet what an `unclassified` listing is. */
+export function headOf(payload: unknown, id: string, ...kinds: readonly (InstrumentKind | 'unclassified')[]): { raw: Raw; name: string } {
   const raw = object(payload, 'answer'), head = object(raw.instrument, 'instrument')
   if (head.id !== id) refuse('instrument.id')
-  oneOf(kind)(head.kind, 'instrument.kind')
+  oneOf(...kinds)(head.kind, 'instrument.kind')
   return { raw, name: words(head.name, 'instrument.name') }
 }
 
@@ -90,15 +90,17 @@ export const linksIn = (value: unknown) => each((item, at) => {
 
 /* ---------- Periods ---------- */
 
-/** How often a figure comes. One of a whole month, quarter or year is sent by the first day of it. */
-export type Every = 'day' | 'month' | 'quarter' | 'year'
-const MONTHS = { month: 1, quarter: 3, year: 12 } as const
+/** How often a figure comes. One of a whole month, quarter, half-year or year is sent by the first day of it. */
+export type Every = 'day' | 'month' | 'quarter' | 'half_year' | 'year'
+const MONTHS = { month: 1, quarter: 3, half_year: 6, year: 12 } as const
 export function periodOf(date: string, every: Every, where: string): InstrumentDate {
   if (every === 'day') return date
   const year = date.slice(0, 4), first = Number(date.slice(5, 7))
   if (!date.endsWith('-01') || (first - 1) % MONTHS[every]) return refuse(where)
-  return every === 'year' ? year : every === 'quarter' ? `${year}-Q${(first + 2) / 3}` : date.slice(0, 7)
+  return every === 'year' ? year : every === 'half_year' ? `${year}-S${(first + 5) / 6}` : every === 'quarter' ? `${year}-Q${(first + 2) / 3}` : date.slice(0, 7)
 }
+/** The first day of the period that a day is in. */
+export const startOf = (date: string, every: Exclude<Every, 'day'>) => `${date.slice(0, 4)}-${String(Math.floor((Number(date.slice(5, 7)) - 1) / MONTHS[every]) * MONTHS[every] + 1).padStart(2, '0')}-01`
 export const inPeriods = (list: readonly SeriesPoint[], every: Every, where: string): SeriesPoint[] => list.map(({ date, value }) => ({ date: periodOf(date, every, where), value }))
 /** The first day of the period so many after the one of a date. */
 const move = (date: string, every: Every, by: number) => (every === 'day' ? new Date(Date.parse(date) + by * 86_400_000) : new Date(Date.UTC(Number(date.slice(0, 4)), Number(date.slice(5, 7)) - 1 + by * MONTHS[every], 1))).toISOString().slice(0, 10)
@@ -126,6 +128,14 @@ export function breaksOf(one: Raw, where: string, every: Every = 'day'): { break
   return breaks.length ? { breaks } : {}
 }
 
+/** The first days at an exchange rate of another source, for an answer whose line was read in another money (`rate-sources.ts`). */
+export function rateBreaksOf(raw: Raw): { rateBreaks?: InstrumentDate[] } {
+  const { breaks } = breaksOf({ breaks: raw.rateBreaks }, 'rateBreaks')
+  return breaks ? { rateBreaks: breaks } : {}
+}
+/** Whether the two ends of a change have exchange rates of different sources. */
+export const acrossRates = (change: Raw, where: string) => maybe(flag)(change.acrossRateSources, `${where}.acrossRateSources`) === true
+
 /** For a line of `/study` without any figure because each would be of two ways of counting. Null when that is not why. */
 export function onlyRecounted(raw: Raw, every: Every = 'day'): OnlyRecounted | null {
   const { breaks } = breaksOf(raw, 'answer', every)
@@ -135,7 +145,7 @@ export function onlyRecounted(raw: Raw, every: Every = 'day'): OnlyRecounted | n
 /** What each period is called after the change over it, and how long it is, in days or in months. */
 const PERIOD: Readonly<Record<string, { name: string } & ({ days: number } | { months: number })>> = {
   '1D': { name: 'in 1 day', days: 1 }, '1W': { name: 'in 1 week', days: 7 }, '1M': { name: 'in 1 month', months: 1 }, '6M': { name: 'in 6 months', months: 6 },
-  '1Y': { name: 'in 1 year', months: 12 }, '5Y': { name: 'in 5 years', months: 60 }, '10Y': { name: 'in 10 years', months: 120 },
+  '1Y': { name: 'in 1 year', months: 12 }, '5Y': { name: 'in 5 years', months: 60 }, '10Y': { name: 'in 10 years', months: 120 }, '20Y': { name: 'in 20 years', months: 240 },
 }
 /** A change starts on the last day with a value by its calendar date. So many days before it are a weekend with its holidays, as from Maundy Thursday to the Tuesday after; more are days without a figure. */
 const WEEKEND = 4
@@ -170,7 +180,7 @@ export function usualWords(readings: readonly { label: string; years: number }[]
  * How often a reading of `/study` comes: by the day, unless it says by the month or the quarter. Null for a rhythm the backend has before the
  * page has words for it: the reading is then left out, and logged.
  */
-export function rhythmOf(one: Raw, key: string, where: string, kind: string): Exclude<Every, 'year'> | null {
+export function rhythmOf(one: Raw, key: string, where: string, kind: string): Exclude<Every, 'half_year' | 'year'> | null {
   const every = maybe(words)(one.every, `${where}.every`) ?? 'day'
   if (every === 'day' || every === 'month' || every === 'quarter') return every
   console.error(`[${kind}]`, `A reading with a rhythm without words here is left out: ${key} ${every}`)

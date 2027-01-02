@@ -5,7 +5,7 @@
 import type { Choice } from './choice'
 import { rulesOf } from './choice'
 import { cloudsOf } from './cloud'
-import { companyOf, valueOf, type Company, type CompanyFigures, type FigureKey } from './contract'
+import { companyOf, sourcesOf, valueOf, type Company, type CompanyFigures, type FigureKey } from './contract'
 import { writeFigure } from './format'
 import { middleOf, orderCompanies, spreadsOf, type Order } from './order'
 
@@ -27,6 +27,7 @@ export function catalogueOf({ figures, companies, asOf }: CompanyFigures) {
     /** The value with as many companies above it as below, or null when no company has the figure. */
     middle: (key: FigureKey) => (spreads[key]?.length ? middleOf(spreads[key]) : null),
     asOf,
+    sources: sourcesOf(companies),
     /** One figure of every company, in the order of the list. */
     valuesOf: (key: FigureKey): readonly (number | null)[] => values[key] ?? [],
     clouds: cloudsOf(figures, values),

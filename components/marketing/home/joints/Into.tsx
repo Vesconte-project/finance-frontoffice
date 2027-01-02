@@ -7,6 +7,7 @@ import { listen, type Frame } from './field'
 import { bearing, choose, clamp, ends, mix, part, share, soft, type Chosen, type Point } from './flight'
 import styles from './Into.module.css'
 import { placeIn } from './places'
+import { companyHref } from '@/lib/instruments/href'
 
 /** Where the first section begins its own motion: when the middle of the place has come up to here, in heights of the view (Pen.tsx). The place has arrived a little before. */
 const START = 0.62
@@ -415,7 +416,7 @@ export default function Into({ children, stays }: { children: ReactNode; stays?:
       <div className={styles.over}>
         <div className={styles.disc} data-part="disc" aria-hidden="true" inert><div className={styles.relief} data-part="relief" /></div>
         {stays
-          ? <Link prefetch={false} className={styles.tag} data-part="tag" href={`/stocks/${stays.symbol}`} aria-label={`${stays.company}, ${stays.symbol}`}>{stays.symbol}</Link>
+          ? <Link prefetch={false} className={styles.tag} data-part="tag" href={companyHref(stays.symbol)} aria-label={`${stays.company}, ${stays.symbol}`}>{stays.symbol}</Link>
           : <span className={styles.tag} data-part="tag" aria-hidden="true">{mark}</span>}
       </div>
       <div data-part="place" className={styles.place}>{children}</div>

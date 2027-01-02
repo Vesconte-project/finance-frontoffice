@@ -1,9 +1,11 @@
 import type { PageKind } from './href'
+import { CHANGES_TITLE, FALLS_TITLE, RETURNS_TITLE } from './times'
 
 /**
  * What each kind's page will show, block by block, for an instrument whose figures are not there yet. It is the
  * drawn page of the kind (`components/instruments/examples/`) without its figures: the same tabs, blocks, order and
- * places. A kind keeps its entry for as long as the search list can name an instrument of it without figures.
+ * places. A drawn block that no free source has figures for is not here, so no page promises it. A kind keeps its entry
+ * for as long as the search list can name an instrument of it without figures.
  */
 export type BuiltPanel = {
   /** At most four words. `{name}` is the instrument's. */
@@ -67,6 +69,10 @@ const aside = (title: string, says: string): BuiltPanel => panel(title, 130, 130
 const study = (title: string, says: string, readings: string): BuiltChapter => ({ ...chapter('study', title, 280, 200, says), aside: aside('Key readings', readings) })
 /** Who holds which side of its futures: one block, whatever the kind. */
 const positions = (what: string): BuiltChapter => chapter('positions', 'Futures positions', 240, 200, `Who is long and who is short in US futures on ${what}, each beside its usual range.`)
+/** The two that stand under the first chart, whatever the kind: what it did when shares fell, and over each period. */
+const falls = (says: string, wide = 240, phone = 220): BuiltChapter => chapter('falls', FALLS_TITLE, wide, phone, says)
+const beside = (what: string): BuiltChapter => falls(`Each large fall of shares, and what ${what} did from the same high to the same low.`)
+const returns = (title: string, says: string): BuiltChapter => chapter('returns', title, 280, 220, says)
 /** The last one, with the closest of them in a list. */
 const related = (title: string, says: string, closest: string): BuiltChapter => ({ ...chapter('related', title, 260, 160, says), aside: aside('Closest', closest) })
 
@@ -75,6 +81,8 @@ export const BEING_BUILT: Record<BeingBuiltKind, Readonly<Record<string, BuiltTa
     overview: {
       lead: study('Latest and past figures', 'The indicator over the years you choose, with its change over each period.', 'How fast it moved in recent months, beside its usual range.'),
       chapters: [
+        beside('the indicator'),
+        returns(CHANGES_TITLE, 'How far the indicator rose or fell in recent years, since it began and in years of high inflation.'),
         group('releases', undefined, [
           panel('Next release', 150, 130, 'The day and the hour of the next release, and the period it is about.'),
           panel('Releases', 150, 200, 'What each release said on its day, beside what is known of that period today.'),
@@ -86,20 +94,23 @@ export const BEING_BUILT: Record<BeingBuiltKind, Readonly<Record<string, BuiltTa
     overview: {
       lead: study('Growth', 'How the index grew over the years you choose, and whether that counts dividends.', 'Price against profit, dividends and size, each beside its usual range.'),
       chapters: [
+        falls('Every large fall of the index, how long it lasted and when the old high was reached again.', 280),
+        returns(RETURNS_TITLE, 'The return of the index after inflation: in recent years, since the first one and in years of high inflation.'),
         chapter('moved', 'Return breakdown', 130, 200, 'How much of the return came from the price and how much from dividends.'),
-        chapter('map', 'Members by size', 280, 200, 'Every company in the index as a tile, sized by its weight and coloured by its return.'),
+        chapter('map', 'Fund holdings by size', 280, 200, 'The shares of a fund that follows the index, each sized by its weight in the fund.'),
         chapter('beside', 'World markets', 260, 200, 'Every index of shares, by its change over each period, apart by whether it counts dividends.'),
         chapter('due', 'Events, next four weeks', 130, 150, 'The reports and meetings due where the index is from, each on its day.'),
+        chapter('moved-with', 'Correlation', 260, 200, 'How closely the index has moved with bonds, gold and the dollar, and what each did in its worst weeks.'),
         positions('the index'),
         related('Related indexes', 'Other indexes, nearer when they move more like this one.', 'The indexes that move most like this one, with the return of each.'),
       ],
     },
     members: {
-      lead: [panel('Members over time', 280, 220, 'The largest companies of the index on any past date, and what became of them.')],
+      lead: [panel('Fund holdings over time', 280, 220, 'The largest shares in a fund that follows the index, on the day of each of its lists.')],
       chapters: [
-        chapter('concentration', 'Concentration', 200, 130, 'How much of the index its largest companies make up, year by year.'),
-        chapter('all', 'All members', 280, 220, 'Every company in the index with its weight, its return and its part of the gain.'),
-        chapter('changes', 'Member changes', 220, 220, 'Which companies joined and left, when, and how each did afterwards.'),
+        chapter('concentration', 'Fund concentration', 200, 130, 'How much of a fund that follows the index its largest shares make up, quarter by quarter.'),
+        chapter('all', 'All fund holdings', 280, 220, 'Every share in a fund that follows the index, with its weight and its sector.'),
+        chapter('changes', 'Fund holding changes', 220, 220, 'Which shares are in one list of a fund that follows the index and not in the next.'),
         chapter('unchanged', 'Index without changes', 200, 130, 'The index against a copy of it that kept its old members.'),
       ],
     },
@@ -108,6 +119,8 @@ export const BEING_BUILT: Record<BeingBuiltKind, Readonly<Record<string, BuiltTa
     overview: {
       lead: { ...chapter('study', 'Economy', 280, 200, 'The country’s output, prices, rates and debt, one at a time, over the years you choose.'), aside: aside('Latest figures', 'The newest figure of each kind, with its period and how it is counted.') },
       chapters: [
+        falls('Every large fall of the country’s main share index, how long it lasted and when it was over.', 280),
+        returns(RETURNS_TITLE, 'The return of its shares after inflation: in recent years, since the first one and in years of high inflation.'),
         [
           chapter('sectors', 'Output by sector', 200, 160, 'How much of the country’s output manufacturing and services make, year by year.'),
           chapter('connected', 'Connected to', 200, 160, 'The central bank, the currency and the government bonds of the country, each with the reason.'),
@@ -135,11 +148,54 @@ export const BEING_BUILT: Record<BeingBuiltKind, Readonly<Record<string, BuiltTa
         chapter('outside', 'Foreign companies', 260, 150, 'Companies based elsewhere, by the share of their sales that each counts in this country.'),
       ],
     },
+    property: {
+      lead: chapter('prices', 'House prices', 280, 200, 'What homes were sold for over the years you choose, with and without inflation.'),
+      chapters: [
+        chapter('regions', 'Regions', 280, 220, 'Arrivals, population, incomes, unemployment and short lets of each region, on a map and over the years.'),
+        [
+          chapter('incomes', 'Prices and incomes', 210, 160, 'What homes cost against what people earn, year by year.'),
+          chapter('rates', 'Loan rates', 210, 160, 'The interest on new home loans and on all home loans, over the years.'),
+        ],
+        [
+          chapter('average', 'Average price', 180, 150, 'What homes in the country cost on average, over the years.'),
+          chapter('payment', 'Monthly payment', 180, 150, 'What the loan on an average home costs a month, at the price and rate of each date.'),
+        ],
+        [
+          chapter('types', 'Loan types', 210, 160, 'How much of the new home loans has a rate that is variable or fixed for up to a year.'),
+          chapter('share', 'Share paid with loans', 210, 160, 'How much of the money paid for homes came from bank loans.'),
+        ],
+        chapter('loans', 'New home loans', 200, 160, 'How much banks lent to buy homes, quarter by quarter.'),
+        [
+          chapter('sold', 'Homes sold', 180, 150, 'How many homes were sold, period by period.'),
+          chapter('licensed', 'Homes licensed', 180, 150, 'How many new homes were licensed.'),
+        ],
+        chapter('commercial', 'Offices, shops and industry', 230, 180, 'What commercial property was sold for, year by year, beside homes.'),
+        [
+          chapter('investment', 'Public investment', 210, 160, 'What the state spends on lasting things, year by year.'),
+          chapter('taxes', 'Property taxes', 210, 160, 'What yearly taxes on land and buildings bring in.'),
+        ],
+        chapter('others', 'Other countries', 230, 200, 'House prices, public investment and property taxes of each country.'),
+        chapter('companies', 'Property companies', 180, 150, 'The listed property companies and property funds based in the country.'),
+        chapter('buying', 'Buying and renting', 280, 220, 'What an owner and a renter each have left, year by year, at the figures you choose.'),
+        chapter('letting', 'Letting a home', 280, 220, 'What a home bought to let returns after costs, tax and the loan.'),
+      ],
+    },
+    'cost-of-living': {
+      lead: chapter('level', 'Price level', 280, 200, 'What the same things cost in the country and across the EU, year by year.'),
+      chapters: [
+        group('electricity', 'Electricity', [
+          panel('Homes', 210, 160, 'What homes pay for electricity, beside the EU average.'),
+          panel('Companies', 210, 160, 'What companies pay for electricity, beside the EU average.'),
+        ]),
+        chapter('gas', 'Gas for homes', 210, 160, 'What homes pay for gas, beside the EU average.'),
+        chapter('others', 'Other countries', 230, 200, 'Prices, housing, electricity and gas of each country.'),
+      ],
+    },
     calendar: {
       lead: [panel('Events', 230, 220, 'The reports, meetings and rate changes that the country has, past and due, each on its day.')],
       chapters: [
         [
-          chapter('moves', 'Release-day moves', 260, 220, 'How far the market usually moves on the day each report is published.'),
+          chapter('moves', 'Moves on rate decisions', 260, 220, 'How far the market usually moves on the days the central bank decides its rate.'),
           chapter('past', 'Expected and published', 260, 200, 'What was expected of each past report, what was published and how the market moved.'),
         ],
         chapter('days', 'Largest daily moves', 280, 220, 'The market’s best and worst days, with what was published on each.'),
@@ -150,6 +206,8 @@ export const BEING_BUILT: Record<BeingBuiltKind, Readonly<Record<string, BuiltTa
     overview: {
       lead: study('Exchange rate', 'What one unit of the currency buys in another, over the years you choose.', 'Rates, inflation and buying power, each beside its usual range.'),
       chapters: [
+        beside('the currency'),
+        returns(CHANGES_TITLE, 'What the currency gained or lost: in recent years, since the first one and in years of high inflation.'),
         group('against-others', 'Currency comparison', [
           panel('Change by currency', 280, 160, 'What each other currency did against this one, over the period you choose.'),
           panel('Days at each rate', 130, 150, 'How many days the currency spent at each rate, and where it stands now.'),
@@ -172,11 +230,11 @@ export const BEING_BUILT: Record<BeingBuiltKind, Readonly<Record<string, BuiltTa
     overview: {
       lead: study('Price', 'The price over the years you choose, with the events that moved it.', 'Stocks, demand and the price after inflation, each beside its usual range.'),
       chapters: [
-        chapter('returns', 'Change by period', 150, 130, 'How far the price rose or fell over each period, as traded and after inflation.'),
+        beside('the price'),
+        returns(CHANGES_TITLE, 'What the price did after inflation: in recent years, since the first one and in years of high inflation.'),
         chapter('deliveries', 'Price by delivery month', 220, 180, 'What is paid today for delivery in each month ahead, beside the same a year ago.'),
         positions('the commodity'),
         chapter('when-others-fall', '{name} and other assets', 270, 160, 'How the price did in the months when shares and bonds fell.'),
-        chapter('falls', 'Deepest falls', 280, 220, 'The largest drops from a peak, how long each lasted and how long recovery took.'),
         // Their answers can come late and take more room than their places, so nothing stands under them, here and on the tab of companies.
         related('Related companies', 'Companies whose shares move with the price, nearer when the tie is stronger.', 'The companies that move most with the price, with the return of each.'),
       ],
@@ -186,21 +244,14 @@ export const BEING_BUILT: Record<BeingBuiltKind, Readonly<Record<string, BuiltTa
       chapters: [
         chapter('producers', 'Producing countries', 240, 130, 'The countries that produce the most, on a map and in a list.'),
         chapter('balance', 'Supply and use', 220, 150, 'What the world produced and used each year, and how its stocks changed.'),
-        [
-          chapter('forecast', 'Demand forecasts', 240, 150, 'How forecasts for each year changed, and how close they came.'),
-          chapter('coming', 'Future supply', 240, 130, 'New supply that is planned, by the year it starts.'),
-        ],
+        chapter('forecast', 'Demand forecasts', 240, 150, 'How forecasts for each year changed, and how close they came.'),
       ],
     },
     companies: {
       lead: [panel('{name} sellers', 280, 220, 'Companies that sell the commodity, by the share of their sales that comes from it.')],
       chapters: [
         chapter('buyers', '{name} buyers', 200, 160, 'Companies that buy the commodity, by the share of their costs that goes to it.'),
-        chapter('cost', 'Production cost', 260, 210, 'What each producer spends to bring out one more unit, from cheapest to dearest.'),
-        [
-          chapter('stated-effect', '{name} sensitivity', 260, 200, 'What companies say a move of the price does to their profit.'),
-          chapter('sold-ahead', 'Output sold ahead', 260, 160, 'How much of next year’s output each producer has already sold, and at what price.'),
-        ],
+        chapter('stated-effect', '{name} sensitivity', 260, 200, 'What companies say a move of the price does to their profit.'),
         chapter('margins', 'Margins and price', 170, 220, 'Profit margins of producers and buyers, beside the price, year by year.'),
         chapter('shares-moved', 'Share price reaction', 280, 160, 'How share prices moved in months when the price moved a lot.'),
       ],
@@ -221,12 +272,14 @@ export const BEING_BUILT: Record<BeingBuiltKind, Readonly<Record<string, BuiltTa
     overview: {
       lead: study('Price', 'The price of the coin over the years you choose, with the events that moved it.', 'Swings, supply and trading, each beside its usual range.'),
       chapters: [
+        beside('the coin'),
+        returns(RETURNS_TITLE, 'The return of the coin after inflation: in recent years, since the first one and in years of high inflation.'),
         chapter('slice', 'Portfolio with {name}', 190, 220, 'What a small part of a portfolio in the coin did to its return and its falls.'),
         chapter('entry', 'Returns by holding period', 250, 130, 'The yearly return for every date of buying and selling.'),
         group('others', '{name} and other assets', [
           panel('Correlation', 200, 140, 'How closely the coin has moved with shares, gold and the dollar.'),
           panel('Usual daily move', 200, 150, 'How far the coin moves on a usual day, beside other assets.'),
-        ], 'first-wide'),
+        ], 'column'),
         positions('the coin'),
         related('Related coins', 'Other coins, nearer when they move more like this one.', 'The coins that move most like this one, with the return of each.'),
       ],
@@ -246,7 +299,6 @@ export const BEING_BUILT: Record<BeingBuiltKind, Readonly<Record<string, BuiltTa
           panel('Fund return minus {name}', 160, 130, 'How far each fund fell behind the coin it holds.'),
           panel('Price gap to holdings', 160, 140, 'How far each fund trades from the value of its coins.'),
         ]),
-        chapter('miners', 'Mining cost', 190, 130, 'What it costs miners to make one coin, beside its price.'),
       ],
     },
   },
@@ -254,6 +306,8 @@ export const BEING_BUILT: Record<BeingBuiltKind, Readonly<Record<string, BuiltTa
     overview: {
       lead: study('Policy rate', 'The bank’s policy rate over the years, with each decision marked.', 'Inflation, jobs and market rates, each beside its usual range.'),
       chapters: [
+        beside('the policy rate'),
+        returns(CHANGES_TITLE, 'How far the policy rate rose or fell in recent years, since it began and in years of high inflation.'),
         group('decisions', 'Rate decisions', [
           { ...panel('Next meeting', 260, 130, 'The day on which the bank next decides its rate.'), low: true },
           panel('Rate moves by bank', 260, 180, 'When this bank and the others raised and cut, meeting by meeting.'),
@@ -285,6 +339,8 @@ export const BEING_BUILT: Record<BeingBuiltKind, Readonly<Record<string, BuiltTa
     overview: {
       lead: study('10-year yield', 'What the 10-year bond has paid a year, over the years you choose, with the events that moved it.', 'The yield after inflation, the slope and the policy rate, each beside its usual range.'),
       chapters: [
+        beside('the yield'),
+        returns(CHANGES_TITLE, 'How far the yield rose or fell in recent years, since it began and in years of high inflation.'),
         group('pay', 'Yields by maturity', [
           panel('Interest by maturity', 170, 130, 'What the same money lent earns in a year, from three months to thirty years.'),
           panel('Change in yields', 170, 130, 'How far each maturity moved over the last week and month.'),
@@ -314,7 +370,7 @@ export const BEING_BUILT: Record<BeingBuiltKind, Readonly<Record<string, BuiltTa
       ],
     },
     stocks: {
-      lead: [panel('Profit and bond yields', 260, 220, 'What companies earn on their share price, beside what these bonds pay.')],
+      lead: [panel('Profit and bond yields', 260, 220, 'What companies earn on their share price today, beside what these bonds pay.')],
       chapters: [
         chapter('link', 'Correlation', 180, 130, 'Whether shares and bonds have moved together or apart, over the years.'),
         chapter('jumps', 'Large yield moves', 210, 160, 'How each sector’s shares did in months when yields jumped or dropped.'),
@@ -330,15 +386,17 @@ export const BEING_BUILT: Record<BeingBuiltKind, Readonly<Record<string, BuiltTa
     overview: {
       lead: study('Extra yield', 'What companies pay to borrow over what the government pays, over the years you choose.', 'Defaults, debt and lending standards, each beside its usual range.'),
       chapters: [
+        beside('the extra yield'),
+        returns(CHANGES_TITLE, 'How far the extra yield moved: in recent years, since the first one and in years of high inflation.'),
         group('earned', 'Extra yield history', [
-          panel('Yield breakdown', 220, 150, 'The part of the yield that is the government’s and the part that is extra.'),
+          panel('Extra yield breakdown', 220, 150, 'The part of the extra yield that expected defaults explain, and the part they do not.'),
           panel('Months by extra yield', 220, 160, 'How often the extra yield was at each level, and where it stands now.'),
         ]),
         related('Related credit markets', 'Other markets for company debt, nearer when they move more like this one.', 'The markets that move most like this one, with the change of each.'),
       ],
     },
     refinancing: {
-      lead: [panel('Debt maturities', 280, 220, 'How much company debt has to be repaid in each year ahead, by quality.')],
+      lead: [panel('Debt maturities', 280, 220, 'How much debt US companies have to repay in each year ahead, from their own accounts.')],
       chapters: [
         group('cost', 'Refinancing cost', [
           panel('Old and new rates', 270, 200, 'The rate on the debt that ends, beside the rate a new loan would carry.'),
@@ -354,7 +412,7 @@ export const BEING_BUILT: Record<BeingBuiltKind, Readonly<Record<string, BuiltTa
       lead: [panel('Shares and bonds', 280, 220, 'One company’s shares and the extra yield on its bonds, on the same dates.')],
       chapters: [
         chapter('paying', 'Extra yield by company', 160, 160, 'The companies that pay the most and the least to borrow.'),
-        chapter('carry', 'Debt and profit', 250, 190, 'Each company’s debt beside its profit, and how easily it covers the interest.'),
+        chapter('carry', 'Debt and profit', 250, 190, 'US companies by how many times profit covers the interest, with the debt of each.'),
         chapter('funds', 'Bond funds', 260, 220, 'Funds that hold company bonds, by years to repayment, with their cost and size.'),
       ],
     },
@@ -376,8 +434,15 @@ export function builtTabs(kind: BeingBuiltKind, slug: string): Readonly<Record<s
 /** The page of an index in points that is no price of shares: it has no return, no members and no market around it. */
 export const INDEX_IN_POINTS: BuiltTab = {
   lead: chapter('study', 'Level', 280, 200, 'The level of the index over the years you choose, with its change in points.'),
-  chapters: [chapter('levels', 'Days at each level', 200, 160, 'How many days the index stood at each level, and how many were lower than the last one.')],
+  chapters: [
+    beside('the level'),
+    returns(CHANGES_TITLE, 'How far the level rose or fell in recent years, since it began and in years of high inflation.'),
+    chapter('levels', 'Days at each level', 200, 160, 'How many days the index stood at each level, and how many were lower than the last one.'),
+  ],
 }
+
+/** The tab of a country that none of its sources covers: that once, and the countries that have figures. */
+export const COST_OF_LIVING_ELSEWHERE: BuiltTab = { lead: chapter('living', 'Cost of living', 150, 130, 'Today the figures cover European countries only.'), chapters: BEING_BUILT.country['cost-of-living'].chapters.slice(-1) }
 
 /** The page of every country at once. */
 export const COUNTRIES_BEING_BUILT: BuiltTab = {

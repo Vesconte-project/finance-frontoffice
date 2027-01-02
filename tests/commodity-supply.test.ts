@@ -2,9 +2,13 @@ import assert from 'node:assert/strict'
 import test from 'node:test'
 import { areaPlace } from '../lib/instruments/area-places'
 import { creditOf } from '../lib/instruments/indicator'
-import { amountUnit, balanceOf, eachIs, metaOf, placesOf, producerRows, stocksOf, tradeRows, type Supply } from '../lib/instruments/commodity-supply'
+import { amountUnit, balanceOf, countryViews, eachIs, hasStocks, hasTrade, hasUse, metaOf, placesOf, producerRows, stocksOf, tradeRows, workedOut, type Supply } from '../lib/instruments/commodity-supply'
 import { readSupply } from '../lib/instruments/commodity-supply-reader'
-import { supplyOf } from '../lib/instruments/commodity-supply-source'
+import { nationalOf, supplyOf } from '../lib/instruments/commodity-supply-source'
+import { GET } from '../app/api/instruments/[id]/national/route'
+import { flowsOf, linesOf, openingOf, storageOf, withLines, type National } from '../lib/instruments/commodity-national'
+import { readNational } from '../lib/instruments/commodity-national-reader'
+import { bandRuns, timeOf } from '../lib/instruments/series'
 import { AnswerError } from '../lib/instruments/contract'
 import { COUNTRY_PLACES } from '../lib/instruments/country-places'
 // The answers of the stub backend.
@@ -153,6 +157,115 @@ test('the credit is of the source that has the world, with its addresses', () =>
   assert.deepEqual(has('qa-maize', (body) => { body.links[0].url = 'javascript:alert(1)'; body.links[1].kind = 'other' }).credit.links, [])
 })
 
+/* ---------- A metal: what is mined or smelted, and what is left in the ground ---------- */
+
+const views = (slug: string, change?: (body: Json) => void) => { const supply = has(slug, change); return countryViews(supply.output?.of ?? 'Qa maize', supply) }
+
+test('a crop is drawn alike by a backend that says what is measured and by one that does not', () => {
+  const said = (body: Json) => { body.measured = { output: { title: 'Qa maize: output of a crop year', concept: 'commodity_output' } }; body.reserves = null }
+  for (const slug of ['qa-maize', 'qa-berries', 'qa-tubers', 'qa-chaff']) {
+    assert.deepEqual(has(slug, said), has(slug), slug)
+    assert.deepEqual(has(slug, (body) => { body.measured = {}; body.reserves = null }), has(slug), slug)
+  }
+  const [only, ...more] = views('qa-maize')
+  assert.deepEqual([more.length, only.meta, only.note, only.list.name, only.map!.name, only.map!.value], [0, 'Share of world output, crop year 2026/27, projection', '', 'Countries that produce the most Qa maize', 'Qa maize output by country, on a map', 'Output'])
+  assert.deepEqual(only.map!.unit, { kind: 'index', decimals: 1, after: ' million tonnes' })
+})
+
+test('a block has figures where the answer has some, whatever the commodity', () => {
+  const blocks = (slug: string, change?: (body: Json) => void) => { const supply = has(slug, change); return [hasStocks(supply), hasUse(supply), hasTrade(supply)] }
+  for (const slug of ['qa-maize', 'qa-berries', 'qa-fibre', 'qa-tubers', 'qa-chaff', 'qa-canes']) assert.deepEqual(blocks(slug), [true, true, true], slug)
+  assert.deepEqual(blocks('qa-husks'), [true, true, false])
+  for (const slug of ['qa-nuggets', 'qa-flakes', 'qa-ingots']) assert.deepEqual(blocks(slug), [false, false, false], slug)
+  assert.deepEqual(blocks('qa-nuggets', (body) => { body.world[0].use = 4000 }), [false, true, false])
+  assert.deepEqual(blocks('qa-nuggets', (body) => { body.world[1].stocksOfUse = 12 }), [true, false, false])
+})
+
+test('what is mined is said in the words of the answer, with its year, the rounding of the world and no decimal that says nothing', () => {
+  const [made, kept] = views('qa-nuggets')
+  assert.deepEqual([made.label, made.meta, made.note], ['Production', 'Share of world mine production, 2025, estimate', 'Nugget content. World total: 4,200 tonnes, rounded by the source. The rest includes countries without a figure.'])
+  assert.deepEqual([made.map!.name, made.map!.value, made.list.name], ['Qa nuggets mine production by country, on a map', 'Mine production', 'Countries that produce the most Qa nuggets'])
+  assert.deepEqual(made.list.rows[0], { key: 'AU', name: 'Australia', value: 21.4, basis: '900 tonnes' })
+  assert.deepEqual([kept.label, kept.meta, kept.note], ['Reserves', 'Share of world reserves, latest', 'Nugget content. Latest edition, with data to 2025. World total: 71,000 tonnes, rounded by the source. The rest includes countries without a figure.'])
+  assert.deepEqual([kept.list.rows[0].basis, kept.list.name, kept.map!.name], ['21,000 tonnes', 'Countries with the largest Qa nuggets reserves', 'Qa nuggets reserves by country, on a map'])
+  // What the source did to its world is said once, in the block, and only of a world that it rounds.
+  assert.equal(has('qa-nuggets').credit.words, 'Source: Qa Mine Office, Metals of the World.')
+  assert.doesNotMatch(views('qa-nuggets', (body) => { delete body.reserves.world.roundedTo })[1].note, /rounded|World total/)
+  const smelted = views('qa-ingots')
+  assert.deepEqual(smelted.map(({ key, meta, note }) => [key, meta, note]), [['output', 'Share of world smelter production, 2025, estimate', 'World total: 73 million tonnes, rounded by the source.']])
+  assert.deepEqual(smelted[0].list.rows.slice(0, 3).map(({ basis }) => basis), ['44 million tonnes', '4.2 million tonnes', '3.95 million tonnes'])
+  // A world that is not rounded is not said to be, and a title of another form is said whole.
+  assert.equal(views('qa-ingots', (body) => { delete body.countries.worldRoundedTo })[0].note, '')
+  assert.equal(views('qa-ingots', (body) => { body.measured.output.title = 'Bars' })[0].meta, 'Share of world Bars, 2025, estimate')
+})
+
+test('a country without a figure stays in the list with its reason, before the rest, and is no zero', () => {
+  const [made, kept] = views('qa-nuggets')
+  assert.deepEqual(made.list.rows.slice(7), [{ key: 'US', name: 'US', value: null, missing: 'Withheld' }, { key: 'rest', name: 'Rest of the world', rest: true, value: 24, written: 'about 24%', basis: 'about 1,010 tonnes' }])
+  assert.deepEqual(kept.list.rows.slice(7).map(({ key, value, missing }) => [key, value, missing]), [['US', null, 'Withheld'], ['KZ', null, 'Not available'], ['rest', 18.3, undefined]])
+  assert.ok(!made.map!.places.some(({ key }) => key === 'US'))
+  const why = (reason: string) => views('qa-nuggets', (body) => { body.countries.members.at(-1).output.why = reason })[0].list.rows[7].missing
+  assert.deepEqual(['too_small', 'only_a_lower_limit', 'only_an_upper_limit'].map(why), ['Too small to show', 'Only a lower limit', 'Only an upper limit'])
+  // One that has nothing left is not among those with the largest reserves, as one that makes nothing is not among producers.
+  assert.ok(!views('qa-nuggets', (body) => { Object.assign(body.reserves.members.at(-1), { value: 0, share: 0, why: undefined }) })[1].list.rows.some(({ key }) => key === 'KZ'))
+})
+
+test('a figure that is not what its year is says so, and a rest lost in the rounding is too small to tell', () => {
+  assert.equal(views('qa-nuggets')[0].list.rows.find(({ key }) => key === 'CA')!.basis, '520 tonnes, not marked as an estimate')
+  const [made, kept] = views('qa-flakes')
+  assert.deepEqual(made.list.rows.at(-1), { key: 'rest', name: 'Rest of the world', rest: true, value: null, missing: 'Too small to tell' })
+  assert.deepEqual(kept.list.rows.slice(0, 2), [{ key: 'ZA', name: 'South Africa', value: 63000000 }, { key: 'RU', name: 'Russia', value: 12000000, basis: 'Estimate' }])
+})
+
+test('the rest is the figure of the source where it has one, and about as much as is left where it is worked out', () => {
+  const last = (slug: string, change?: (body: Json) => void) => views(slug, change)[0].list.rows.at(-1)!
+  assert.deepEqual([last('qa-ingots').basis, last('qa-ingots').value], ['13.4 million tonnes, not marked as an estimate, as published', 18.4])
+  // With countries that come later in the list it is a sum of figures: neither published nor about.
+  const rest = (change: Json) => last('qa-nuggets', (body) => { body.countries.orders[0].rest[6] = change }).basis
+  assert.deepEqual([rest({ value: 1000, share: 23.8 }), rest({ value: 1000, share: 23.8, within: 50 })], ['1,000 tonnes', 'about 1,000 tonnes'])
+  assert.deepEqual(['qa-maize', 'qa-nuggets', 'qa-flakes', 'qa-ingots'].map((slug) => workedOut(has(slug))), ['Shares, the rest of the world and stocks as % of use', 'Shares and the rest of the world', 'Shares', 'Shares'])
+  const withheld = last('qa-ingots', (body) => { body.countries.orders[0].rest[5] = { value: null, share: null, why: 'withheld' } })
+  assert.deepEqual([withheld.value, withheld.missing, withheld.basis], [null, 'Withheld', undefined])
+  // Neither has a rest that is exact, or a list where every country has its figure, anything to say of those without one.
+  const noted = (change: (body: Json) => void) => views('qa-nuggets', change)[0].note.includes('The rest includes')
+  assert.deepEqual([noted(() => {}), noted((body) => { body.countries.orders[0].rest[6] = { value: 1000, share: 23.8 } }), noted((body) => { body.countries.members.pop() })], [true, false, false])
+  assert.deepEqual([0.3, 1.6].map((share) => last('qa-nuggets', (body) => { body.countries.orders[0].rest[6] = { value: 60, share, within: 50 } }).written), ['<1%', 'about 2%'])
+  // Where no country has a figure, the rest is still the one that the source gives.
+  const bare = views('qa-nuggets', (body) => {
+    Object.assign(body.countries, { members: body.countries.members.slice(-1), orders: [], rest: { output: { value: 1000, share: 23.8, published: true } } })
+    Object.assign(body.reserves, { members: body.reserves.members.slice(-1), restAfter: [], rest: { value: 9000, share: 12.7, published: true } })
+  })
+  assert.deepEqual(bare.map(({ map, list }) => [map, list.rows.map(({ key, basis, missing }) => [key, basis ?? missing])]), [[null, [['US', 'Withheld'], ['rest', '1,000 tonnes, as published']]], [null, [['KZ', 'Not available'], ['rest', '9,000 tonnes, as published']]]])
+  // One country over a world that is rounded has its amount, and no share.
+  assert.deepEqual(views('qa-nuggets', (body) => { body.countries.members[0].output = { value: 4240, share: null } })[0].list.rows[0], { key: 'AU', name: 'Australia', value: null, missing: 'Not calculated', basis: '4,240 tonnes' })
+})
+
+test('reserves of a group of metals say so by name, and are amounts where the world has no total', () => {
+  const [, kept] = views('qa-flakes')
+  assert.deepEqual([kept.label, kept.meta, kept.note], ['Group reserves', 'Qa-group metals together, kilograms, latest', 'Metal content. Latest edition, with data to 2025. World total: only a lower limit.'])
+  assert.deepEqual([kept.map!.name, kept.map!.value, kept.list.name], ['Qa-group metals together, reserves by country, on a map', 'Group reserves', 'Countries with the largest reserves, qa-group metals together'])
+  assert.ok(!JSON.stringify(kept).includes('Qa flakes'))
+  assert.deepEqual(kept.list.unit, { kind: 'index', decimals: 0, most: 1 })
+  assert.deepEqual(kept.list.rows.slice(-2).map(({ key, value, missing }) => [key, value, missing]), [['US', null, 'Only a lower limit'], ['rest', null, 'Not available']])
+  // With a total, they are parts of it.
+  assert.equal(views('qa-flakes', (body) => { body.reserves.world = { value: 80000000 }; body.reserves.members[0].share = 78.8 })[1].meta, 'Qa-group metals together, share of world reserves, latest')
+  // So is what is mined, in the same case.
+  const [made] = views('qa-flakes', (body) => { Object.assign(body.world[1], { output: null, why: { output: 'withheld' } }); body.countries.world.output = null; delete body.countries.worldRoundedTo; for (const { output } of body.countries.members) output.share = null })
+  assert.deepEqual([made.meta, made.note, made.list.rows[0].value], ['Mine production, kilograms, 2025, estimate', 'Flake content. World total: withheld.', 85000])
+})
+
+test('reserves of another shape are refused with the rest', () => {
+  const wrong = (change: (reserves: Json) => void) => refused((body) => change(body.reserves), 'qa-nuggets')
+  wrong((reserves) => { reserves.of = 'some' })
+  wrong((reserves) => { reserves.restAfter.push({ value: 1, share: 1 }) })
+  wrong((reserves) => { reserves.restAfter = Array(20).fill({ value: 1, share: 1 }) })
+  wrong((reserves) => { reserves.members[8].why = 'other' })
+  wrong((reserves) => { reserves.measured.concept = 'commodity_output' })
+  wrong((reserves) => { delete reserves.unit.name })
+  refused((body) => { body.measured.output = 'mined' }, 'qa-nuggets')
+  refused((body) => { body.world[1].why = 'withheld' }, 'qa-nuggets')
+})
+
 test('a commodity without such lines, or not read yet, has nothing', () => {
   assert.deepEqual([read('qa-weeds'), read('qa-seeds')], [null, null])
 })
@@ -187,5 +300,102 @@ test('whatever goes wrong is told to the log, and the page has no supply', async
     answer(200, { ...sent('qa-maize'), world: 'none' })
     assert.equal(await supplyOf('commodity:qa-maize'), null)
     assert.ok(logged.some((line) => line.includes('[supply] commodity:qa-maize did not come: failed')))
+    // What is wrong with the world leaves the weeks of the country.
+    answer(200, { ...sent('qa-crude'), missing: null, world: 'none' })
+    assert.equal((await nationalOf('commodity:qa-crude'))?.stocks.length, 2)
+    answer(200, sent('qa-maize'))
+    assert.equal(await nationalOf('commodity:qa-maize'), null)
   } finally { globalThis.fetch = fetched; console.error = log; if (url === undefined) delete process.env.BACKEND_BASE_URL; else process.env.BACKEND_BASE_URL = url }
+})
+
+/* ---------- The weeks and months of one country ---------- */
+
+const weeksOf = (slug: string, change: (national: Json) => void = () => {}): National => { const body = sent(slug); change(body.national); return readNational(body)! }
+
+test('a backend that does not know the weeks of a country has none, and neither has one that says so', () => {
+  const older = sent('qa-crude')
+  delete older.national
+  assert.equal(readNational(older), null)
+  assert.equal(readNational({ ...older, national: null }), null)
+  assert.equal(readSupply(sent('qa-crude'), 'commodity:qa-crude'), null)
+})
+
+test('every week is drawn as sent, a missing one is a gap with no change, and zero is a figure', () => {
+  const { stocks: [crude] } = weeksOf('qa-crude', ({ stocks: [one] }) => { one.points.at(-1).value = 0; one.weeks.at(-1).change = 0 }), view = storageOf(crude)
+  assert.equal(view.series[0].points.at(-1)!.value, 0)
+  assert.deepEqual(view.weeks.at(-1)!.values, [0])
+  assert.deepEqual(crude.gaps, [{ from: '2026-11-07', to: '2026-11-19', reason: 'Not published', series: 'stocks' }])
+  const gone = view.weeks.find(({ key }) => key === '2026-11-13')!
+  assert.deepEqual([gone.values, gone.missing, gone.label, gone.name], [[null], 'Not known', 'Nov 13', 'Week to Nov 13, 2026'])
+  assert.deepEqual(view.weeks.find(({ key }) => key === '2026-11-20')!.values, [null])
+})
+
+test('the usual range says how many years it holds, and nothing where there are too few', () => {
+  const said = (change: (one: Json) => void) => storageOf(weeksOf('qa-crude', ({ stocks: [one] }) => change(one)).stocks[0]).note
+  assert.match(said((one) => { one.usual = one.usual.filter(({ years }: Json) => years === 5) }), /same week in the 5 years before\.$/)
+  assert.match(said((one) => { one.usual = [{ ...one.usual.at(-1), years: 4 }] }), /same week in 4 of the 5 years before\.$/)
+  assert.match(said((one) => { one.usual.pop() }), /Not known for Dec 25, 2026\.$/)
+  assert.doesNotMatch(said((one) => { one.usual = [] }), /[Uu]sual/)
+})
+
+test('nothing is shaded or read between two weeks with a range of their own', () => {
+  const week = (date: string) => ({ date, low: 1, high: 2 }), days = ['2026-12-04', '2026-12-11', '2026-12-18', '2026-12-25', '2027-01-01'], points = days.map((date) => ({ time: timeOf(date), value: 1, date }))
+  const runs = (own: readonly string[], gaps: Parameters<typeof bandRuns>[2] = []) => bandRuns(own.map(week), points, gaps).map((run) => run.length)
+  assert.deepEqual(runs(days), [5])
+  assert.deepEqual(runs([...days.slice(0, 2), ...days.slice(3)]), [2, 2])
+  assert.deepEqual(runs(days.slice(3).concat()), [2])
+  assert.deepEqual(runs(days, [{ from: '2026-12-12', to: '2026-12-17', reason: 'Not published' }]), [2, 3])
+  assert.deepEqual(runs([days[0], days[2]]), [])
+})
+
+test('lines of one unit and one rhythm share a chart, and none is left out', () => {
+  const [week, refineries] = flowsOf(weeksOf('qa-crude')), gas = flowsOf(weeksOf('qa-methane'))
+  assert.deepEqual([week.meta, week.charts.map(({ series }) => series.length)], ['US, million barrels a day, average of each week', [4]])
+  assert.deepEqual(gas.map(({ meta }) => meta), ['US, billion cubic feet, total of each month'])
+  // Products of all kinds stand beside crude alone, and the page says so; by themselves there is nothing to say.
+  assert.match(week.note, /Products supplied are of all oil products, not of crude alone\.$/)
+  assert.doesNotMatch(flowsOf(weeksOf('qa-crude', (own) => { own.flows = own.flows.filter(({ key }: Json) => key === 'supplied') }))[0].note, /crude alone/)
+  // A part of a capacity is on a scale of its own, and changes by points.
+  assert.deepEqual([refineries.label, refineries.meta, refineries.charts[0].ranges[0].changes[0].unit], ['Refineries', 'US, share of refinery capacity, average of each week', 'points'])
+  assert.equal(refineries.note, 'Part of the capacity of refineries in use in the United States, week.')
+  const six = flowsOf(weeksOf('qa-crude', (own) => { own.flows.push({ ...own.flows[0], key: 'use', every: 'month', holes: undefined, breaks: undefined, points: own.flows[0].points.slice(0, 1).map((one: Json) => ({ ...one, date: '2026-10-01' })), ranges: [{ key: 'All', from: '2026-10-01', change: null }] }) }))
+  assert.deepEqual(six.map(({ label, charts }) => [label, charts.map(({ series }) => series.length)]), [['By week', [4]], ['Refineries', [1]], ['By month', [1]]])
+  assert.deepEqual(week.charts[0].ranges.at(-1)!.changes.map(({ series }) => series), ['production', 'imports', 'exports', 'supplied'])
+})
+
+test('an answer that is not the contract’s is refused, and never half drawn', () => {
+  for (const change of [(own: Json) => { own.stocks[0].key = 'gold' }, (own: Json) => { own.stocks[0].points[3].value = null }, (own: Json) => { own.stocks[0].usual[0].low = 1e9 }, (own: Json) => { own.flows[0].every = 'day' }]) assert.throws(() => weeksOf('qa-crude', change), AnswerError)
+})
+
+test('a page carries the two ends of each line and says the same as with all of it, and the rest puts every point back', () => {
+  const whole = weeksOf('qa-crude', ({ stocks: [one] }) => { one.usual.at(-1).years = 4 }), opening = openingOf(whole)
+  assert.ok(opening.stocks.every(({ series, usual }) => series.points.length === 6 && usual.length <= 3) && opening.flows.every(({ series }) => series.points.length === 6))
+  opening.stocks.forEach((one, at) => assert.equal(storageOf(one).note, storageOf(whole.stocks[at]).note))
+  assert.deepEqual(flowsOf(opening).map(({ note, meta }) => [note, meta]), flowsOf(whole).map(({ note, meta }) => [note, meta]))
+  assert.ok(JSON.stringify(opening).length < JSON.stringify(whole).length / 20)
+  assert.deepEqual(withLines(opening.stocks, linesOf(whole, 'stocks')), whole.stocks)
+  assert.deepEqual(withLines(opening.flows, linesOf(whole, 'flows')), whole.flows)
+  assert.deepEqual(withLines(opening.flows, null), opening.flows)
+})
+
+test('the site’s own address sends the lines of one part, and says what went wrong', async (t) => {
+  const url = process.env.BACKEND_BASE_URL, get = (id: string, search: string) => GET(new Request(`https://x.test/api/instruments/${encodeURIComponent(id)}/national${search}`), { params: Promise.resolve({ id }) })
+  process.env.BACKEND_BASE_URL = 'https://backend.test'
+  let status = 200, asked = 0, body = sent('qa-crude')
+  t.mock.method(console, 'error', () => {})
+  t.mock.method(globalThis, 'fetch', async () => { asked += 1; return Response.json(status === 200 ? body : {}, { status, headers: status === 429 ? { 'retry-after': '240' } : {} }) })
+  try {
+    for (const [part, keys] of [['stocks', ['stocks', 'strategicReserve']], ['flows', ['production', 'refineryUse', 'imports', 'exports', 'supplied']]] as const) {
+      const came = await get('commodity:qa-crude', `?part=${part}`)
+      assert.deepEqual([came.status, Object.keys(await came.json())], [200, [...keys]])
+    }
+    const count = asked
+    for (const [id, search] of [['country:qa-north', '?part=stocks'], ['commodity:../x', '?part=stocks'], ['commodity:qa-crude', ''], ['commodity:qa-crude', '?part=all']]) assert.equal((await get(id, search)).status, 400, `${id} ${search}`)
+    assert.equal(asked, count, 'nothing is asked')
+    status = 429
+    assert.equal((await get('commodity:qa-crude', '?part=stocks')).status, 429)
+    status = 200
+    body = sent('qa-maize')
+    assert.equal((await get('commodity:qa-crude', '?part=stocks')).status, 502)
+  } finally { if (url === undefined) delete process.env.BACKEND_BASE_URL; else process.env.BACKEND_BASE_URL = url }
 })

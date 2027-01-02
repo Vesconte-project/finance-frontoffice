@@ -1,4 +1,4 @@
-import { expect, test, type Page } from '@playwright/test'
+import { expect, test, type Page } from './fixtures/test'
 import { BANKS } from './fixtures/instrument-rates.mjs'
 import { streamed } from './fixtures/streaming'
 
@@ -25,29 +25,31 @@ async function watched(page: Page) {
 /** Each page with a list, and the names of its lists. */
 const PAGES = [
   ['/countries/qa-north', ['Recent changes']], ['/countries/qa-north/calendar', ['Coming events', 'Past events']], ['/countries/qa-south/calendar', ['Coming events', 'Past events']], ['/countries/egypt/calendar', ['Past events']],
-  ['/yields/qa-land', ['Events in Dec 2026']], ['/yields/united-states', ['Events in Dec 2026']], ['/indices/qa-prices', ['Events, next four weeks']], ['/central-banks/qa-union/rate-changes', ['Rate changes of Qa Union Bank']],
+  ['/yields/qa-land', ['Events in Dec 2026']], ['/indices/qa-prices', ['Events, next four weeks']], ['/central-banks/qa-union/rate-changes', ['Rate changes of Qa Union Bank']],
 ] as const
-for (const width of [1440, 360, 320]) for (const colorScheme of width === 320 ? ['light'] as const : ['light', 'dark'] as const) {
-  test(`every list fits its page and moves nothing, ${width} wide, ${colorScheme}`, async ({ page }) => {
-    test.setTimeout(120_000)
-    const seen: string[] = []
-    page.on('pageerror', (error) => seen.push(error.message))
-    await page.emulateMedia({ colorScheme })
-    await page.setViewportSize({ width, height: 900 })
-    await watched(page)
-    for (const [path, names] of PAGES) {
-      await open(page, path)
-      for (const name of names) {
-        await expect(list(page, name), `${path} ${name}`).toBeVisible()
-        // The card cuts what is wider than it, so the page never says so.
-        expect(await list(page, name).evaluate((table) => table.getBoundingClientRect().width - table.parentElement!.getBoundingClientRect().width), `${path} ${name} is cut`).toBeLessThanOrEqual(0.5)
-      }
-      expect(await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth), path).toBeLessThanOrEqual(0)
-      expect(await moved(page), `${path} moved`).toBeLessThan(0.05)
+const SIZES = [[1440, 'light'], [1440, 'dark'], [360, 'light'], [360, 'dark'], [320, 'light']] as const
+async function fits(page: Page, [width, colorScheme]: typeof SIZES[number], pages: readonly (readonly [path: string, names: readonly string[]])[]) {
+  const seen: string[] = []
+  page.on('pageerror', (error) => seen.push(error.message))
+  await page.emulateMedia({ colorScheme })
+  await page.setViewportSize({ width, height: 900 })
+  await watched(page)
+  for (const [path, names] of pages) {
+    await open(page, path)
+    for (const name of names) {
+      await expect(list(page, name), `${path} ${name}`).toBeVisible()
+      // The card cuts what is wider than it, so the page never says so.
+      expect(await list(page, name).evaluate((table) => table.getBoundingClientRect().width - table.parentElement!.getBoundingClientRect().width), `${path} ${name} is cut`).toBeLessThanOrEqual(0.5)
     }
-    expect(seen).toEqual([])
-  })
+    expect(await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth), path).toBeLessThanOrEqual(0)
+    expect(await moved(page), `${path} moved`).toBeLessThan(0.05)
+  }
+  expect(seen).toEqual([])
 }
+for (const size of SIZES) test(`every list fits its page and moves nothing, ${size[0]} wide, ${size[1]}`, async ({ page }) => {
+  test.setTimeout(120_000)
+  await fits(page, size, PAGES)
+})
 
 test('a day still to come says its hour where the source is, and leads to its indicator', async ({ page }) => {
   await open(page, '/countries/qa-north/calendar')
@@ -148,6 +150,8 @@ test.describe('the auctions of a government’s bonds', () => {
   const BONDS = '/yields/united-states'
   const answered = async (state: string) => { expect((await fetch(`http://127.0.0.1:${process.env.E2E_BACKEND_STUB_PORT || 3101}/__qa/auctions?state=${state}`, { method: 'POST' })).ok).toBe(true) }
   test.afterEach(() => answered('here'))
+
+  for (const size of SIZES) test(`their list fits its page and moves nothing, ${size[0]} wide, ${size[1]}`, ({ page }) => fits(page, size, [[BONDS, ['Events in Dec 2026']]]))
 
   for (const width of [1440, 768, 360]) test(`those that come long after the page move nothing on it, ${width} wide`, async ({ page }) => {
     test.setTimeout(90_000)

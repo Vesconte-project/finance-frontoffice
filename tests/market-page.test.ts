@@ -264,14 +264,13 @@ const besides = (id: string, money = 'USD', change: (answer: Json) => void = () 
 
 test('what a coin moved with has its window, its range and its page, in the money asked for', () => {
   const { found, money, sources } = besides(BIT, 'EUR')!.links, raw = sent(`${BIT}/exposure`, 'currency=EUR').others
-  assert.deepEqual([money, found!.windows.map(({ key }) => key), found!.ownAxis.label], ['EUR', ['1Y', '3Y', '10Y'], 'Qa Bit'])
+  assert.deepEqual([money, found!.windows.map(({ key }) => key), found!.own], ['EUR', ['1Y', '3Y', '10Y'], 'Qa Bit'])
   assert.deepEqual(found!.factors.map(({ name, code, href }) => [name, code, href]), [
-    ['Large US companies', 'SPY', '/stocks/SPY'], ['US bonds', 'AGG', '/stocks/AGG'], ['Gold', 'GLD', '/stocks/GLD'], ['Qa Dollar', 'against other currencies', '/currencies/qa-dollar'],
+    ['Large US companies', 'SPY', '/funds/SPY'], ['US bonds', 'AGG', '/funds/AGG'], ['Gold', 'GLD', '/funds/GLD'], ['Qa Dollar', 'against other currencies', '/currencies/qa-dollar'],
   ])
   // The range and the luck come as they were sent, with how many were compared.
-  const { key, link } = raw[0].windows[0], sentThrough = raw[0].through.at(-1), { through } = found!.factors[0]
-  assert.deepEqual([key, found!.factors[0].link['1Y'], link.compared], ['1Y', link, 4])
-  assert.deepEqual([through.series.points.at(-1), through.range.at(-1), through.right], [{ date: sentThrough.date, value: sentThrough.link.value }, { date: sentThrough.date, low: sentThrough.link.low, high: sentThrough.link.high }, 95])
+  const { key, link } = raw[0].windows[0]
+  assert.deepEqual([key, found!.factors[0].windows['1Y'].link, link.compared], ['1Y', link, 4])
   assert.deepEqual(sources.map(({ figures, ours }) => [figures, ours]), [[['Correlation'], ['Correlation']]])
   // One of this year has moved with nothing for long enough.
   assert.deepEqual([besides('crypto:qa-fresh')!.links.found, besides('crypto:qa-fresh')!.links.missing], [null, null])
@@ -321,6 +320,9 @@ test('real answers of the backend are read', () => {
 /** What an answer is made of: its fields, the kind of each, and every code that is no name of its own. */
 const CODES = new Set(['kind', 'missing', 'noPortfolio', 'reset', 'without', 'key', 'provider', 'figure', 'figures', 'ours', 'basis', 'every'])
 const madeOf = (value: Json, at = '', code = false): string[] => (Array.isArray(value) ? value.flatMap((one) => madeOf(one, `${at}[]`, code)) : value && typeof value === 'object' ? Object.entries(value).flatMap(([key, one]) => madeOf(one, `${at}.${key}`, CODES.has(key))) : [code ? `${at}=${value}` : `${at}: ${value === null ? 'null' : typeof value}`])
+/** What a link's list says of its weeks. No recorded answer has it yet, so its fields are those of the backend's contract. */
+const FIFTH = '(worst|best)\\.(weeks|average|low|high): number'
+const OF_WEEKS = new RegExp(`^\\.(moves\\[\\]\\.(key=(1Y|3Y|10Y)|weeks: number|(from|to): string|missing=null|${FIFTH})|others\\[\\]\\.(standIn: null|windows\\[\\]\\.(acrossZero: boolean|(worst|best): null|${FIFTH})))$`)
 test('the invented answers are made of what the real ones are', () => {
   const real = (start: string) => new Set(Object.keys(RECORDED).filter((path) => path.startsWith(start)).flatMap((path) => madeOf(RECORDED[path])))
   const coins = [...[BIT, 'crypto:qa-young'].map((id) => sent(`${id}/exposure`)), sent(`${BIT}/exposure`, 'currency=EUR')], goods = ['commodity:qa-oil', 'commodity:qa-coal'].map((id) => structuredClone(instrumentCommoditiesFixture(`/v1/instruments/${id}/exposure`)!.body))
@@ -328,7 +330,7 @@ test('the invented answers are made of what the real ones are', () => {
     const known = real(start)
     assert.ok(known.size > 10, start)
     // The contract lets a price have no inflation beside it, and none of the real ones is so.
-    assert.deepEqual([...new Set(invented.flatMap((answer) => madeOf(answer)))].filter((part) => !known.has(part) && part !== '.quarters.inflation: null' && !part.startsWith('.currencies')), [], start)
+    assert.deepEqual([...new Set(invented.flatMap((answer) => madeOf(answer)))].filter((part) => !known.has(part) && part !== '.quarters.inflation: null' && !part.startsWith('.currencies') && !OF_WEEKS.test(part)), [], start)
   }
 })
 
@@ -337,7 +339,7 @@ test('ties and portfolios that are not what the page says of them are refused', 
     (a) => { a.portfolio.reset = 'month' }, (a) => { a.portfolio.without = ['costs'] }, (a) => { a.portfolio.currency = 'EUR' }, (a) => { a.currency = 'EUR' }, (a) => { a.portfolio.shares = [1, 2, 5, 10, 20] },
     (a) => { a.portfolio.starts[0].mixes.pop() }, (a) => { a.portfolio.starts[0].mixes.reverse() }, (a) => { a.portfolio.starts = [] }, (a) => { a.portfolio.starts[0].mixes[1].longest.to = '2020-01-03' },
     (a) => { a.noPortfolio = 'few_years' }, (a) => { delete a.portfolio }, (a) => { delete a.portfolio; a.noPortfolio = 7 },
-    (a) => { a.others[0].windows[0].link.low = 0.99 }, (a) => { delete a.others[0].windows[0].link.high }, (a) => { a.others[0].windows[0].link.luck = 0 }, (a) => { a.others[0].windows[0].link.compared = null }, (a) => { delete a.others[0].windows[0].link }, (a) => { delete a.others[0].through[0].link }, (a) => { a.others[0].windows[0].link.rows = 999 }, (a) => { a.others[0].weeks.own.pop() }, (a) => { a.others[0].instrument.kind = 'crypto' },
+    (a) => { a.others[0].windows[0].link.low = 0.99 }, (a) => { delete a.others[0].windows[0].link.high }, (a) => { a.others[0].windows[0].link.luck = 0 }, (a) => { a.others[0].windows[0].link.compared = null }, (a) => { delete a.others[0].windows[0].link }, (a) => { a.others[0].instrument.kind = 'crypto' },
   ]
   for (const change of changes) assert.throws(() => besides(BIT, 'USD', change), AnswerError, String(change))
 })
@@ -484,7 +486,7 @@ test('each way an answer can fail is its own state, and the page is there all th
 }))
 
 test('the search says none of the three kinds is being built once the backend lists one, and keeps our own rows until it does', async () => {
-  const rows = async (items: unknown[]) => ((await (await withPagesBeingBuilt(new Request('https://x.test/index'), async () => Response.json({ items }))).json()) as { items: { id: string; code?: string; beingBuilt?: boolean }[] }).items
+  const rows = async (items: unknown[]) => withPagesBeingBuilt(items) as { id: string; code?: string; beingBuilt?: boolean }[]
   assert.deepEqual((await rows(instrumentMarketsRows())).filter(({ id, beingBuilt }) => id.includes(':qa-') && beingBuilt), [])
   assert.deepEqual((await rows([])).filter(({ id }) => ['index:sp-500', 'crypto:bitcoin', 'credit:united-states'].includes(id)).map(({ id, beingBuilt }) => [id, beingBuilt]), [['index:sp-500', true], ['crypto:bitcoin', true], ['credit:united-states', true]])
 })

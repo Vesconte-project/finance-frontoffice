@@ -3,7 +3,9 @@ import fs from 'node:fs'
 import path from 'node:path'
 import test from 'node:test'
 import { COMPARE, NOT_ON_SALE, PAGE_TITLE, PLAN_BOXES } from '../components/plans/words'
-import { FAQ_GROUPS, FAQ_ITEMS, faqAnswerText, faqPageJsonLd } from '../lib/faq-content'
+import { movedAddresses } from '../lib/instruments/href'
+import { FAQ_GROUPS, FAQ_ITEMS, faqAnswerText, faqGroups, faqPageJsonLd } from '../lib/faq-content'
+import { stateCopy } from '../lib/state-copy'
 
 function readRepoFile(relativePath: string): string {
   return fs.readFileSync(path.join(process.cwd(), relativePath), 'utf8')
@@ -154,8 +156,7 @@ test('the export answer says which plan has the files and what one holds', () =>
 })
 
 test('no answer names the retired Signal History route', () => {
-  const redirect = readRepoFile('app/(app)/stocks/[ticker]/signal-history/page.tsx')
-  assert.match(redirect, /permanentRedirect/, 'signal-history is expected to still be a redirect')
+  assert.ok(movedAddresses().some(({ source }) => source.endsWith('/signal-history')), 'signal-history is expected to still be a redirect')
 
   for (const answer of ANSWERS) {
     assert.equal(
@@ -172,7 +173,7 @@ test('no answer names the retired Signal History route', () => {
  * the same constant rather than a copy someone updated once.
  */
 test('the FAQPage structured data carries exactly the rendered question set', () => {
-  const parsed = JSON.parse(faqPageJsonLd()) as {
+  const parsed = JSON.parse(faqPageJsonLd(FAQ_GROUPS)) as {
     '@type': string
     mainEntity: { '@type': string; name: string; acceptedAnswer: { '@type': string; text: string } }[]
   }
@@ -264,7 +265,7 @@ test('the route emits view_faq and structured data from the shared constant', ()
   const route = readRepoFile('app/(marketing)/faq/page.tsx')
   assert.match(route, /eventName="view_faq"/)
   assert.match(route, /application\/ld\+json/)
-  assert.match(route, /faqPageJsonLd\(\)/)
+  assert.match(route, /faqPageJsonLd\(groups\)/)
   assert.match(route, /alternates:\s*\{\s*canonical:\s*'\/faq'\s*\}/)
   assert.match(route, /openGraph:/)
 
@@ -280,4 +281,37 @@ test('the page renders one h1 and no skipped heading level', () => {
   assert.equal((page.match(/<h2\b/g) ?? []).length, 0, 'group headings belong to the accordion')
   assert.match(accordion, /<h2\b/, 'groups are h2')
   assert.match(accordion, /<h3 className="m-0">/, 'each question trigger is wrapped in an h3')
+})
+
+/** The one answer that names AI, as it reads until the assistant's chat is released to everyone. */
+const UNTIL_RELEASED = {
+  'ai-analysis': ['What is the AI analysis?', 'Not available yet. When it opens, it will answer questions about a company and name the sources it used.'],
+} as const
+
+test('until the chat is released the public words promise no AI that is open', () => {
+  const items = faqGroups(false).flatMap((group) => group.items)
+  assert.deepEqual(faqGroups(false), FAQ_GROUPS)
+  assert.deepEqual(Object.fromEntries(items.filter(({ question, answer }) => /\bAI\b/.test(`${question} ${answer}`)).map((item) => [item.slug, [item.question, item.answer]])), UNTIL_RELEASED)
+  for (const file of ['app/layout.tsx', 'app/(marketing)/product/page.tsx', 'components/marketing/ProductPage.tsx', 'components/marketing/site-config.ts']) {
+    assert.doesNotMatch(readRepoFile(file), /\bAI\b/, file)
+  }
+  assert.equal(stateCopy('research.saved.empty').description, 'Ask a question on any company’s AI Research tab.')
+})
+
+test('the AI question is answered as the chat is released, on the page and in the structured data', () => {
+  const released = faqGroups(true).flatMap((group) => group.items)
+  const { question, answer } = released.find(({ slug }) => slug === 'ai-analysis')!
+  assert.equal(question, 'Can I ask AI about a company?')
+  assert.match(answer, /^Yes\. Sign in, .* your own AI/)
+  // The other answers do not depend on it.
+  assert.match(faqAnswerText(released.find(({ slug }) => slug === 'ai-analysis')!), /open Ask, in the corner of a company page/)
+  for (const item of released) if (item.slug !== 'ai-analysis') assert.doesNotMatch(faqAnswerText(item), /\bAI\b/, item.slug)
+  assert.deepEqual(released.map(({ slug }) => slug), FAQ_ITEMS.map(({ slug }) => slug))
+  const same = (items: typeof released) => items.filter(({ slug }) => !(slug in UNTIL_RELEASED))
+  assert.deepEqual(same(released), same([...FAQ_ITEMS]))
+  assert.ok(faqPageJsonLd(faqGroups(true)).includes(answer))
+  // One answer for both, read on each request: a page written at build time would keep the build's.
+  const route = readRepoFile('app/(marketing)/faq/page.tsx')
+  assert.match(route, /faqPageJsonLd\(groups\)[\s\S]*<FaqPage groups=\{groups\} \/>/)
+  assert.match(route, /export const dynamic = 'force-dynamic'/)
 })

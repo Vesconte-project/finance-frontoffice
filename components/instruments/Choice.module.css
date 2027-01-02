@@ -72,6 +72,9 @@
   .segments {
     --segmented-option-height: 44px;
     --segmented-option-padding: 10px;
+  }
+
+  .segments.segments {
     padding: 1px;
   }
 

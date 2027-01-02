@@ -1,4 +1,5 @@
 import { formatDayMonth, formatMonthTick, formatYearTick, parseDate } from '../format-date'
+import { listed } from './format'
 import { RECOUNTED_ALONE } from './recounted'
 import type { InstrumentDate, InstrumentSeries, SeriesGap, SeriesPoint } from './view'
 
@@ -27,8 +28,20 @@ export function gapsOf(gaps: readonly SeriesGap[], key: string): SeriesGap[] {
   return gaps.filter((gap) => gap.series === undefined || gap.series === key)
 }
 
+/** The stretches of a line whose every date has a low and a high of its own: one ends before a date without, and before a gap. One date alone is no stretch. */
+export function bandRuns(band: readonly { date: InstrumentDate; low: number; high: number }[], points: readonly TimedPoint[], gaps: readonly SeriesGap[]): { time: number; low: number; high: number }[][] {
+  const places = new Map(points.map(({ time }, index) => [time, index])), runs: { time: number; low: number; high: number }[][] = []
+  for (const { date, low, high } of band) {
+    const time = timeOf(date), last = runs.at(-1)?.at(-1), place = places.get(time)
+    if (place === undefined) continue
+    if (last && places.get(last.time) === place - 1 && !gaps.some((gap) => timeOf(gap.from) > last.time && timeOf(gap.from) < time)) runs.at(-1)!.push({ time, low, high })
+    else runs.push([{ time, low, high }])
+  }
+  return runs.filter((run) => run.length > 1)
+}
+
 /** The months a period has: a day has none. */
-const monthsIn = (date: InstrumentDate) => (date.length === 4 ? 12 : date.includes('Q') ? 3 : date.length === 7 ? 1 : 0)
+const monthsIn = (date: InstrumentDate) => (date.length === 4 ? 12 : date.includes('Q') ? 3 : date.includes('S') ? 6 : date.length === 7 ? 1 : 0)
 
 /** The gap a date falls in. A month, a quarter and a year are missing to their last day. */
 export function gapAt(gaps: readonly SeriesGap[], time: number): SeriesGap | null {
@@ -39,6 +52,38 @@ export function gapAt(gaps: readonly SeriesGap[], time: number): SeriesGap | nul
   }) ?? null
 }
 
+/** A period by its place among all of its length: of months, or of days. A week starts on Monday, and has its day whichever that is: a report a day late for a holiday is of its week. */
+const placeOf = (time: number, months: number, days: number) => { const day = new Date(time); return months ? Math.floor((day.getUTCFullYear() * 12 + day.getUTCMonth()) / months) : Math.floor((time / DAY_MS + 3) / days) }
+const PERIODS: Readonly<Record<number, string>> = { 1: 'months', 3: 'quarters', 6: 'halves', 12: 'years' }
+/** Whether a line of days has one a week: most of its steps are of a week, give or take a holiday. */
+function isWeekly(points: readonly TimedPoint[]): boolean {
+  const steps = points.slice(1).map(({ time }, index) => (time - points[index].time) / DAY_MS)
+  return steps.filter((step) => step >= 6 && step <= 8).length > steps.length / 2
+}
+
+/** The most stretches without a figure that a line has marked and named. The names of four take two or three lines on a phone; more are a row of boxes over the line, and a list that nobody reads. */
+export const NAMED_GAPS = 4
+/**
+ * What is said of a line with more missing stretches than that, in place of a box and a name for each: "77 of 121 months
+ * not published", from its first period drawn to its last. Null for a line with fewer. Periods missing one after the other
+ * are one stretch. Of days only the stretches are counted, as nobody publishes on all of them; of a line with one day a week, the weeks.
+ */
+export function manyGaps(gaps: readonly SeriesGap[], points: readonly TimedPoint[], from: number, to: number): string | null {
+  if (gaps.length <= NAMED_GAPS) return null
+  const months = monthsIn(gaps[0].from), weekly = !months && isWeekly(points), of = (time: number) => placeOf(time, months, weekly ? 7 : 1), missing: [first: number, last: number][] = []
+  for (const [first, last] of gaps.map((gap) => [of(Math.max(from, timeOf(gap.from))), of(Math.min(to, timeOf(gap.to)))]).sort(([one], [two]) => one - two)) {
+    const before = missing.at(-1)
+    if (before && first <= before[1] + 1) before[1] = Math.max(before[1], last)
+    else missing.push([first, last])
+  }
+  if (missing.length <= NAMED_GAPS) return null
+  const reasons = [...new Set(gaps.map(({ reason }) => `${reason[0].toLowerCase()}${reason.slice(1)}`))]
+  const why = reasons.length > 1 ? ` without a figure: ${listed(reasons, 'or')}` : reasons[0] === 'not published' ? ' not published' : `: ${reasons[0]}`
+  if (!months && !weekly) return `${missing.length} stretches of days${why}`
+  const ends = points.map(({ time }) => of(time)), first = Math.min(...ends, missing[0][0]), last = Math.max(...ends, missing[missing.length - 1][1])
+  return `${missing.reduce((sum, [start, end]) => sum + end - start + 1, 0)} of ${last - first + 1} ${weekly ? 'weeks' : PERIODS[months]}${why}`
+}
+
 /** The first period of another way of counting (`recounted.ts`), where it stands on the axis of its line. */
 export type Recount = { time: number; date: InstrumentDate; /** The key of its line, where there are others. */ series?: string }
 
@@ -47,6 +92,8 @@ export function recountsOf({ points, breaks = [] }: Pick<InstrumentSeries, 'poin
   const from = drawn ? drawn[0]?.time ?? Infinity : timeOf(points[0]?.at ?? points[0]?.date ?? '')
   return breaks.map((date) => ({ date, time: timeOf(points.find((point) => point.date === date)?.at ?? date) })).filter(({ time }) => time > from)
 }
+/** The first days at an exchange rate of another source (`rate-sources.ts`), by the same rule: they are marked, and the line goes on over them. */
+export const rateBreaksIn = ({ points, rateBreaks }: Pick<InstrumentSeries, 'points' | 'rateBreaks'>, drawn?: readonly TimedPoint[]): Recount[] => recountsOf({ points, breaks: rateBreaks }, drawn)
 /** The one that stands between two times: what was so at the first of them is not known to be so at the other. */
 const crossed = (recounts: readonly Recount[], from: number, to: number) => recounts.some(({ time }) => time > from && time <= to)
 /** The one since which a line has no figure yet at a time: a rate over 12 months has none until both its ends are counted alike. */
@@ -119,9 +166,9 @@ export function stopsOf(series: readonly (readonly TimedPoint[])[], gaps: readon
   const byTime = new Map<number, SeriesStop>()
   for (const points of series) for (const { time, date } of points) if (!byTime.has(time)) byTime.set(time, { time, date, gap: null })
   for (const gap of gaps) {
-    const start = timeOf(gap.from)
-    // Two series can miss different dates: the stop is still a date to one of them.
-    if (start >= from && !byTime.has(start)) byTime.set(start, { time: start, date: gap.from, gap })
+    // One that began before what is drawn is stopped on where the drawing begins. Two series can miss different dates: the stop is still a date to one of them.
+    const start = Math.max(from, timeOf(gap.from))
+    if (gapAt([gap], start) && !byTime.has(start)) byTime.set(start, { time: start, date: gap.from, gap })
   }
   for (const { time, date, series: line } of recounts) if (time >= from && !byTime.has(time)) byTime.set(time, { time, date, gap: { from: date, to: date, reason: RECOUNTED_ALONE, ...(line ? { series: line } : {}) } })
   return [...byTime.values()].sort((a, b) => a.time - b.time)
@@ -196,7 +243,8 @@ export function heldStops(points: readonly TimedPoint[], gaps: readonly SeriesGa
 const YEAR_STEPS = [1, 2, 5, 10, 20, 50]
 const MONTH_STEPS = [1, 2, 3, 6]
 
-export function timeTicks(from: number, to: number, limit: number): { time: number; label: string }[] {
+/** `years`: every figure is of a year, and a short line then has the years alone, never the months between two. */
+export function timeTicks(from: number, to: number, limit: number, years = false): { time: number; label: string }[] {
   const start = new Date(from), end = new Date(to)
   const days = (to - from) / DAY_MS
   if (days > 700) {
@@ -206,6 +254,7 @@ export function timeTicks(from: number, to: number, limit: number): { time: numb
     for (let year = Math.ceil(first / step) * step; year <= last; year += step) ticks.push(Date.UTC(year, 0, 1))
     return ticks.map((time) => ({ time, label: formatYearTick(time) ?? '' }))
   }
+  if (years) return Array.from({ length: end.getUTCFullYear() - start.getUTCFullYear() + 1 }, (_, at) => Date.UTC(start.getUTCFullYear() + at, 0, 1)).filter((time) => time >= from && time <= to).map((time) => ({ time, label: formatYearTick(time) ?? '' }))
   if (days > 45) {
     const months = (end.getUTCFullYear() - start.getUTCFullYear()) * 12 + end.getUTCMonth() - start.getUTCMonth()
     const step = MONTH_STEPS.find((count) => months / count <= limit) ?? 12
@@ -245,4 +294,12 @@ export function logTicks(floor: number, ceiling: number, limit = 4): number[] {
 /** The last date any of the series has. A line can end because it is counted in another way since. */
 export function lastTime(series: readonly InstrumentSeries[]): number {
   return Math.max(...series.flatMap((one) => [timeOf(one.points.at(-1)?.at ?? one.points.at(-1)?.date ?? ''), ...recountsOf(one).map(({ time }) => time)]).filter(Number.isFinite))
+}
+
+const MANY_TIMES = 10
+/** The highest value drawn is many times the lowest: on an even scale the first years of such a price are one flat line. */
+export function manyTimes(lines: readonly (readonly TimedPoint[])[]): boolean {
+  let low = Infinity, high = -Infinity
+  for (const line of lines) for (const { value } of line) { if (value < low) low = value; if (value > high) high = value }
+  return low > 0 && high >= low * MANY_TIMES
 }

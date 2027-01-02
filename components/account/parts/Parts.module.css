@@ -629,18 +629,7 @@
   font-size: 0.8125rem;
 }
 
-/* ---------- The key: what the reader should know, in three rows ---------- */
-
-.providers {
-  --segmented-option-height: 36px;
-  --segmented-option-font-size: 13px;
-}
-
-@media (max-width: 47.99rem), (pointer: coarse) {
-  .providers {
-    --segmented-option-height: 44px;
-  }
-}
+/* ---------- What is not deleted with the account ---------- */
 
 .facts {
   margin: 0;

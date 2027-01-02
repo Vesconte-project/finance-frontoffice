@@ -1,5 +1,5 @@
 /**
- * finance-backend `docs/model-lab-capabilities.v1.json` at commit d35c8f2 (`context.comparisons`, the view of a finished run), copied as served:
+ * finance-backend `docs/model-lab-capabilities.v1.json` at commit c201cd1f (`start` and the reasons of a refused link), copied as served:
  * the served payload for a viewer on the `internal` plan.
  * The backend file is the source of truth; this copy is never sent. Re-copy it whenever the export changes:
  *   git -C <finance-backend> show <commit>:docs/model-lab-capabilities.v1.json, pasted after `= ` below.
@@ -458,11 +458,11 @@ export const CAPABILITIES_V1: unknown = {
           "reason": "No family a run can choose takes this measure yet.",
           "state": "not_yet"
         },
-        "description": "Year-over-year core CPI inflation. Null when the upstream source series is unavailable.",
+        "description": "Change of the core CPI since the same month one year before, as a fraction (0.03 is 3%). Null when the series is unavailable or the figure of that month was never published.",
         "group": "outside",
         "id": "corecpi_yoy",
         "in_runs": false,
-        "lookback_days": 252,
+        "lookback_days": 262,
         "minimum_lag_days": 1,
         "source": "macro",
         "table": "feature_store.macro_features_daily"
@@ -488,11 +488,11 @@ export const CAPABILITIES_V1: unknown = {
           "reason": "No family a run can choose takes this measure yet.",
           "state": "not_yet"
         },
-        "description": "Three-month annualized headline CPI inflation. Null when the upstream source series is unavailable.",
+        "description": "Change of the headline CPI since the month three months before, at a yearly rate, as a fraction. Null when the series is unavailable or the figure of that month was never published.",
         "group": "outside",
         "id": "cpi_3m_annualized",
         "in_runs": false,
-        "lookback_days": 63,
+        "lookback_days": 66,
         "minimum_lag_days": 1,
         "source": "macro",
         "table": "feature_store.macro_features_daily"
@@ -503,11 +503,11 @@ export const CAPABILITIES_V1: unknown = {
           "reason": "No family a run can choose takes this measure yet.",
           "state": "not_yet"
         },
-        "description": "Year-over-year headline CPI inflation. Null when the upstream source series is unavailable.",
+        "description": "Change of the headline CPI since the same month one year before, as a fraction (0.03 is 3%). Null when the series is unavailable or the figure of that month was never published.",
         "group": "outside",
         "id": "cpi_yoy",
         "in_runs": false,
-        "lookback_days": 252,
+        "lookback_days": 262,
         "minimum_lag_days": 1,
         "source": "macro",
         "table": "feature_store.macro_features_daily"
@@ -953,11 +953,11 @@ export const CAPABILITIES_V1: unknown = {
           "reason": "No family a run can choose takes this measure yet.",
           "state": "not_yet"
         },
-        "description": "Year-over-year percent change in initial jobless claims. Null when the upstream source series is unavailable.",
+        "description": "Change of initial jobless claims since the same week one year before, as a fraction. Null when the series is unavailable or the figure of that week was never shown.",
         "group": "outside",
         "id": "icsa_yoy",
         "in_runs": false,
-        "lookback_days": 252,
+        "lookback_days": 262,
         "minimum_lag_days": 1,
         "source": "macro",
         "table": "feature_store.macro_features_daily"
@@ -1733,11 +1733,11 @@ export const CAPABILITIES_V1: unknown = {
           "reason": "No family a run can choose takes this measure yet.",
           "state": "not_yet"
         },
-        "description": "10-year Treasury yield minus year-over-year CPI inflation.",
+        "description": "10-year Treasury yield minus year-over-year CPI inflation, in percentage points.",
         "group": "outside",
         "id": "realrate_10y_minus_cpi",
         "in_runs": false,
-        "lookback_days": 252,
+        "lookback_days": 262,
         "minimum_lag_days": 1,
         "source": "macro",
         "table": "feature_store.macro_features_daily"
@@ -5129,6 +5129,126 @@ export const CAPABILITIES_V1: unknown = {
     "sha256": "703977efafd62d1e39ac5aef4286cc0878c01daa4db165773b4135950a597ffa",
     "version": 1
   },
+  "start": {
+    "diagnostics": {
+      "decay": true,
+      "lookahead": true,
+      "robust": true,
+      "scout": false
+    },
+    "families": [
+      "Momentum",
+      "Volatility",
+      "Liquidity"
+    ],
+    "hyper": {
+      "catalogue": 1,
+      "preset": "prudent",
+      "values": {}
+    },
+    "rigor": "standard",
+    "values": {
+      "alpha": [
+        1
+      ],
+      "bench": [
+        "market"
+      ],
+      "calib": [
+        "none"
+      ],
+      "cash": [
+        "scale"
+      ],
+      "conf": [
+        55
+      ],
+      "cool": [
+        0
+      ],
+      "cost": [
+        5
+      ],
+      "decay": [
+        "ignore"
+      ],
+      "direction": [
+        "long_only"
+      ],
+      "embargo": [
+        5
+      ],
+      "exec": [
+        "next_close"
+      ],
+      "exitgap": [
+        50
+      ],
+      "gain": [
+        5
+      ],
+      "history": [
+        3
+      ],
+      "horizon": [
+        10
+      ],
+      "label": [
+        "outperform"
+      ],
+      "lag": [
+        1
+      ],
+      "loss": [
+        3
+      ],
+      "margin": [
+        0
+      ],
+      "maxexp": [
+        100
+      ],
+      "minhold": [
+        0
+      ],
+      "model": [
+        "gbm"
+      ],
+      "pmode": [
+        "target"
+      ],
+      "portfolio": [
+        "every_signal"
+      ],
+      "regime": [
+        "any"
+      ],
+      "sizing": [
+        "constant"
+      ],
+      "slip": [
+        2
+      ],
+      "smooth": [
+        5
+      ],
+      "test": [
+        63
+      ],
+      "topn": [
+        5
+      ],
+      "train": [
+        504
+      ],
+      "trees": [
+        300
+      ],
+      "window": [
+        "rolling"
+      ]
+    }
+  },
   "universes": [
     {
       "availability": {
@@ -5536,6 +5656,12 @@ export const CAPABILITIES_V1: unknown = {
         "results_expired",
         "run_not_completed"
       ],
+      "refused_link": [
+        "link_damaged",
+        "link_out_of_date",
+        "too_many_tests",
+        "unknown_symbol"
+      ],
       "refused_proposal": [
         "check_policy_unreadable",
         "consent_text_outdated",
@@ -5566,7 +5692,11 @@ export const CAPABILITIES_V1: unknown = {
         "unsupported_idle_rate"
       ],
       "stopped": [
+        "another_manifest",
+        "another_name",
         "backtest_failed",
+        "broken_block",
+        "broken_header",
         "cancelled",
         "dataset_download_failed",
         "dataset_verification_failed",
@@ -5575,6 +5705,7 @@ export const CAPABILITIES_V1: unknown = {
         "evidence_prices_unmatched",
         "evidence_time_limit",
         "features_failed",
+        "file_of_no_publication",
         "internal_error",
         "look_ahead_check_failed",
         "machine_ran_out",
@@ -5584,13 +5715,18 @@ export const CAPABILITIES_V1: unknown = {
         "no_periods_planned",
         "no_test_days",
         "no_usable_inputs",
+        "not_complete",
         "not_enough_time",
         "not_recorded",
+        "not_your_forecast",
         "other_error",
         "outcome_missing_in_learning",
         "outcome_seen_once",
         "periods_differ",
         "policy_rejected",
+        "question_memory_limit",
+        "question_refused",
+        "question_time_limit",
         "request_refused",
         "results_invalid",
         "scratch_unavailable",
@@ -5599,7 +5735,8 @@ export const CAPABILITIES_V1: unknown = {
         "strategy_failed",
         "timeout",
         "training_failed",
-        "unknown"
+        "unknown",
+        "unknown_definition"
       ]
     }
   }

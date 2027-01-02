@@ -186,6 +186,11 @@
   line-height: 1.5;
 }
 
+.room::after {
+  content: ' ' attr(data-room);
+  visibility: hidden;
+}
+
 .method summary {
   display: flex;
   gap: 8px;
@@ -384,6 +389,9 @@
   .panelButton svg {
     width: 13px;
     height: 13px;
+  }
+
+  .panelButton.panelButton svg {
     stroke-width: 2.4;
   }
 

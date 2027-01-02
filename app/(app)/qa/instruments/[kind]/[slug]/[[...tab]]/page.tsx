@@ -13,7 +13,7 @@ export const dynamic = 'force-dynamic'
 
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const { kind, slug, tab } = await params
-  const { title, robots } = tabMetadata(await findExample(kind, slug), tab)
+  const { title, robots } = await tabMetadata(await findExample(kind, slug), tab)
   return { title, robots }
 }
 

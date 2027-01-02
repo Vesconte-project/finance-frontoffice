@@ -1,4 +1,5 @@
-import { expect, test, type Page } from '@playwright/test'
+import { expect, test, type Page } from './fixtures/test'
+import { serveSearch } from './fixtures/search'
 import { streamed } from './fixtures/streaming'
 import { openByAddress, RUN_ADDRESS, THESIS_ADDRESS } from './fixtures/open-by-address'
 
@@ -17,7 +18,7 @@ const BASE = process.env.PLAYWRIGHT_BASE_URL?.trim() || 'http://localhost:3100'
 const placeholder = process.env.E2E_CLERK_PLACEHOLDER === '1'
 
 test.beforeEach(async ({ page }) => {
-  await page.route('**/api/tickers/index', (route) => route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ items: [] }) }))
+  await serveSearch(page, [])
   await page.route('**/api/analytics/event', (route) => route.fulfill({ status: 204 }))
 })
 

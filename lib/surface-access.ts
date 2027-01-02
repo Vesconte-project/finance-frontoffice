@@ -74,6 +74,17 @@ async function readAccess(): Promise<AccessRead> {
   }
 }
 
+/** `readAccess`, or an answer that could not be read once the time has passed. */
+async function readAccessWithin(ms: number): Promise<AccessRead> {
+  let timer: ReturnType<typeof setTimeout> | undefined
+  const late = new Promise<AccessRead>((resolve) => { timer = setTimeout(resolve, ms, { state: 'unavailable', signedOut: false, retryAfter: null }) })
+  try {
+    return await Promise.race([readAccess(), late])
+  } finally {
+    clearTimeout(timer)
+  }
+}
+
 /** The one place where an answer becomes a state: the pages, their titles, the routes and the menus all use it. */
 function stateOf(read: AccessRead, feature: FeatureKey): SurfaceAccess {
   if ('state' in read) return read
@@ -88,10 +99,12 @@ function stateOf(read: AccessRead, feature: FeatureKey): SurfaceAccess {
   return featureState(read, feature) === 'closed' ? { state: 'closed', signedOut: false } : { state: 'open', session: read.session }
 }
 
+/** Whether the reader gets to the feature, if only by signing in first. */
+const reached = (read: AccessRead, feature: FeatureKey): boolean => ['open', 'sign-in'].includes(stateOf(read, feature).state)
+
 /** Released, a feature that needs no account asks nothing about the reader: a lapsed session does not close it. */
 async function openToEveryone(feature: FeatureKey): Promise<boolean> {
-  // Synthetic data has its own list of released features, in its access answer.
-  return OPEN_WITHOUT_ACCOUNT.has(feature) && modelLabMode() !== 'fixtures' && !!(await releasedFeatures())?.has(feature)
+  return OPEN_WITHOUT_ACCOUNT.has(feature) && (await releasedToEveryone())?.has(feature) === true
 }
 
 /**
@@ -161,9 +174,52 @@ export async function openLinks<T extends Readonly<{ href: SurfacePath }>>(links
   const read = await readAccess()
   if ('state' in read && read.state === 'unavailable') return read.signedOut ? 'signed-out' : 'unavailable'
   if ('released' in read && !read.released) return 'unavailable'
-  const reached = await Promise.all(links.map(async ({ href }) => {
+  const listed = await Promise.all(links.map(async ({ href }) => {
     const surface = SURFACES[href]
-    return !isFeature(surface) || await openToEveryone(surface) || ['open', 'sign-in'].includes(stateOf(read, surface).state)
+    return !isFeature(surface) || await openToEveryone(surface) || reached(read, surface)
   }))
-  return links.filter((_, index) => reached[index])
+  return links.filter((_, index) => listed[index])
+}
+
+/**
+ * The features that are released, whoever reads: for what is the same for everyone, such as a
+ * page written once for all of them. `null` when the list could not be read, which opens nothing.
+ */
+export async function releasedToEveryone(): Promise<ReleasedFeatures | null> {
+  if (modelLabMode() !== 'fixtures') return releasedFeatures()
+  const { fixtureReleased } = await import('./model-lab/fixtures/access')
+  return fixtureReleased()
+}
+
+/**
+ * Which of these features are open to the current reader, for a part of a page that shows or not:
+ * released, or open to the account. Anything else is left out, an answer that could not be read
+ * included. The released list comes first, from the server's memory; the account is asked only
+ * about a feature that is not in it, so once all are released nobody waits for that read.
+ *
+ * As with `surfaceAccess`, open says nothing about the plan, and a visitor has a released feature
+ * even when using it takes an account: the part itself asks for the sign-in.
+ *
+ * The account is the active one, an organization's too. The backend decides `ai.connector` on the
+ * reader's personal account whichever is active, so in an organization its own route has the answer.
+ */
+export async function openFeatures(keys: readonly FeatureKey[]): Promise<ReadonlySet<FeatureKey>> {
+  return (await readOpenFeatures(keys)).open
+}
+
+/**
+ * `openFeatures`, and whether every answer behind it could be read. A part that is already on screen
+ * asks this one: an answer that did not come opens nothing, and says nothing against what is open.
+ * With `limitMs`, the account's answer is one that did not come once that time has passed.
+ */
+export async function readOpenFeatures(keys: readonly FeatureKey[], limitMs?: number): Promise<Readonly<{ open: ReadonlySet<FeatureKey>; read: boolean }>> {
+  const asked = Date.now()
+  const released = await releasedToEveryone()
+  const isReleased = (key: FeatureKey) => released?.has(key) === true
+  if (keys.every(isReleased)) return { open: new Set(keys), read: true }
+  const access = await (limitMs === undefined ? readAccess() : readAccessWithin(limitMs - (Date.now() - asked)))
+  return {
+    open: new Set(keys.filter((key) => isReleased(key) || reached(access, key))),
+    read: 'state' in access ? access.state !== 'unavailable' : !('released' in access) || access.released !== null,
+  }
 }

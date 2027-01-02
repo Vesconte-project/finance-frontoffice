@@ -17,13 +17,15 @@ The frontend reads ticker data from our backend-facing routes only. Do not add b
 
 Ticker autocomplete is intentionally narrow:
 
-- Load `/api/tickers/index` once.
-- Rank that index locally (`lib/search/rank.ts`). It is one list of everything the site can open; a row's `kind` is the backend registry's, never a guess. An `id` without a colon is a listing; `unclassified` is a listing the registry does not describe yet, and its row shows its venue alone.
-- Read it through `listingsOnly` (`lib/ticker-search.ts`) wherever only symbols make sense (Model Lab, calendar, watchlist, sitemap).
+- Ask `POST /api/tickers/search`. The site's server ranks the one search list (`lib/search/rank.ts`); the browser never downloads it, and there is no second way.
+- Each question asks the backend whether the list changed (`lib/search/list.ts`) before anything else: the backend applies the reader's limits there. A refusal is shown, never worked around with the copy held.
+- What is typed and what was last opened go in the body of the question. Answering never stores, logs or caches them, and they never stand in an address. No event carries what is typed. The browser keeps the last six opened, as before.
+- It is one list of everything the site can open; a row's `kind` is the backend registry's, never a guess. An `id` without a colon is a listing; `unclassified` is a listing the registry does not describe yet, and its row shows its venue alone.
+- Read it through `listings` or `bySymbol` (`lib/search/rows.ts`) wherever only symbols make sense (Model Lab, calendar, watchlist, sitemap).
 - Render names, codes, the quiet line, and coverage state directly from the index.
 - Do not call scorecard, per-symbol, or enrichment endpoints while typing, opening, or rendering suggestions.
 
-The ticker index must include every field the autocomplete needs. Do not add a background enrichment path to the autocomplete.
+The search list must include every field the autocomplete needs. Do not add a background enrichment path to the autocomplete.
 
 ## Stock Page Data
 
@@ -54,8 +56,8 @@ The HTTP owner is not automatically the semantic owner. Record the owned gap and
 
 ## Agent Checklist
 
-- Do not create public free-text ticker lookup endpoints.
-- Do not add autocomplete sources outside `/api/tickers/index`.
+- `/api/tickers/search` is the one public endpoint that takes free text, and it answers from the search list alone. Do not create another.
+- Do not add autocomplete sources outside that list.
 - The index lists a row for each page being built that the backend does not list yet (`lib/instruments/without-figures.ts`). Such a row, and every row of a kind whose page asks for no figure, carries `beingBuilt: true`. `listingsOnly` leaves out every row that is no listing, and the backend's own row for an instrument always wins over ours. Never add a row that opens nothing.
 - Do not add direct-open/manual ticker suggestions that bypass the index.
 - Do not add autocomplete enrichment, scorecard, or per-symbol fetches.
@@ -70,6 +72,6 @@ associado foram apagados. Não existe pedido automático de onboarding no site n
 fallback para o segredo partilhado. A mutação fica apenas no backend administrativo,
 com sessão JWT e RBAC explícito. Um pedido autenticado do utilizador depende de um
 contrato de produto futuro; este corte não cria direitos comerciais ou quotas.
-A pesquisa continua a usar só o índice local. Produção: estes dois caminhos ficam
+A pesquisa continua a usar só a lista da pesquisa. Produção: estes dois caminhos ficam
 404, independentemente da ativação de /v1. Nenhuma credencial ou configuração de
 produção é alterada.

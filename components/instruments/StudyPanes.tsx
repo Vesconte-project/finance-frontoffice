@@ -8,7 +8,8 @@ import { placeXLabels } from '@/components/charts/TemporalLineChart'
 import { placeReading } from '@/lib/chart-measure'
 import { niceTicks, pathOf } from '@/lib/instruments/charts-time-geometry'
 import { formatAxisValue, formatInstrumentDate, formatInstrumentValue } from '@/lib/instruments/format'
-import { evened, gapAt, gapsOf, heldTo, logTicks, nearestStop, readAt, recountsOf, runsOf, thin, timed, timeOf, timeTicks, type Recount, type SeriesStop, type TimedPoint } from '@/lib/instruments/series'
+import { evened, gapAt, gapsOf, heldTo, logTicks, nearestStop, rateBreaksIn, readAt, recountsOf, runsOf, stopAt, thin, timed, timeOf, timeTicks, type Recount, type SeriesStop, type TimedPoint } from '@/lib/instruments/series'
+import { OTHER_RATE_ALONE } from '@/lib/instruments/rate-sources'
 import { recountedOf } from '@/lib/instruments/recounted'
 import type { StudyMeasure, StudyView } from '@/lib/instruments/study'
 import type { InstrumentUnit, SeriesGap, SeriesMark } from '@/lib/instruments/view'
@@ -35,10 +36,10 @@ type Lines = { view: Pick<StudyView, 'series' | 'gaps'>; lines: readonly (readon
  * What the lines of a chart say at a stop, for who sees it and for who hears it. The backend thins each line by itself, so a line can have no point
  * where the first has one: its value is then of another day, which stands beside its name, whether the lines are of days or of months.
  */
-export const readLines = ({ view, lines, recounts }: Lines, { time, gap }: SeriesStop) => (gap ? [] : view.series.flatMap(({ key, label, draw }, line) => {
+export const readLines = ({ view, lines, recounts }: Lines, { time, gap }: SeriesStop) => (gap ? [] : view.series.flatMap(({ key, label, draw, points, rateBreaks }, line) => {
   const steps = draw === 'steps', point = inForce(lines[line], time, steps, gapsOf(view.gaps ?? NO_GAPS, key), recounts[line])
   const other = point && line && point.time !== time && (!steps || point.date.includes('Q'))
-  return point ? [{ key, label: other ? `${label} ${formatInstrumentDate(point.date)}` : label, line, value: point.value, anew: recounts[line].some((one) => one.time === time) }] : []
+  return point ? [{ key, label: other ? `${label} ${formatInstrumentDate(point.date)}` : label, line, value: point.value, anew: recounts[line].some((one) => one.time === time), turned: rateBreaksIn({ points, rateBreaks }, lines[line]).some((one) => one.time === time) }] : []
 }))
 
 type Mark = SeriesMark & { time: number }
@@ -93,7 +94,7 @@ export function useStudyReading(stops: readonly SeriesStop[], from: number, to: 
     const place = event.clientX - event.currentTarget.getBoundingClientRect().left, reach = event.pointerType === 'mouse' ? 8 : 18
     // A pin draws the pointer to its day.
     const pin = marks.map((item) => ({ time: item.time, away: Math.abs(scale.x(item.time) - place) })).sort((a, b) => a.away - b.away)[0]
-    setStop(nearestStop(stops, pin && pin.away <= reach ? pin.time : Math.max(from, Math.min(to, scale.time(place)))))
+    setStop(pin && pin.away <= reach ? nearestStop(stops, pin.time) : stopAt(stops, stops.flatMap(({ gap }) => gap ?? []), from, Math.max(from, Math.min(to, scale.time(place)))))
   }
   const onKeyDown = (event: KeyboardEvent) => {
     const next = stepKey(event, stop, stops.length, last)
@@ -147,7 +148,7 @@ export function MainPane(props: Pane & { view: Pick<StudyView, 'series' | 'unit'
         <defs><linearGradient id={shade} x1="0" y1="0" x2="0" y2="1"><stop offset="0" className={styles.shadeTop} /><stop offset="1" className={styles.shadeEnd} /></linearGradient></defs>
         <rect width={width} height={props.height} fill="transparent" />
         <Scale ticks={log ? logTicks(low, high) : niceTicks(low, high, 3)} y={y} unit={view.unit} end={end} />
-        <RecountMarks at={recounts.flat().map(({ time }) => x(time))} top={top} bottom={height} />
+        <RecountMarks at={[...recounts, ...view.series.map((item, index) => rateBreaksIn(item, lines[index]).filter(({ time }) => time <= to))].flat().map(({ time }) => x(time))} top={top} bottom={height} />
         {lines.length === 1 || props.shaded ? <path d={runsOf(inked, gapsOf(view.gaps ?? NO_GAPS, view.series[0].key), recounts[0], view.series[0].draw === 'steps').map((run) => `${placed(run, 0)}L${x(run[run.length - 1].time).toFixed(1)} ${height}L${x(run[0].time).toFixed(1)} ${height}Z`).join('')} fill={`url(#${shade})`} /> : null}
         {lines.map((line, index) => ({ line, index })).reverse().map(({ line, index }) => <path key={view.series[index].key} d={drawn(line, index)} className={styles.line} data-line={LINE_LOOKS[index]} data-faded={(counted && index === 0) || undefined} />)}
         {counted ? <path d={drawn(inked, 0)} className={styles.line} data-line={LINE_LOOKS[0]} /> : null}
@@ -167,6 +168,7 @@ export function MainPane(props: Pane & { view: Pick<StudyView, 'series' | 'unit'
           <p>{(props.written ?? formatInstrumentDate)(reading.date)}</p>
           {rows.map((row) => <p key={row.key} className={styles.row}><span><i data-line={LINE_LOOKS[row.line]} />{row.label}</span><strong>{written(row.value, view.unit)}</strong></p>)}
           {rows.map((row) => (row.anew ? <p key={`${row.key} anew`}>{recountedOf(view.series.length > 1 ? row.label : undefined)}</p> : null))}
+          {rows.some((row) => row.turned) ? <p>{OTHER_RATE_ALONE}</p> : null}
           {reading.gap ? <p>{reading.gap.reason}</p> : null}
           {explains && measure ? <p className={styles.row}><span><i data-line="under" />{measure.label}{itsOwn(explains.date, reading.date, measure.draw === 'steps')}</span><strong>{formatInstrumentValue(explains.value, measure.unit)}</strong></p> : null}
           {explains && measure && recountsOf(measure).some(({ time }) => time === explains.time) ? <p>{recountedOf(measure.label)}</p> : null}

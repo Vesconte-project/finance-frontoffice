@@ -1,4 +1,5 @@
-import { expect, test, type BrowserContext } from '@playwright/test'
+import { expect, test, type BrowserContext } from './fixtures/test'
+import { hydrated } from './fixtures/hydrated'
 
 // QASUSP and QAPAUSE* are wholly synthetic listings; no production data or identity.
 // QAPAUSE's dates move with the clock (e2e/fixtures/ticker-page.mjs, pauseFixtureDates):
@@ -214,6 +215,32 @@ test('a short history shows the technical readings it can calculate, or says it 
   await expect(page.locator('[data-key-readings] [data-missing-value]').first()).toBeVisible()
 })
 
+for (const reducedMotion of ['no-preference', 'reduce'] as const) {
+  test(`what the server sends late is what the reader keeps, and nothing draws it again, motion ${reducedMotion}`, async ({ page }) => {
+    await page.emulateMedia({ reducedMotion })
+    // The start of the sign-in changes what is over every page, and then React may draw again what is still on its way. That is Clerk's.
+    await page.route(/\/npm\/@clerk\//, (route) => route.abort())
+    await page.addInitScript(() => {
+      const boards = '#signals [data-technical-board]', kept = window as unknown as { most: number; sent: WeakSet<Element> }
+      kept.most = 0
+      kept.sent = new WeakSet()
+      new MutationObserver(() => {
+        const found = [...document.querySelectorAll<HTMLElement>(boards)]
+        kept.most = Math.max(kept.most, found.length)
+        for (const board of found) if (board.closest('div[hidden][id^="S:"]')) kept.sent.add(board)
+      }).observe(document, { childList: true, subtree: true })
+    })
+    // Its summary comes after the page is live.
+    await page.goto('/stocks/QAWAIT')
+    await expect(page.locator('#signals [data-technical-board]').filter({ visible: true }).first()).toBeVisible()
+    await expect(page.locator('div[hidden][id^="S:"]')).toHaveCount(0)
+    expect(await page.evaluate(() => {
+      const { most, sent } = window as unknown as { most: number; sent: WeakSet<Element> }
+      return { most, sent: [...document.querySelectorAll('#signals [data-technical-board]')].map((board) => sent.has(board)) }
+    })).toEqual({ most: 1, sent: [true] })
+  })
+}
+
 test('a pressed average or reading draws its history beside what was pressed, and nothing is open before', async ({ page }) => {
   // Playwright scrolls the page itself, which a smooth scroll still under way would undo.
   await page.emulateMedia({ reducedMotion: 'reduce' })
@@ -264,6 +291,8 @@ test('with a history open the keyboard reaches its chart next, and no row it sto
   await page.setViewportSize({ width: 1440, height: 900 })
   await page.goto('/stocks/QAS')
   const section = page.locator('#signals'), history = section.locator('[data-technical-history]'), first = section.locator('[data-technical-key="average10"]')
+  // A key pressed before the script of the page is there has nothing that hears it.
+  await hydrated(page)
   await first.press('Enter')
   await page.keyboard.press('Tab')
   await expect(history.getByRole('slider')).toBeFocused()

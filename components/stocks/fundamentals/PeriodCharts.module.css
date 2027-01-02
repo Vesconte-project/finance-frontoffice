@@ -28,7 +28,7 @@
   align-items: center;
   justify-content: space-between;
   gap: 0.5rem 1rem;
-  padding: 0.625rem clamp(1rem, 0.5rem + 2cqi, 2rem);
+  padding: 0.625rem clamp(1rem, 0.5rem + 2 * var(--page-width) / 100, 2rem);
   background: color-mix(in srgb, var(--bg-page) 88%, transparent);
   backdrop-filter: blur(8px);
   border-bottom: 1px solid var(--line);
@@ -82,6 +82,11 @@
 .segment[data-state='dim'] { opacity: 0.22; }
 .segment[data-state='lit'] { fill: var(--chapter-measure, var(--text)); }
 .segment[data-current='true'] { stroke: var(--text); stroke-width: 1.5; }
+
+/* Over more than eight columns the words reach the year before, unless the chart is this wide. */
+@container research-chart (width < 52rem) {
+  .soFar[data-many] { display: none; }
+}
 
 /* ---------------------------------------------------------------- Quarters: window and strip */
 
@@ -188,7 +193,7 @@
 
 /* ---------------------------------------------------------------- Growth block */
 
-.block { gap: 0.75rem; }
+.block.block { gap: 0.75rem; }
 .blockHead { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 0.25rem 1rem; }
 .blockTitle { margin: 0; font-size: 1rem; font-weight: 600; color: var(--text); }
 .blockFigure { display: flex; align-items: baseline; gap: 0.5rem; margin: 0; }
@@ -212,13 +217,18 @@
 .methodGap { display: block; }
 .methodGap:not(:first-child) { margin-top: 0.375rem; }
 
-.growthChart { padding-top: 0.75rem; container: growth-chart / inline-size; }
-/* Both drawings are in the page; the block's own width shows one (wide from 32.5rem). */
+.growthBlock { container: growth-chart / inline-size; }
+.growthChart { padding-top: 0.75rem; }
+/* Both drawings are in the page; the block's own width shows one (wide from 32.5rem), and the ⓘ names that one's years. */
+.monthsNote { display: block; margin-top: 0.375rem; }
+.monthsNote[data-drawn='wide'] { display: none; }
 .growthView { display: grid; gap: 0.5rem; }
 .growthView[data-growth-variant='wide'] { display: none; }
 @container growth-chart (width >= 32.5rem) {
   .growthView[data-growth-variant='wide'] { display: grid; }
   .growthView[data-growth-variant='compact'] { display: none; }
+  .monthsNote[data-drawn='wide'] { display: block; }
+  .monthsNote[data-drawn='compact'] { display: none; }
 }
 /* Labels on the growth chart read over the bars: a halo in the card's colour. */
 .growthChart [data-chart-label] { text-shadow: 0 0 2px var(--surface), 0 0 2px var(--surface), 0 0 3px var(--surface); }

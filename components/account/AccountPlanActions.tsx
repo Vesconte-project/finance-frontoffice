@@ -56,6 +56,7 @@ export function ManageBillingButton({ accountId }: { accountId: string }) {
         onClick={() => void open()}
         disabled={pending}
         aria-busy={pending}
+        data-in-person=""
         className={cn(buttonClass({ variant: 'secondary', size: 'sm' }), 'gap-2')}
       >
         {pending ? <Loader2 size={14} className="animate-spin" aria-hidden="true" /> : null}
@@ -70,7 +71,7 @@ export function ManageBillingButton({ accountId }: { accountId: string }) {
           describedBy={descriptionId}
           initialFocusRef={retryRef}
           returnFocusRef={buttonRef}
-          className="analytics-ignore ph-no-capture"
+          className="analytics-ignore"
         >
           <div data-account-billing-error="">
             <PromptPanel

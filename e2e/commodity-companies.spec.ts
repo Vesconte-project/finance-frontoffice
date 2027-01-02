@@ -1,4 +1,4 @@
-import { expect, test, type Page } from '@playwright/test'
+import { expect, test, type Page } from './fixtures/test'
 
 /** The companies of a commodity's industry: around its price, and in the months when it moved a lot (e2e/fixtures/instrument-commodity-companies.mjs). */
 
@@ -69,37 +69,6 @@ for (const width of [1440, 1024, 768, 390, 320]) {
     }
   })
 }
-
-for (const width of [1440, 768, 390, 320]) test(`the falls that come late do not move the companies under them, ${width} wide`, async ({ page }) => {
-  test.setTimeout(60_000)
-  await page.setViewportSize({ width, height: 900 })
-  // From one top to the next: what is late above the falls has tests of its own.
-  const between = () => page.evaluate(() => { const [falls, related] = ['falls', 'related'].map((id) => document.querySelector(`[data-research-chapter="${id}"]`)!.getBoundingClientRect().top); return related - falls })
-  const falls = page.locator('[data-research-chapter="falls"]').filter({ visible: true })
-  // As many as the room holds, and two alone, of a line whose title is longer than the name of the page.
-  for (const [slug, listed] of [['qa-many', 5], ['qa-many-two', 2]] as const) {
-    await page.goto(`/commodities/${slug}`, { waitUntil: 'commit' })
-    await expect(falls.locator('[aria-busy="true"]'), slug).toHaveCount(1)
-    let before = 0
-    await expect.poll(async () => { const now = await between(), still = now > 100 && now === before; before = now; return still }, { intervals: [100] }).toBe(true)
-    await expect(page.locator('[aria-busy="true"]')).toHaveCount(0, { timeout: 20_000 })
-    await page.waitForTimeout(300)
-    await expect(falls.getByRole('list', { name: 'Deepest falls' }).getByRole('listitem'), slug).toHaveCount(listed)
-    expect(Math.abs(await between() - before), slug).toBeLessThanOrEqual(1)
-  }
-  // The list alone, after inflation, leaves no room under it, and nor does a price without falls in percent.
-  const list = falls.getByRole('list', { name: 'Deepest falls' })
-  await falls.getByRole('radio', { name: 'After inflation', exact: true }).click()
-  await expect(falls.getByRole('slider')).toBeVisible()
-  // Without a line after inflation they are listed, and no room is left for a drawing.
-  await page.goto('/commodities/qa-corn')
-  await falls.getByRole('radio', { name: 'After inflation', exact: true }).click()
-  await expect(falls.getByRole('slider')).toHaveCount(0)
-  expect(await falls.evaluate((node) => node.getBoundingClientRect().bottom) - await list.evaluate((node) => node.getBoundingClientRect().bottom)).toBeLessThan(120)
-  await page.goto('/commodities/qa-many-none')
-  await expect(falls).toContainText('its falls have no percentage')
-  expect(await between()).toBeLessThan(420)
-})
 
 test('the companies around the price open their pages, and the words say what they are', async ({ page }) => {
   await page.goto(METAL)

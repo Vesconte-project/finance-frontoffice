@@ -1,4 +1,5 @@
 import { formatFullDay } from '../format-date'
+import { formatInstrumentDate } from './format'
 import type { StudyView } from './study'
 import { RECOUNTED_ALONE, type OnlyRecounted } from './recounted'
 import type { When } from '../when'
@@ -101,6 +102,8 @@ export const LATEST = 3
 export const TODAY = 'today'
 /** What a first figure is until the full ones of its month come. */
 export const EARLY = 'Early estimate'
+/** The same in a sentence, under a block that shows the figure: "Inflation in Nov 2026 is an early estimate." */
+export const earlyWords = (subject: string, month: InstrumentDate) => `${subject} in ${formatInstrumentDate(month)} is an early estimate.`
 
 /**
  * The past days on which the page said something else than it does today, newest first. Each day that brought a
@@ -126,4 +129,19 @@ export function sourcesOf(answers: readonly IndicatorSources[]): IndicatorSource
     found.set(one.words, { ...held, ...one, ...(days.length ? { updatedOn: days[days.length - 1] } : {}), figures: both(held?.figures, one.figures), ours: both(held?.ours, one.ours) })
   }
   return [...found.values()]
+}
+
+/** What each tab of an indicator is drawn from. */
+export type MacroTab = {
+  id: string
+  name: string
+  /** What its rate is called, or its own name until that is known. */
+  label: string
+  /** Its own address. */
+  page: string
+  /** The address the reader is at: the tab, and the day. */
+  here: string
+  /** The day of the address, and the past day that it is: null for today. */
+  option: string
+  on: string | null
 }

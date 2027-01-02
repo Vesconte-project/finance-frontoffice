@@ -7,7 +7,6 @@ import type { CapitalHistory } from '@/lib/capital-statements'
 import { FUNDAMENTALS_MEASURES } from '@/components/stocks/fundamentals/measures'
 import RevenueChapter from '@/components/stocks/fundamentals/RevenueChapter'
 import styles from '@/components/stocks/fundamentals/Fundamentals.module.css'
-import OwnFigure from '@/components/companies/OwnFigure'
 import BeingBuilt, { BeingBuiltBadge } from '@/components/stocks/research/BeingBuilt'
 import ReportedBars from '@/components/stocks/research/ReportedBars'
 import ValueOrigin from '@/components/stocks/research/ValueOrigin'
@@ -27,6 +26,7 @@ import type { StockResearchData } from '@/lib/stock-research'
 import type { ChapterOverride, PeriodViews } from '@/components/stocks/fundamentals/fundamentals-periods'
 import { formatFullDay } from '@/lib/format-date'
 import { MISSING_REASON } from '@/lib/missing-value'
+import { companyHref } from '@/lib/instruments/href'
 
 function formatDay(value: string): string {
   return formatFullDay(value.slice(0, 10)) ?? value
@@ -247,7 +247,7 @@ function DividendsChapter({
             </ChapterCard>
           ) : <BeingBuilt label="Total dividends paid">Annual dividend payments are being added.</BeingBuilt>}
           <BeingBuilt label="Each $100 of profit">How each $100 of profit went to buybacks, dividends and what the company kept is being added.</BeingBuilt>
-          <Link prefetch={false} className={styles.chapterLink} href={`/stocks/${ticker}/ownership`}>Ownership & Capital →</Link>
+          <Link prefetch={false} className={styles.chapterLink} href={companyHref(ticker, 'ownership')}>Ownership & Capital →</Link>
         </>
       )}
     >
@@ -274,44 +274,6 @@ function DividendsChapter({
       )}
       {latest ? <ChapterNote>Latest ex-dividend date {formatDay(latest.exDate)}. Bars show each payment per share.</ChapterNote> : null}
     </ResearchChapter>
-  )
-}
-
-function FundChapters({ data }: { data: StockResearchData }) {
-  const chapters = [
-    { key: 'portfolio', label: 'Portfolio' },
-    { key: 'exposure', label: 'Exposure' },
-    { key: 'distributions', label: 'Distributions' },
-    { key: 'risk', label: 'Risk' },
-  ]
-  const themes = new Map(data.themes.map((theme) => [theme.key, theme]))
-  return (
-    <>
-      {chapters.map((chapter, index) => {
-        const metrics = themes.get(chapter.key)?.metrics ?? []
-        return (
-          <ResearchChapter key={chapter.key} id={chapter.key} label={chapter.label} band={index % 2 === 1}>
-            {metrics.length > 0 ? (
-              <dl className={styles.factList}>
-                {metrics.map((metric) => (
-                  <div key={metric.key}>
-                    <dt>{metric.label}</dt>
-                    <dd>
-                      {metric.value === null
-                        ? <MissingValue variant="label" subject={metric.label} reason={MISSING_REASON.notAvailableNow} />
-                        : <OwnFigure written={metric.value} />}
-                      {metric.reason ? <small>{metric.reason}</small> : null}
-                    </dd>
-                  </div>
-                ))}
-              </dl>
-            ) : (
-              <BeingBuilt>The fund’s {chapter.label.toLowerCase()} figures are being added.</BeingBuilt>
-            )}
-          </ResearchChapter>
-        )
-      })}
-    </>
   )
 }
 
@@ -351,19 +313,13 @@ export default function StockFundamentalsResearch({
     // and the active tab.
     <ResearchViewShell data={data} title="Fundamentals" showHeader={false}>
       <div className={styles.chapters} data-fundamentals="">
-        {data.kind === 'fund' ? (
-          <FundChapters data={data} />
-        ) : (
-          <>
-            {periods?.top}
-            {/* A series is labelled in its own rows' currency: converted only when every amount converted. */}
-            <RevenueChapter points={revenue} growth={revenueGrowth} origin={revenueOrigin} chart={periods?.revenue?.chart} below={periods?.revenue?.below} historyLimited={historyLimited} />
-            <OperatingMarginChapter data={data} history={operatingMargins} override={periods?.margin} />
-            <CashAndDebtChapter data={data} history={capital?.cashDebt ?? []} leases={capital?.leases ?? []} maturities={capital?.maturities ?? null} origin={debtOrigin} override={periods?.cash} />
-            <CashForOwnersChapter cash={cash} band override={periods?.fcf} />
-            <DividendsChapter ticker={data.ticker} dividends={dividends} annualPayments={capital?.dividends ?? []} paid={periods?.dividendsPaid} />
-          </>
-        )}
+        {periods?.top}
+        {/* A series is labelled in its own rows' currency: converted only when every amount converted. */}
+        <RevenueChapter points={revenue} growth={revenueGrowth} origin={revenueOrigin} chart={periods?.revenue?.chart} below={periods?.revenue?.below} historyLimited={historyLimited} />
+        <OperatingMarginChapter data={data} history={operatingMargins} override={periods?.margin} />
+        <CashAndDebtChapter data={data} history={capital?.cashDebt ?? []} leases={capital?.leases ?? []} maturities={capital?.maturities ?? null} origin={debtOrigin} override={periods?.cash} />
+        <CashForOwnersChapter cash={cash} band override={periods?.fcf} />
+        <DividendsChapter ticker={data.ticker} dividends={dividends} annualPayments={capital?.dividends ?? []} paid={periods?.dividendsPaid} />
       </div>
       <ResearchAdPlacement />
     </ResearchViewShell>

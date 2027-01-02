@@ -99,7 +99,7 @@ test('missing scorecard does not pass the materialized scorecard visibility gate
 })
 
 test('ticker page normal render has no page-level scorecard fetch', () => {
-  const source = readRepoFile('app/(app)/stocks/[ticker]/page.tsx')
+  const source = readRepoFile('components/instruments/pages/company-overview.tsx')
 
   assert.match(source, /scorecardFromTickerSummary\(tickerSummary\)/)
   assert.doesNotMatch(source, /getTickerScorecard/)

@@ -1,6 +1,7 @@
-import { expect, test, type Page } from '@playwright/test'
+import { expect, test, type Page } from './fixtures/test'
 import { CAPABILITIES_V1 } from '../lib/model-lab/fixtures/capabilities-v1'
 import { fixtureId } from '../lib/model-lab/fixtures/random'
+import { runTitle } from './fixtures/run-day'
 import { streamed } from './fixtures/streaming'
 import { pageLength } from './fixtures/page-length'
 import { openByAddress, RUN_ADDRESS, THESIS_ADDRESS } from './fixtures/open-by-address'
@@ -28,7 +29,7 @@ async function runOf(page: Page, thesis: RegExp) {
   await page.goto('/lab')
   await openByAddress(page, page.getByRole('region', { name: 'Theses', exact: true }).getByRole('link', { name: thesis }).first(), THESIS_ADDRESS)
   await openByAddress(page, page.getByRole('link', { name: /^Open single run/ }).first(), RUN_ADDRESS)
-  await expect(page.getByRole('heading', { level: 1, name: /^[A-Z][a-z]{2} \d{1,2} run$/ })).toBeVisible()
+  await expect(page.getByRole('heading', { level: 1, name: new RegExp(`^${await runTitle(page, page.url())}$`) })).toBeVisible()
 }
 
 const WINNERS = /Recent strong performers/
@@ -290,10 +291,14 @@ test('the picker searches its runs with the board’s box, and says when nothing
   await box.fill('nothing like this')
   await box.press('Enter')
   await expect(page).toHaveURL(/[?&]q=nothing/)
+  // The form opens a page of its own, which comes whole before it is read.
+  await streamed(page)
   await expect(page).toHaveURL(/[?&]runs=/)
   await expect(picker.getByRole('heading', { name: 'No runs match' })).toBeVisible()
   await picker.getByLabel('Search runs').fill('2026-02-30')
   await picker.getByLabel('Search runs').press('Enter')
+  await expect(page).toHaveURL(/[?&]q=2026-02-30/)
+  await streamed(page)
   await expect(picker.locator('[data-run-search-problem]')).toHaveText('Not a date. Write days as 2026-11-28.')
   await expect(picker.locator('[data-picker-run]').first()).toBeVisible()
 })

@@ -233,10 +233,10 @@ test('a share price is the same amount in every currency', () => {
 
 test('a link says its range and how often luck does as much, and never that it is true or false', () => {
   const link: Link = { value: -0.35, low: -0.62, high: 0.012, right: 95, luck: 5.4, compared: 4, rows: 52, cases: 47 }
-  assert.equal(doubtWords(link), 'Between \u22120.62 and +0.01. Luck alone gives a link at least this far from 0 in 5 of 100')
-  assert.equal(shortDoubt(link), '\u22120.35 (\u22120.62 to +0.01), luck 5 in 100')
-  // Whole numbers, as the Model Lab writes them; the exact value stays with the exact figures.
-  assert.deepEqual([0.1, 0.9, 1, 5, 5.4, 8.6, 32.4, 99, 99.4, 100].map(luckOf), ['less than 1', 'less than 1', '1', '5', '5', '9', '32', '99', 'more than 99', 'more than 99'])
+  assert.equal(doubtWords(link), 'Between \u22120.62 and +0.01. Luck alone gives a link at least this far from 0 in 5.4 of 100')
+  assert.equal(shortDoubt(link), '\u22120.35 (\u22120.62 to +0.01), luck 5.4 in 100')
+  // Under 10 the decimal stays: at 5 a range leaves 0 out, and at 5.4 it does not.
+  assert.deepEqual([0.1, 0.9, 1, 5, 5.4, 32.4, 99, 99.4, 100].map(luckOf), ['less than 1', 'less than 1', '1', '5', '5.4', '32', '99', 'more than 99', 'more than 99'])
   assert.equal(doubtWords({ ...link, low: null, high: null, right: null, luck: null, compared: null, rows: 2, cases: null }), 'Only 2 in common, too few changes to measure its range or its luck')
   assert.equal(countedWords([link, { ...link, right: 90 }]), 'The ranges and the luck count all 4 that were compared. In 90 to 95 of 100 lists like this one, every range holds its link.')
   assert.match(countedWords([{ ...link, compared: 1 }])!, /^Each range and each luck count one comparison alone\. In 95 of 100 like it/)

@@ -1,5 +1,7 @@
-import { expect, test, type Page } from '@playwright/test'
+import { expect, test, type Page } from './fixtures/test'
 import { streamed } from './fixtures/streaming'
+import { inOwnWorld } from './fixtures/own-world'
+import { openReviewFolds } from './setup/review-folds'
 
 /*
  * B4.8 (ENG-346): presets and model settings drawn from the platform's settings
@@ -12,7 +14,7 @@ const SHOTS = process.env.MODEL_LAB_SHOTS?.trim()
 
 async function open(page: Page, settings: 'on' | 'absent', extra = '') {
   await page.context().addCookies([
-    { name: 'model_lab_preview', value: encodeURIComponent(`settings=${settings}${extra}`), url: BASE },
+    { name: 'model_lab_preview', value: encodeURIComponent(inOwnWorld(`settings=${settings}${extra}`)), url: BASE },
   ])
   await page.goto('/lab/new/money?step=stocks')
   await streamed(page)
@@ -134,6 +136,7 @@ test('search served on: turning it on adds the search line to the quote and send
 
   // The quote draws its search line.
   await page.getByRole('navigation', { name: 'New thesis steps' }).getByRole('button', { name: /Review/ }).click()
+  await openReviewFolds(page)
   const line = page.locator('[data-quote-line="search"]').first()
   await expect(line).toContainText('Search · 40 settings per window', { timeout: 30_000 })
   await expect(line).toContainText('Each configuration tried counts as a trial')
@@ -143,6 +146,7 @@ test('search served on: turning it on adds the search line to the quote and send
   await section.getByRole('switch', { name: 'Search settings for me' }).uncheck()
   await expect(section.locator('[data-search-budget]')).toHaveCount(0)
   await page.getByRole('navigation', { name: 'New thesis steps' }).getByRole('button', { name: /Review/ }).click()
+  await openReviewFolds(page)
   await expect(page.getByText('Price by step')).toBeVisible()
   await expect(page.locator('[data-quote-line="search"]')).toHaveCount(0, { timeout: 30_000 })
 })
@@ -156,7 +160,7 @@ async function againId(page: Page): Promise<string> {
 
 test('Test again of a searched run: it starts on, as run; while the platform does not search it is held, not run without it', async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 900 })
-  const state = (search: string) => page.context().addCookies([{ name: 'model_lab_preview', value: encodeURIComponent(`role=investor;settings=on;composer=again-search;search=${search}`), url: BASE }])
+  const state = (search: string) => page.context().addCookies([{ name: 'model_lab_preview', value: encodeURIComponent(inOwnWorld(`role=investor;settings=on;composer=again-search;search=${search}`)), url: BASE }])
   await state('on')
   const id = await againId(page)
   const sent = quoteBody(page, (b) => !!b.search)

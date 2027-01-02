@@ -1,6 +1,6 @@
 'use client'
 
-import { useCallback, useEffect, useId, useMemo, useRef, useState, type KeyboardEvent, type PointerEvent } from 'react'
+import { useCallback, useEffect, useId, useMemo, useRef, useState, type KeyboardEvent, type PointerEvent, type ReactNode } from 'react'
 import ChartContainer from '@/components/charts/ChartContainer'
 import ChartHeadline, { LINE_LOOKS as LINES } from '@/components/charts/ChartHeadline'
 import { useSharedLabels } from '@/components/charts/SharedPlot'
@@ -9,10 +9,10 @@ import { RecountMarks, RecountNotes } from '@/components/charts/Recounted'
 import temporal from '@/components/charts/TemporalLineChart.module.css'
 import SegmentedControl from '@/components/ui/SegmentedControl'
 import { placeReading } from '@/lib/chart-measure'
-import { gapName, formatAxisValue, formatInstrumentDate, formatInstrumentRange, formatInstrumentValue } from '@/lib/instruments/format'
+import { gapName, formatAxisValue, formatInstrumentDate, formatInstrumentRange, formatInstrumentValue, formatSignedInstrumentValue } from '@/lib/instruments/format'
 import { keepClear, pathOf } from '@/lib/instruments/charts-time-geometry'
 import { headlineOf, type Headline, type HeadlineGap } from '@/lib/instruments/headline'
-import { gapAt, gapsOf, heldFrom, lastTime, logTicks, nearestStop, readAt, recountedAt, recountsOf, runsOf, stopsOf, thin, timed, timeOf, timeTicks } from '@/lib/instruments/series'
+import { bandRuns, gapAt, gapsOf, heldFrom, lastTime, logTicks, manyGaps, nearestStop, readAt, recountedAt, recountsOf, runsOf, stopAt, stopsOf, thin, timed, timeOf, timeTicks } from '@/lib/instruments/series'
 import { RECOUNTED, RECOUNTED_ALONE } from '@/lib/instruments/recounted'
 import type { InstrumentDate, InstrumentSeries, InstrumentUnit, SeriesArea, SeriesGap, SeriesMark, SeriesRange, SeriesSpan } from '@/lib/instruments/view'
 import styles from './SeriesChart.module.css'
@@ -55,6 +55,8 @@ const QUARTER = /Q\d$/, HALF_QUARTER = 45.7 * 86_400_000
  * let another block follow the same dates; `cursor` and `onCursor` make two aligned charts read
  * the same day. `marks` names what happened on a date, on the line and in its reading.
  * A line stops where its figures begin to be counted in another way (`breaks` of a series), and a sentence says since when.
+ * A line with more than a few missing stretches has no box and no name for each: its figures are drawn as points and short
+ * pieces, and one line under the chart counts what is missing (`manyGaps`).
  * `expectedFrom` draws the lines dashed from the date on which they become a forecast.
  *
  * `sides` says what it means to stand above and under the `reference`, over and under the plot.
@@ -72,6 +74,8 @@ export default function SeriesChart({
   headline,
   named = false,
   gap: gapToday,
+  signed = false,
+  counts,
   ranges = [],
   defaultRange,
   range: givenRange,
@@ -95,6 +99,7 @@ export default function SeriesChart({
   legend = true,
   ownDates = false,
   write,
+  instead,
 }: {
   /** One to four. The first is the subject. */
   series: readonly NamedLine[]
@@ -106,6 +111,10 @@ export default function SeriesChart({
   named?: boolean
   /** Today's difference between two lines, read before both: for a chart that is about it. */
   gap?: HeadlineGap
+  /** Every value is a change by itself, and has its sign. */
+  signed?: boolean
+  /** What the large figure counts, where its unit does not say: "per 1,000 residents". */
+  counts?: string
   /** Shortest first. With fewer than two there is no control. */
   ranges?: readonly SeriesRange[]
   /** A range's key; the longest by default. */
@@ -124,7 +133,7 @@ export default function SeriesChart({
   onCursor?: (date: InstrumentDate | null) => void
   /** The first and the last date of two charts that stand together, for the one whose own line begins later or ends sooner. */
   dates?: { from: InstrumentDate; to: InstrumentDate }
-  /** Stretches with no value: the line stops, the stretch is marked and its reason written. One that names a series stops only that line. */
+  /** Stretches with no value: the line stops, the stretch is marked and its reason written, or many are counted together. One that names a series stops only that line. */
   gaps?: readonly SeriesGap[]
   /** One line across at an official level, named in the legend ("2% target"). */
   reference?: { value: number; label: string }
@@ -146,6 +155,8 @@ export default function SeriesChart({
   ownDates?: boolean
   /** How a value is written when it is read, in place of `unit`. */
   write?: (value: number) => string
+  /** What stands in the place of the drawing, in its room, while the points of its lines are on their way or did not come. The head needs the newest ones alone. */
+  instead?: ReactNode
 }) {
   const lookOf = (line: number) => series[line].look ?? LINES[line]
   const [ownRange, setRangeKey] = useState(defaultRange ?? ranges.at(-1)?.key ?? '')
@@ -225,10 +236,20 @@ export default function SeriesChart({
     const gap = stops[index]?.gap
     return gap && (gap.series === undefined || series.length === 1) ? gap : null
   }
-  const gapLabel = (gap: SeriesGap) => {
-    const owner = gap.series === undefined ? undefined : series.find((item) => item.key === gap.series)
-    return owner && series.length > 1 ? `${owner.label}, ${gapName(gap)}` : gapName(gap)
+  const ownerOf = (key: string | undefined) => (key === undefined || series.length < 2 ? undefined : series.find((item) => item.key === key)?.label)
+  /** The lines with too many missing stretches to mark, each with its count. */
+  const counted = new Map([...new Set(shownGaps.map((gap) => gap.series))].flatMap((key) => {
+    const said = manyGaps(shownGaps.filter((gap) => gap.series === key), lines[Math.max(0, series.findIndex((item) => item.key === key))] ?? [], from, to)
+    return said ? [[key, said] as const] : []
+  }))
+  const markedGaps = shownGaps.filter((gap) => !counted.has(gap.series))
+  /** "Lisbon, 2020, 2022": those of one line for one reason. A day has a comma of its own. */
+  const gapLabel = (gaps: readonly SeriesGap[]) => {
+    const [gap] = gaps, names = gaps.map(gapName), dates = names.join(names.some((name) => name.includes(',')) ? '; ' : ', ')
+    const owner = ownerOf(gap.series)
+    return owner ? `${owner}, ${dates}` : dates
   }
+  const reasons = [...new Set(markedGaps.map(({ series: key, reason }) => JSON.stringify([key, reason])))].map((of) => markedGaps.filter(({ series: key, reason }) => JSON.stringify([key, reason]) === of))
 
   /** What each line says at a stop: its value, or why it has none. A value from another date carries that date. */
   const rowsAt = (index: number) => {
@@ -241,7 +262,7 @@ export default function SeriesChart({
       if ((!gap && !point && !recounted) || (ownDates && point?.date !== stop.date)) return []
       return [{
         key: item.key, label: item.label, line, point,
-        value: point && write ? write(point.value) : point ? (point.to === undefined ? formatInstrumentValue(point.value, item.unit ?? unit) : formatInstrumentRange(point.value, point.to, item.unit ?? unit)) : gap ? gap.reason : RECOUNTED_ALONE,
+        value: point && write ? write(point.value) : point ? (point.to === undefined ? (signed ? formatSignedInstrumentValue : formatInstrumentValue)(point.value, item.unit ?? unit) : formatInstrumentRange(point.value, point.to, item.unit ?? unit)) : gap ? gap.reason : RECOUNTED_ALONE,
         recounted: point !== null && recounts[line].some(({ time }) => time === stop.time),
         // A figure in force is of that very day, until the last one it is known on.
         otherDate: !point || point.date === stop.date || (steps && stop.time <= (lines[line].at(-1)?.time ?? 0)) ? null : formatInstrumentDate(point.date),
@@ -252,7 +273,8 @@ export default function SeriesChart({
   const bandAt = (index: number) => {
     const stop = stops[index]
     if (!areaBand || !stop) return null
-    const point = areaBand.reduce<(typeof areaBand)[number] | null>((found, item) => (timeOf(item.date) <= stop.time ? item : found), null)
+    const point = areaBand.reduce<(typeof areaBand)[number] | null>((found, item) => (timeOf(item.date) <= stop.time ? item : found), null), exact = area && 'points' in area && area.exact
+    if (point && exact && timeOf(point.date) !== stop.time) return null
     return point ? `${formatInstrumentValue(point.low, unit)} to ${formatInstrumentValue(point.high, unit)}` : null
   }
   /** What happened nearest a stop, within `reach` of it. */
@@ -299,7 +321,7 @@ export default function SeriesChart({
   })()
   const letters = useSharedLabels(scale ? Math.max(...scale.labels.map((label) => label.length)) : 0)
 
-  const head = headlineOf({ headline, series, range, unit, expectedFrom: expectedFrom?.date, on: gapToday?.on })
+  const head = headlineOf({ headline, series, range, unit, expectedFrom: expectedFrom?.date, on: gapToday?.on, signed })
   // A line is named once: on its row in the head, or in the legend when it has none.
   const unnamed = series.length === 1
     ? (reference || band || area || shownSpans.length > 0 || expectedFrom ? [0] : [])
@@ -309,7 +331,7 @@ export default function SeriesChart({
     <div className={styles.root} data-series-chart="">
       {head || ranges.length > 1 ? (
         <div className={styles.head}>
-          <ChartHeadline view={head} named={named || series.length > 1} gap={gapToday} />
+          <ChartHeadline view={head} named={named || series.length > 1} gap={gapToday} counts={counts} />
           {ranges.length > 1 ? <SegmentedControl
             options={ranges.map((item) => item.key)}
             value={range?.key ?? ''}
@@ -338,7 +360,7 @@ export default function SeriesChart({
       {sides ? <p className={styles.side}><span aria-hidden="true">↑ </span>{sides[0]}</p> : null}
       {/* The sentence takes its lines from the drawing: a chart that comes late is as tall with it as without. */}
       <div className={styles.frame} style={{ minHeight: `calc(${height} * var(--plot-scale, 1))` }}>
-      <div
+      {instead ? <div className={styles.instead}>{instead}</div> : <div
         ref={plotRef}
         className={styles.plot}
         role="slider"
@@ -369,12 +391,17 @@ export default function SeriesChart({
             const cut = expectedFrom ? timeOf(expectedFrom.date) : Infinity
             const paths = lines.map((points, line) => runsOf(points, gapsOf(shownGaps, series[line].key), recounts[line], series[line].draw === 'steps').map((run, runIndex) => {
               const lead = series[line].joins === undefined ? undefined : lines[series.findIndex((item) => item.key === series[line].joins)]?.at(-1)
+              const many = counted.has(series[line].key) || counted.has(undefined)
               const stepped = series[line].draw === 'steps'
               const kept = thin(run, (time) => Math.round(xOf(time)))
               const place = (some: typeof kept) => pathOf(some.map((point) => ({ x: xOf(point.time), y: yOf(point.value) })), stepped)
               const drawing = place(kept)
               const known = kept.filter((point) => point.time <= cut)
+              const wide = Math.abs(xOf(kept[kept.length - 1].time) - xOf(kept[0].time)), tall = Math.max(...kept.map(({ value }) => yOf(value))) - Math.min(...kept.map(({ value }) => yOf(value)))
+              const short = kept.length === 1 || (many && Math.max(wide, tall) < 6)
               return {
+                // A line of one date has no length: it is drawn as a mark, and so is the start of a piece no longer than the mark, among many.
+                alone: short && !(lead && runIndex === 0) && known.length === kept.length ? { x: xOf(kept[0].time), y: yOf(kept[0].value) } : null,
                 line: place(lead && runIndex === 0 ? [lead, ...known] : known),
                 expected: known.length < kept.length ? place(kept.slice(Math.max(0, known.length - 1))) : null,
                 area: `${drawing}L${xOf(kept.at(-1)!.time).toFixed(1)} ${baseline.toFixed(1)}L${xOf(kept[0].time).toFixed(1)} ${baseline.toFixed(1)}Z`,
@@ -388,6 +415,10 @@ export default function SeriesChart({
               const upper = areaBand ? areaBand.map((point) => ({ time: timeOf(point.date), value: point.high })) : 'between' in area ? edge(area.between[0]) : []
               const lower = areaBand ? areaBand.map((point) => ({ time: timeOf(point.date), value: point.low })) : 'between' in area ? edge(area.between[1]) : []
               if (upper.length < 2 || lower.length < 2) return null
+              if (areaBand && 'points' in area && area.exact) {
+                const pieces = bandRuns(areaBand, lines[0], gapsOf(shownGaps, series[0].key)).map((run) => `M${place(run.map(({ time, high }) => ({ time, value: high }))).join('L')}L${place(run.map(({ time, low }) => ({ time, value: low })).reverse()).join('L')}Z`)
+                return pieces.length ? { all: pieces.join(''), underUpper: '', underLower: '' } : null
+              }
               // The whole plot under a line: each half of a crossing pair is cut to it.
               const under = (points: typeof upper) => `M${place(points).join('L')}V${box.top + box.height}H${xOf(points[0].time).toFixed(1)}Z`
               return { all: `M${place(upper).join('L')}L${place([...lower].reverse()).join('L')}Z`, underUpper: under(upper), underLower: under(lower) }
@@ -413,7 +444,7 @@ export default function SeriesChart({
               })
             }
 
-            const xTicks = timeTicks(from, to, compact ? Math.max(2, Math.min(4, Math.floor(box.width / 72))) : Math.max(2, Math.min(8, Math.floor(box.width / 96))))
+            const xTicks = timeTicks(from, to, compact ? Math.max(2, Math.min(4, Math.floor(box.width / 72))) : Math.max(2, Math.min(8, Math.floor(box.width / 96))), stops.every(({ date }) => date.length === 4))
             const xLabels = placeXLabels(
               xTicks.map((tick, index) => ({ index, label: tick.label })),
               xTicks.map((tick) => ({ date: String(tick.time), x: xOf(tick.time) })),
@@ -428,7 +459,8 @@ export default function SeriesChart({
             const read = (event: PointerEvent<SVGRectElement>) => {
               const rect = event.currentTarget.getBoundingClientRect()
               const share = Math.max(0, Math.min(1, (event.clientX - rect.left) / rect.width))
-              setStopIndex(nearestStop(stops, from + share * (to - from)))
+              // Only where no line has a value is it the blank that is read: another line has its own there.
+              setStopIndex(stopAt(stops, shownGaps.filter(({ series: key }) => key === undefined || series.length === 1), from, from + share * (to - from)))
             }
             const readMark = stopIndex === null ? null : markAt(stopIndex, ((to - from) / box.width) * 9)
             const key = `${range?.key}:${stops.length}`
@@ -463,7 +495,7 @@ export default function SeriesChart({
                     </g>
                   ))}
                   {band ? <rect x={box.left} y={yOf(band.high)} width={box.width} height={Math.max(1, yOf(band.low) - yOf(band.high))} className={styles.band} /> : null}
-                  {shownGaps.map((gap) => {
+                  {markedGaps.map((gap) => {
                     // As wide as the stretch, and never too thin to see in a history of decades.
                     const left = xOf(Math.max(from, timeOf(gap.from))), end = xOf(Math.min(to, timeOf(gap.until ?? gap.to)))
                     const wide = Math.max(6, end - left)
@@ -496,6 +528,7 @@ export default function SeriesChart({
                   )) : runs.map((run, index) => (
                     <g key={`${key}-${line}-${index}`}>
                       <path d={run.line} className={styles.line} data-line={lookOf(line)} pathLength={line === 0 ? 1 : undefined} />
+                      {run.alone ? <circle cx={run.alone.x} cy={run.alone.y} r={3} className={styles.spot} data-line={lookOf(line)} data-alone="" /> : null}
                       {run.expected ? <path d={run.expected} className={styles.expected} data-line={lookOf(line)} /> : null}
                     </g>
                   )))}
@@ -550,7 +583,7 @@ export default function SeriesChart({
             )
           }}
         </ChartContainer>
-      </div>
+      </div>}
       <RecountNotes lines={series.map(({ key, label }, line) => ({ key, of: series.length > 1 ? label : undefined, from: recounts[line].map(({ date }) => date) }))} />
       </div>
       {sides ? <p className={styles.side}><span aria-hidden="true">↓ </span>{sides[1]}</p> : null}
@@ -563,9 +596,10 @@ export default function SeriesChart({
 
       {shownGaps.length > 0 ? (
         <ul className={styles.gaps} aria-label="Missing dates">
-          {shownGaps.map((gap) => (
-            <li key={`${gap.series}:${gap.from}`}><i className={styles.gapSwatch} aria-hidden="true" />{gapLabel(gap)}: {gap.reason.toLowerCase()}</li>
+          {reasons.map((gaps) => (
+            <li key={`${gaps[0].series}:${gaps[0].from}`}><i className={styles.gapSwatch} aria-hidden="true" />{gapLabel(gaps)}: {gaps[0].reason.toLowerCase()}</li>
           ))}
+          {[...counted].map(([key, said]) => <li key={key ?? ''} data-gaps-counted="">{ownerOf(key) ? `${ownerOf(key)}: ${said}` : said}</li>)}
         </ul>
       ) : null}
     </div>

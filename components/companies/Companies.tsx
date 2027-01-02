@@ -16,11 +16,12 @@ import { useCompanyFigures } from './useCompanyFigures'
 import { useScrolled } from './useScrolled'
 import { useSize } from './useSize'
 import styles from './Companies.module.css'
+import { companyHref } from '@/lib/instruments/href'
 
 /**
  * The ranking the reader builds. The browser asks once for every company with its figures and
  * works out the order itself: nothing the reader chooses leaves it, so no part of the page is
- * measured (`data-analytics-ignore`) or recorded (`ph-no-capture`).
+ * measured (`data-analytics-ignore`).
  */
 export default function Companies() {
   const { read, retry } = useCompanyFigures()
@@ -43,9 +44,9 @@ export default function Companies() {
     if (again) again.focus()
     else focusPart(stage, 'title')
   }, [read])
-  const openPage = useCallback((symbol: string) => router.push(`/stocks/${encodeURIComponent(symbol)}`), [router])
+  const openPage = useCallback((symbol: string) => router.push(companyHref(symbol)), [router])
   return (
-    <div ref={stageRef} className={`${styles.stage} ph-no-capture`} data-analytics-ignore="" data-companies-stage="">
+    <div ref={stageRef} className={styles.stage} data-analytics-ignore="" data-companies-stage="">
       {read.status === 'ready' && ink
         ? <Board key={read.answer.version} answer={read.answer} ink={ink} onOpenPage={openPage} />
         : <Waiting read={read} onRetry={askAgain} />}

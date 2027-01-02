@@ -1,4 +1,4 @@
-import { expect, test } from '@playwright/test'
+import { expect, test } from './fixtures/test'
 import { QUESTION, TEST, openQuestion } from './support/question'
 
 test('the list has every run, a filter asks the server, and no result stands in it', async ({ page }) => {

@@ -1,6 +1,6 @@
-import { expect, test, type Page } from '@playwright/test'
+import { expect, test, type Page } from './fixtures/test'
 import { impliedOn, yieldOn } from './fixtures/instrument-rates.mjs'
-import { heightOf } from './fixtures/late-room'
+import { DRAWN, heightOf } from './fixtures/late-room'
 
 /** The pages of government bonds and central banks on a backend's answers (e2e/fixtures/instrument-rates.mjs). */
 
@@ -20,7 +20,7 @@ function troubles(page: Page) {
 const land = (line: string, date: string) => `${yieldOn('yields:qa-land', line, date)!.toFixed(2)}%`
 
 /** Each page with how many of its blocks wait. */
-const PAGES = [['/yields/qa-land', 0], ['/yields/qa-land/curve', 0], ['/yields/united-states/stocks', 3], ['/yields/qa-land/stocks', 4], ['/yields/qa-coast', 4], ['/yields/qa-older', 4], ['/yields/qa-coast/curve', 2], ['/central-banks/qa-reserve', 2], ['/central-banks/qa-union', 3], ['/central-banks/qa-union/rate-changes', 0], ['/central-banks/qa-still', 4], ['/central-banks/qa-once', 4], ['/central-banks/qa-calm', 3]] as const
+const PAGES = [['/yields/qa-land', 0], ['/yields/qa-land/curve', 0], ['/yields/united-states/stocks', 2], ['/yields/qa-land/stocks', 3], ['/yields/qa-coast', 4], ['/yields/qa-older', 6], ['/yields/qa-coast/curve', 2], ['/central-banks/qa-reserve', 2], ['/central-banks/qa-union', 5], ['/central-banks/qa-union/rate-changes', 0], ['/central-banks/qa-still', 4], ['/central-banks/qa-once', 6], ['/central-banks/qa-calm', 3]] as const
 for (const width of [1440, 390]) for (const colorScheme of ['light', 'dark'] as const) {
   test(`every page fits, stands still and has its figures, ${width} wide, ${colorScheme}`, async ({ page }) => {
     test.setTimeout(120_000)
@@ -51,12 +51,12 @@ test('the maturity in the address changes the band and every block, on each tab'
   await expect(band(page).locator('[data-instrument-value]')).toContainText(land('10y', '2026-12-22'))
   await band(page).getByRole('button', { name: 'Maturity: 10-year' }).click()
   await page.getByRole('link', { name: '2-year', exact: true }).click()
-  await expect(page).toHaveURL(/\/yields\/qa-land\?maturity=2y$/)
+  await page.waitForURL(/\/yields\/qa-land\?maturity=2y$/, DRAWN)
   await expect(band(page).locator('[data-instrument-value]')).toContainText(land('2y', '2026-12-22'))
   await expect(page.getByRole('heading', { name: '2-year yield', exact: true })).toBeVisible()
   await expect(page.getByRole('heading', { name: '2-year yield, daily change' })).toBeVisible()
   await page.getByRole('link', { name: 'Curve', exact: true }).first().click()
-  await expect(page).toHaveURL(/\/yields\/qa-land\/curve\?maturity=2y$/)
+  await page.waitForURL(/\/yields\/qa-land\/curve\?maturity=2y$/, DRAWN)
   await expect(band(page).locator('[data-instrument-value]')).toContainText(land('2y', '2026-12-22'))
 })
 
@@ -317,6 +317,7 @@ test('a reading by the quarter says its quarter beside the day that is read', as
   await page.goto('/central-banks/qa-calm')
   await page.getByRole('button', { name: /^Inflation Q3 2026/ }).click()
   const chart = page.getByRole('slider', { name: 'Policy rate', exact: true })
+  await page.locator('[data-instrument-hero]').getByRole('radio', { name: '10Y', exact: true }).click()
   await chart.focus()
   await page.keyboard.press('Home')
   await expect(page.locator('[data-instrument-hero]')).toContainText(/Inflation Q[1-4] \d{4}/)

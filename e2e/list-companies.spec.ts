@@ -1,4 +1,5 @@
-import { expect, test, type Locator, type Page } from '@playwright/test'
+import { expect, test, type Locator, type Page } from './fixtures/test'
+import { serveSearch } from './fixtures/search'
 import { companyTickersFixture } from './fixtures/companies.mjs'
 import {
   ANSWER, THREE, TWO, PHONE, DESK, figure, remove, direction, weight, count, title, rows, company, symbols, button, open, build, orderOf, crowded,
@@ -118,11 +119,11 @@ test('a letter that is a mark of the style sheets is still a place in the list',
 
 test('the site’s search finds a company in the list, by its other listing too, and opens it there', async ({ page }) => {
   const second = ANSWER.companies.find(({ otherSymbols }, index) => index > 200 && otherSymbols.length > 0)!
-  await page.route('**/api/tickers/index', (route) => route.fulfill({ json: { items: [
+  await serveSearch(page, [
     ...companyTickersFixture(),
     { id: second.otherSymbols[0], kind: 'company', name: `${second.name} Second Listing`, exchange: 'CPH', hasSignals: false },
     { id: 'QZFAR', kind: 'company', name: 'Far Company', exchange: 'NASDAQ', hasSignals: false },
-  ] } }))
+  ])
   await open(page)
   const search = page.locator('.site-header').getByRole('combobox')
   const find = async (words: string, symbol: string) => {
@@ -163,7 +164,7 @@ test.describe('on a phone', () => {
     test(`at ${width} px a letter, a search and the missing companies stop under the heading`, async ({ page }) => {
       // Three searches and a ranking of five figures.
       test.slow()
-      await page.route('**/api/tickers/index', (route) => route.fulfill({ json: { items: companyTickersFixture() } }))
+      await serveSearch(page, companyTickersFixture())
       await open(page, { viewport: { width, height: 844 }, still: false })
       // Smooth scrolling learns the height of the list a moment after it is drawn.
       await page.waitForTimeout(400)

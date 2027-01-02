@@ -1,4 +1,4 @@
-import { expect, test, type Locator, type Page } from '@playwright/test'
+import { expect, test, type Locator, type Page } from './fixtures/test'
 import { THEME_BAR_COLOR, THEME_STORAGE_KEY, type Theme } from '../lib/theme'
 
 /*

@@ -3,9 +3,9 @@ import BeingBuilt from '@/components/stocks/research/BeingBuilt'
 import ReportedBars from '@/components/stocks/research/ReportedBars'
 import ResearchChapter, { ChapterCard, ChapterNote, LeadStat } from '@/components/stocks/research/ResearchChapter'
 import ValueOrigin from '@/components/stocks/research/ValueOrigin'
-import type { CashForOwners } from '@/lib/cash-for-owners'
+import { cashWords, type CashForOwners } from '@/lib/cash-for-owners'
 import { formatChartMoney, formatCompactMoney } from '@/lib/currency'
-import { lineName, shortYear, sourceName } from '@/lib/statement-reading'
+import { lineName, shortYear } from '@/lib/statement-reading'
 import { FUNDAMENTALS_MEASURES } from './measures'
 import styles from './Fundamentals.module.css'
 import MissingValue from '@/components/ui/MissingValue'
@@ -21,7 +21,6 @@ import MissingValue from '@/components/ui/MissingValue'
 export default function CashForOwnersChapter({ cash, band = false, override }: { cash: CashForOwners | null; band?: boolean; override?: { chart?: ReactNode; actions?: ReactNode; note?: string } }) {
   const points = cash?.points ?? []
   const latest = cash?.latest ?? null
-  const provider = latest && !latest.ourDefinition ? sourceName(cash?.origin.latest?.source ?? null) : null
   return (
     <ResearchChapter
       id="free-cash-flow"
@@ -33,9 +32,7 @@ export default function CashForOwnersChapter({ cash, band = false, override }: {
         <LeadStat
           label={latest.value < 0 ? 'Cash the business used' : 'Left for the owners'}
           value={formatCompactMoney(Math.abs(latest.value), latest.currency)}
-          context={latest.ourDefinition
-            ? `in fiscal ${latest.year}, after everything the business reinvested`
-            : `in fiscal ${latest.year}, as ${provider ?? 'the provider'} publishes it`}
+          context={cash ? cashWords(cash) : null}
           tone={latest.value < 0 ? 'down' : undefined}
         />
       ) : (

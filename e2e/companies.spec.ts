@@ -1,6 +1,6 @@
-import { expect, test, type Page } from '@playwright/test'
+import { expect, test, type Page } from './fixtures/test'
 import {
-  ANSWER, THREE, TWO, PHONE, DESK, figure, remove, direction, weight, count, title, rows, company, symbols, button, open, build, orderOf, uncovered,
+  ANSWER, THREE, TWO, PHONE, DESK, figure, remove, direction, weight, count, title, rows, company, symbols, button, open, build, orderOf, uncovered, fromAnother, sideways,
 } from './fixtures/companies-page'
 
 /*
@@ -26,7 +26,6 @@ test('nothing is chosen on arrival, and nothing the reader does leaves the brows
 
   const stage = page.locator('[data-companies-stage]')
   await expect(stage).toHaveAttribute('data-analytics-ignore', '')
-  await expect(stage).toHaveClass(/(^| )ph-no-capture( |$)/)
   expect(await page.locator('main').evaluate((main) => {
     const stage = main.querySelector('[data-companies-stage]')!
     return [...main.querySelectorAll('button, a, input, select, h1, h2')].every((part) => stage.contains(part))
@@ -198,7 +197,7 @@ test('the card of a company no longer tracked says so in the place of its price'
   await expect(row.getByRole('img', { name: /^Price/ })).toHaveCount(0)
 })
 
-test('a refresh keeps the work; Save, Open saved, Clear and Undo do what they say', async ({ page }) => {
+test('a refresh keeps the work', async ({ page }) => {
   await open(page)
   await build(page, TWO)
   const order = await symbols(page)
@@ -206,7 +205,12 @@ test('a refresh keeps the work; Save, Open saved, Clear and Undo do what they sa
   await expect(title(page)).toHaveText('Your ranking')
   expect(await symbols(page)).toEqual(order)
   await expect(weight(page, 'P/E')).toHaveValue('3')
+})
 
+test('Save, Open saved, Clear and Undo do what they say', async ({ page }) => {
+  await open(page)
+  await build(page, TWO)
+  const order = await symbols(page)
   await button(page, 'Save').click()
   await expect(button(page, 'Saved')).toBeVisible()
   const clear = await button(page, 'Clear').boundingBox()
@@ -225,8 +229,14 @@ test('a refresh keeps the work; Save, Open saved, Clear and Undo do what they sa
   await button(page, 'Open saved').click()
   expect(await symbols(page)).toEqual(order)
   await expect(button(page, 'Saved')).toBeVisible()
+})
 
-  // Another visit opens blank and offers the saved one.
+test('another visit opens blank and offers the saved ranking, until it is deleted', async ({ page }) => {
+  await open(page)
+  await build(page, TWO)
+  const order = await symbols(page)
+  await button(page, 'Save').click()
+  await expect(button(page, 'Saved')).toBeVisible()
   const visit = await page.context().newPage()
   await open(visit)
   await expect(button(visit, 'Undo')).toHaveCount(0)
@@ -602,3 +612,18 @@ test('released, a visitor goes from Today to the companies without signing in', 
   await expect(page).toHaveTitle('Build your ranking · Vesconte')
   await expect(count(page)).toHaveText(`${ANSWER.companies.length} companies, A to Z`)
 })
+
+for (const viewport of [DESK, PHONE]) {
+  test(`at ${viewport.width} wide, how the order works names the sources of the answer`, async ({ page }) => {
+    const method = page.locator('[data-companies-stage] details').filter({ hasText: 'How the order works' })
+    await open(page, { viewport })
+    await method.locator('summary').click()
+    await expect(method.getByText('Figures from company filings and Yahoo Finance. Updated Dec 18, 2026.', { exact: true })).toBeVisible()
+
+    await page.route('**/api/companies/figures', (route) => route.fulfill({ json: fromAnother(ANSWER) }))
+    await page.reload()
+    await method.locator('summary').click()
+    await expect(method.getByText('Figures from Another source and company filings. Updated Dec 18, 2026.', { exact: true })).toBeVisible()
+    expect(await sideways(page)).toBe(0)
+  })
+}

@@ -1,4 +1,7 @@
-import { expect, test, type Page } from '@playwright/test'
+import { expect, test, type Page } from './fixtures/test'
+import { hydrated } from './fixtures/hydrated'
+import { inOwnWorld } from './fixtures/own-world'
+import { streamed } from './fixtures/streaming'
 
 /*
  * FO-5: the Runs index on its synthetic fixtures (MODEL_LAB_FIXTURES=true). One job at a
@@ -6,10 +9,10 @@ import { expect, test, type Page } from '@playwright/test'
  * (486 runs) checks the scale. Nothing lists every run; two runs of one job compare.
  */
 
-/** The fixture state cookie, in this spec's own fixture world (`world=runs`): other specs' writes never change its counts. */
+/** The fixture state cookie, in this test's own fixture world: what another test writes never changes its counts. */
 async function preview(page: Page, state: string) {
   const url = new URL(process.env.PLAYWRIGHT_BASE_URL?.trim() || 'http://localhost:3100').origin
-  await page.context().addCookies([{ name: 'model_lab_preview', value: encodeURIComponent(`${state ? `${state};` : ''}world=runs`), url }])
+  await page.context().addCookies([{ name: 'model_lab_preview', value: encodeURIComponent(inOwnWorld(state)), url }])
 }
 
 const overflow = (page: Page) => page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)
@@ -87,6 +90,32 @@ test('search, kept and stocks are in the address; other stock rules are tagged, 
   await expect(page).toHaveURL(/\/lab\/runs\?job=beat$/)
 })
 
+for (const index of ['served', 'slow'] as const) test(`a choice made while another is on its way is added to it, and Back goes through both, the list ${index}`, async ({ page }) => {
+  await preview(page, `runIndex=${index}`)
+  const choice = (group: string, name: string | RegExp) => page.getByRole('radiogroup', { name: group }).getByRole('radio', typeof name === 'string' ? { name, exact: true } : { name })
+  await page.goto('/lab/runs')
+  await hydrated(page)
+  let send = () => {}
+  const held = new Promise<void>((resolve) => { send = resolve }), rise = (address: string) => new URL(address).searchParams.get('job') === 'rise'
+  await page.route((url) => rise(url.href), async (route) => { await held; await route.continue().catch(() => undefined) })
+  const asked = page.waitForRequest((request) => rise(request.url()))
+  await choice('Job', /^Go up/).click()
+  await asked
+  await choice('Kept', 'Kept').click()
+  await choice('Group by', 'None').click()
+  for (const [group, name] of [['Job', /^Go up/], ['Kept', 'Kept'], ['Group by', 'None']] as const) await expect(choice(group, name), 'shown as chosen').toBeChecked()
+  send()
+  await expect(page).toHaveURL(/\/lab\/runs\?job=rise&kept=true&group=none$/, { timeout: 15_000 })
+  await expect(page.locator('[data-runs-job]')).toHaveAttribute('data-runs-job', 'rise')
+  await expect(choice('Kept', 'Kept')).toBeChecked()
+  await page.goBack()
+  await expect(page).toHaveURL(/\/lab\/runs\?job=rise$/)
+  await expect(choice('Kept', 'All')).toBeChecked()
+  await page.goBack()
+  await expect(page).toHaveURL(/\/lab\/runs$/)
+  await expect(page.locator('[data-runs-job]')).toHaveAttribute('data-runs-job', 'beat')
+})
+
 test('two runs of the one job compare; a third cannot be picked', async ({ page }) => {
   await preview(page, 'scale=heavy')
   await page.goto('/lab/runs?kind=money')
@@ -145,8 +174,10 @@ test('at 390 and 320 px nothing scrolls sideways and nothing logs an error', asy
     expect(await overflow(page)).toBeLessThanOrEqual(0)
     // At 390 every phone column, Open included, is on the screen without scrolling the table.
     if (width === 390) {
-      const open = (await page.locator('[data-run-row]').first().getByRole('link', { name: /^Open/ }).boundingBox())!
-      expect(open.x + open.width).toBeLessThanOrEqual(width)
+      const edge = await page.locator('[data-run-row]').first().evaluate((row) => row.closest('table')!.parentElement!.getBoundingClientRect().right)
+      const ends = await page.locator('[data-run-row] a, [data-show-all]').evaluateAll((links) => links.filter((link) => link.checkVisibility()).map((link) => link.getBoundingClientRect().right))
+      expect(ends.length).toBeGreaterThan(3)
+      expect(Math.max(...ends)).toBeLessThanOrEqual(edge)
     }
   }
   expect(errors).toEqual([])
@@ -170,7 +201,9 @@ test('the search box reads a ticker, a range of days, or words; a date that is n
   await expect(box).toHaveAttribute('placeholder', 'Search theses, tickers or dates')
   await box.fill('AAPL')
   await box.press('Enter')
+  // The form opens a page of its own, which comes whole before it is read.
   await expect(page).toHaveURL(/q=AAPL/)
+  await streamed(page)
   await expect(page.locator('form[data-run-search]')).toHaveAttribute('data-run-search', 'ticker')
   await expect(page.getByRole('link', { name: 'Ticker AAPL' })).toBeVisible()
   await expect(page.locator('[data-run-row]').first()).toBeVisible()
@@ -180,12 +213,16 @@ test('the search box reads a ticker, a range of days, or words; a date that is n
   // A range of days covering every run lists runs, under the day chip.
   await page.getByLabel('Search runs').fill('2000-01-01..2099-12-31')
   await page.getByLabel('Search runs').press('Enter')
+  await expect(page).toHaveURL(/q=2000/)
+  await streamed(page)
   await expect(page.locator('form[data-run-search]')).toHaveAttribute('data-run-search', 'days')
   await expect(page.getByRole('link', { name: /^Made / })).toBeVisible()
   await expect(page.locator('[data-run-row]').first()).toBeVisible()
   // Not a real day: the box keeps the words and says why; the list is not narrowed and nothing errors.
   await page.getByLabel('Search runs').fill('2026-13-01')
   await page.getByLabel('Search runs').press('Enter')
+  await expect(page).toHaveURL(/q=2026-13/)
+  await streamed(page)
   await expect(page.getByLabel('Search runs')).toHaveAttribute('aria-invalid', 'true')
   await expect(page.locator('[data-run-search-problem]')).toHaveText('Not a date. Write days as 2026-11-28.')
   // The page reloaded: focus is back in the box, which names the reason as its description.

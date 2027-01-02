@@ -21,6 +21,7 @@ import { LOADING, MISSING_HEADING, NO_FIGURES_WHY, sideOf, TAKE_OUT } from '@/li
 import type { WatchState } from './board'
 import { useWatch, useYear, type FiguresHere } from './shared'
 import styles from './OpenCompany.module.css'
+import { companyHref } from '@/lib/instruments/href'
 
 /**
  * A company open under its row, in the same columns: its year, where it stands in each figure
@@ -113,7 +114,7 @@ const TABS = [['Fundamentals', 'fundamentals'], ['Financials', 'financials'], ['
 /** The company's page, its tabs, and the star that takes it off the list: not while another change of the list is on its way. */
 function Ways({ one: { ticker, name }, state: { saved, moving }, withTabs }: { one: WatchedCompany; state: WatchState; /** Only a company has them all. */ withTabs: boolean }): ReactNode {
   const { actions } = useWatch()
-  const page = `/stocks/${encodeURIComponent(ticker)}`
+  const page = companyHref(ticker)
   const isChanging = moving?.failed === false
   return (
     <div className={styles.ways}>
@@ -125,6 +126,7 @@ function Ways({ one: { ticker, name }, state: { saved, moving }, withTabs }: { o
         aria-label={`${TAKE_OUT}: ${name}`}
         data-at={`take-out:${ticker}`}
         data-once=""
+        data-in-person=""
         aria-busy={(isChanging && moving.company.ticker === ticker) || undefined}
         aria-disabled={isChanging || undefined}
         onClick={() => actions.takeOut(saved.find((company) => company.ticker === ticker)!)}

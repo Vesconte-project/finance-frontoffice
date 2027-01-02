@@ -127,8 +127,6 @@ function site(answers) {
     'lib/watchlist.ts': { isTickerInWatchlist: async () => false },
     'lib/platform-client.ts': { isAccountClosing: () => false },
     'lib/read-client.ts': { browserRead: () => new Promise(() => {}) },
-    'components/instruments/InstrumentRoute.tsx': { findInstrument: async () => null, InstrumentTab: () => null, fundMetadata: () => ({}) },
-    'components/instruments/pages/fund.tsx': { default: [] },
     'components/motion/ScrollRuntime.tsx': { useScrollRuntime: () => ({ runtime: {}, reducedMotion: true }) },
     'components/charts/ChartContainer.tsx': { default: ({ children }) => children({ width: 900, height: 320 }) },
     // The timeline writes the facts of the event a reader chooses, beside the next results; here, of every event.
@@ -164,8 +162,8 @@ function only(page, pattern) {
 }
 
 /** The whole text of each tab of a listing. */
-const tabsOf = async (load, ticker, names, currency) => Promise.all(names.map(async (name) => text(await load(`app/(app)/stocks/[ticker]/${name}page.tsx`).default({
-  params: Promise.resolve({ ticker }), searchParams: Promise.resolve(currency ? { currency } : {}),
+const tabsOf = async (load, ticker, names, currency) => Promise.all(names.map(async (name) => text(await load(`components/instruments/pages/company-${name}.tsx`).default({
+  ticker, searchParams: Promise.resolve(currency ? { currency } : {}),
 }))))
 
 const LONDON = { ticker: 'QAP', listing: 'GBp', market: 'GBP', accounts: 'GBP', price: 7500, dividend: [12.5, 'GBp'] }
@@ -176,7 +174,7 @@ export async function figures(over = {}, currency) {
   const load = site(backend(listing))
   const chrome = await load('lib/stock-ticker-chrome.ts').getStockTickerChromeData(ticker)
   const header = text(React.createElement(load('components/stocks/StockTickerIdentity.tsx').default, chrome))
-  const [overview, ownership, events, business, fundamentals] = await tabsOf(load, ticker, ['', 'ownership/', 'events/', 'business/', 'fundamentals/'], currency)
+  const [overview, ownership, events, business, fundamentals] = await tabsOf(load, ticker, ['overview', 'ownership', 'events', 'business', 'fundamentals'], currency)
   const summary = await load('lib/ticker-data.ts').getTickerPageSummary(ticker)
   const card = load('lib/ranking-company.ts').rankingCompany(ticker, { summary, readings: null, history: null })
   const [price, move] = header.match(/\|QAP[^|]*\|([^|]+)\|.*?([+-][^|]*\d[^|]*)\|\(/)?.slice(1) ?? []
@@ -208,11 +206,25 @@ export async function pages(names, over = {}) {
   return tabsOf(site(backend(listing)), listing.ticker, names)
 }
 
-/** What a share of a fund pays in a year, on its Business tab. */
-export async function fundDividend(dividend, units) {
-  const [page] = await tabsOf(site(backend({ ...LONDON, dividend, units, assetType: 'etf' })), LONDON.ticker, ['business/'])
-  return only(page, /Dividend Rate\|([^|]+)/g)
+/** The whole text of what the source of a fund says of it, a part for each place of its page: what it is, what it pays and its risk. */
+export async function fundParts(over = {}) {
+  const listing = { ...LONDON, assetType: 'etf', ...over }, load = site(backend(listing))
+  const about = load('lib/instruments/fund-about.ts').fundAboutOf(await load('lib/stock-research.ts').getStockResearchData(listing.ticker, null, 'fund'), 'ETF', null)
+  const { FactRows, FigureRows } = load('components/instruments/fund/FundFacts.tsx')
+  const drawn = (...rows) => text(React.createElement(React.Fragment, null, ...rows)), figures = (of) => React.createElement(FigureRows, { figures: of })
+  return { facts: drawn(React.createElement(FactRows, about), figures(about.portfolio)), pays: drawn(figures(about.distributions)), risk: drawn(figures(about.risk)) }
 }
+
+/** The last close of a fund in its technicals, drawn from the answer of the site's own route. `given`: props besides. */
+export async function fundClose(over = {}, given = {}) {
+  const listing = { ...LONDON, assetType: 'etf', ...over }, load = site(backend(listing))
+  const bars = JSON.parse(JSON.stringify(await load('lib/instruments/fund-parts.ts').fundPart('bars', listing.ticker, null)))
+  const page = text(React.createElement(load('components/instruments/fund/FundTechnicals.tsx').default, { code: listing.ticker, bars, ...given }))
+  return only(page, /Last close, \|[^|]+\|([^|]+)/g)
+}
+
+/** What a share of a fund pays in a year. */
+export const fundDividend = async (dividend, units) => only((await fundParts({ dividend, units })).pays, /Dividend Rate\|([^|]+)/g)
 
 /** The last close of a listing that is paused, and the note under its history. */
 export async function pausedFigures(over = {}) {

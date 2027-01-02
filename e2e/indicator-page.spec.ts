@@ -1,4 +1,4 @@
-import { expect, test, type Page } from '@playwright/test'
+import { expect, test, type Page } from './fixtures/test'
 
 /** The page of an indicator on a backend's answers (e2e/fixtures/instrument-indicators.mjs). */
 
@@ -13,7 +13,7 @@ for (const width of [1440, 390]) {
     await page.setViewportSize({ width, height: 900 })
     await page.goto('/economy/qa-prices')
     await expect(page.getByRole('heading', { level: 1 })).toHaveText('Qa Land prices')
-    await expect(page.getByRole('heading', { level: 2 })).toHaveText(['Inflation rate', 'Next release', 'Releases'])
+    await expect(page.getByRole('heading', { level: 2 })).toHaveText(['Inflation rate', 'Falls of 20% or more', 'Change by period', 'Next release', 'Releases'])
     await expect(table(page).locator('tbody tr')).toHaveCount(1)
     await expect(page.locator('[data-example]')).toHaveCount(0)
     await expect(page.getByText('Qa Statistics Office')).toHaveCount(1)
@@ -111,7 +111,8 @@ test.describe('a tab that turns out not to be there', () => {
     test(`leaves alone the reader who has left it, on ${when}`, async ({ page }) => {
       await page.goto(address, { waitUntil: 'commit' })
       await page.locator('a[href="/"]:visible').first().click()
-      await expect(page).toHaveURL(/:\d+\/$/)
+      // Another page of the site, which the server may have to build first: 9 s at most were seen, on a busy development server.
+      await page.waitForURL(/:\d+\/$/, { waitUntil: 'commit', timeout: 15_000 })
       await listed(page)
       await expect(page).toHaveURL(/:\d+\/$/)
     })
@@ -140,7 +141,7 @@ test('the rate leads its chapter whatever period is chosen or month is read', as
   const chapter = page.locator('[data-research-chapter="study"]').filter({ visible: true }), lead = chapter.locator('[data-lead-stat]')
   const rate = await band(page).locator('[data-instrument-value]').textContent()
   await expect(lead).toContainText(`${rate}Nov 2026`)
-  await expect(chapter).toContainText(/The rate (rose|fell) \d\.\d pts in 10 years/)
+  await expect(chapter).toContainText(/The rate (rose|fell) \d\.\d pts since \w{3} \d{4}/)
   await chapter.getByRole('radio', { name: '1Y' }).click()
   await expect(chapter).toContainText(/The rate (rose|fell) \d\.\d pts in 1 year/)
   await chapter.getByRole('slider').press('ArrowLeft')
@@ -214,7 +215,7 @@ for (const width of [1440, 360]) {
     page.on('pageerror', (error) => errors.push(error.message))
     await page.setViewportSize({ width, height: 900 })
     await page.goto('/economy/qa-jobs')
-    await expect(page.getByRole('heading', { level: 2 })).toHaveText(['Unemployment rate', 'Next release', 'Latest releases', 'Connected to'])
+    await expect(page.getByRole('heading', { level: 2 })).toHaveText(['Unemployment rate', 'Falls of 20% or more', 'Change by period', 'Next release', 'Latest releases', 'Connected to'])
     await expect(band(page).getByText('Share of the labour force, aged 15 to 70, seasonally adjusted')).toBeVisible()
     await expect(band(page)).toContainText(/pts since Oct 2026/)
     expect(await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)).toBeLessThanOrEqual(0)

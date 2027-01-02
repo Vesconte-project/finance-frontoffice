@@ -1,6 +1,8 @@
 import fs from 'node:fs'
 import path from 'node:path'
-import { expect, test, type Page } from '@playwright/test'
+import { expect, test, type Page } from './fixtures/test'
+import { serveSearch } from './fixtures/search'
+import { hydrated } from './fixtures/hydrated'
 
 /*
  * Every PromptPanel status on every surface, from the copy catalog, through the
@@ -47,7 +49,7 @@ async function open(page: Page, surface: string, status: string) {
     if (message.type() === 'error') errors.push(`console: ${message.text()}`)
   })
   await page.route('**/api/analytics/event', (route) => route.fulfill({ status: 204 }))
-  await page.route('**/api/tickers/index', (route) => route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ items: [] }) }))
+  await serveSearch(page, [])
   const response = await page.goto(`/qa/states?surface=${surface}&status=${status}`, { waitUntil: 'load' })
   expect(response?.status()).toBe(200)
   await page.evaluate(() => document.fonts.ready)
@@ -154,7 +156,7 @@ test.describe('screenshots for visual review', () => {
             const panel = page.locator('[data-prompt-panel]')
             await expect(panel).toBeVisible()
             // Hydrated first, and no injected caret style, so the capture cannot race React.
-            await page.waitForLoadState('networkidle')
+            await hydrated(page)
             await page.screenshot({ path: path.join(captureDir, `${surface}-${status}-${viewport.name}-${scheme}.png`), caret: 'initial' })
             const text = (selector: string) => panel.locator(selector).allInnerTexts().then((parts) => parts.join(' '))
             counts[`${surface}/${status}`] = {

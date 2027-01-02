@@ -30,7 +30,7 @@ export default function StopPanel({ stop, questionId, onMove, onEdit }: Readonly
       <AskNotice id={STATES[stop.kind]} says={stopSays(stop)} actions={(primary) => (
         <>
           {stop.offers.map((offer, i) => (offer.do === 'ask_for_data' ? (
-            on ? null : <button key={offer.do} type="button" className={buttonClass()} aria-disabled={asked === 'asking' || undefined} onClick={() => void askFor()}>{offer.says}</button>
+            on ? null : <button key={offer.do} type="button" data-in-person="" className={buttonClass()} aria-disabled={asked === 'asking' || undefined} onClick={() => void askFor()}>{offer.says}</button>
           ) : <button key={`${offer.do}-${i}`} type="button" className={styles.quiet} onClick={() => onMove(offer.moves)}>{offer.says}</button>))}
           <button type="button" className={styles.quiet} onClick={onEdit}>{primary}</button>
         </>

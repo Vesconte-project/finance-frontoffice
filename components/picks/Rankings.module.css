@@ -189,7 +189,7 @@
 
 .navLink:focus-visible {
   outline: 2px solid var(--accent);
-  outline-offset: -2px;
+  outline-offset: 2px;
   border-radius: 4px;
 }
 
@@ -350,7 +350,8 @@
 }
 
 .identity:focus-visible {
-  outline: none;
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
 }
 
 .ticker {
@@ -494,7 +495,7 @@
   margin: 0;
   font-family: var(--font-mono);
   font-size: 0.72rem;
-  font-weight: 400;
+  font-weight: 500;
   letter-spacing: 0.16em;
   text-transform: uppercase;
   color: var(--text-small);
@@ -753,7 +754,7 @@
 .standingValue {
   margin: 0;
   font-family: var(--font-display);
-  font-size: clamp(2rem, 1.6rem + 1.4vw, 2.75rem);
+  font-size: clamp(2rem, 1.6rem + 1.4 * var(--page-width) / 100, 2.75rem);
   font-weight: 500;
   line-height: 1;
   letter-spacing: -0.02em;

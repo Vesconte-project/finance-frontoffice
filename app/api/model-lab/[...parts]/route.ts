@@ -6,7 +6,9 @@ import { openModelLab } from '@/lib/model-lab/server'
 import type { Method } from '@/lib/model-lab/question/api'
 import { bodyLimit, passQuestion } from '@/lib/model-lab/question/passage'
 import { questionSend } from '@/lib/model-lab/question/server'
-import { surfaceAccess } from '@/lib/surface-access'
+import type { PlatformSession } from '@/lib/platform-server'
+import { fromElsewhere } from '@/lib/own-page'
+import { openFeatures, surfaceAccess } from '@/lib/surface-access'
 
 export const runtime = 'nodejs'
 export const dynamic = 'force-dynamic'
@@ -48,6 +50,25 @@ async function readBody(request: NextRequest, limit: number): Promise<unknown> {
   }
 }
 
+async function answer(request: NextRequest, parts: string[], body: unknown, session: PlatformSession | null) {
+  try {
+    const { source } = await openModelLab(session)
+    const result = await handleModelLabRequest(source, {
+      method: request.method as BffMethod,
+      parts,
+      body,
+      idempotencyKey: request.headers.get('idempotency-key'),
+      query: request.nextUrl.searchParams,
+    })
+    return NextResponse.json(result.body, {
+      status: result.status,
+      headers: { ...HEADERS, ...(result.retryAfter ? { 'Retry-After': String(result.retryAfter) } : {}) },
+    })
+  } catch (error) {
+    return failure(error instanceof ModelLabError ? error : new ModelLabError('upstream'))
+  }
+}
+
 async function route(request: NextRequest, context: { params: Promise<{ parts: string[] }> }) {
   try {
     // Before the path or the body is read: outside the feature this route does not exist.
@@ -60,6 +81,7 @@ async function route(request: NextRequest, context: { params: Promise<{ parts: s
       if (access.state === 'closed') return new NextResponse(null, { status: 404, headers: HEADERS })
       return failure(new ModelLabError('unavailable', access.retryAfter))
     }
+    if (fromElsewhere(request)) return NextResponse.json({ error: 'Request refused.' }, { status: 403, headers: HEADERS })
     const { parts } = await context.params
     const forQuestion = parts[0] === QUESTION
     const body = await readBody(request, forQuestion ? bodyLimit(parts) : MAX_BODY_BYTES)
@@ -68,18 +90,11 @@ async function route(request: NextRequest, context: { params: Promise<{ parts: s
       return NextResponse.json(passed.body, { status: passed.status, headers: { ...HEADERS, ...(passed.retryAfter ? { 'Retry-After': String(passed.retryAfter) } : {}) } })
     }
     if (request.method === 'PATCH') throw new ModelLabError('not-found')
-    const { source } = await openModelLab(access.session)
-    const result = await handleModelLabRequest(source, {
-      method: request.method as BffMethod,
-      parts,
-      body,
-      idempotencyKey: request.headers.get('idempotency-key'),
-      query: request.nextUrl.searchParams,
-    })
-    return NextResponse.json(result.body, {
-      status: result.status,
-      headers: { ...HEADERS, ...(result.retryAfter ? { 'Retry-After': String(result.retryAfter) } : {}) },
-    })
+    const response = await answer(request, parts, body, access.session)
+    // While prepared tests are closed to the reader, this address does not exist. A body that cannot be read has one answer at every address.
+    if (response.status === 422 && parts.join('/') === 'drafts/open' && !(await openFeatures(['model_lab.prepared_tests'])).has('model_lab.prepared_tests'))
+      return failure(new ModelLabError('not-found'))
+    return response
   } catch (error) {
     return failure(error instanceof ModelLabError ? error : new ModelLabError('upstream'))
   }

@@ -12,7 +12,7 @@ import { LAB_BASE } from '../model-lab/ia'
 import { HISTORY_YEARS, historyTier } from '../statement-period'
 import type { AccountPlanModel, KnownPlan, PlanKey, PlanRow, PlanRowState } from './model'
 
-type Decision = Pick<PlatformFeature, 'allowed' | 'reason'> & Partial<Pick<PlatformFeature, 'plan_key' | 'grant_source'>>
+type Decision = Pick<PlatformFeature, 'allowed' | 'reason'> & Partial<Pick<PlatformFeature, 'plan_key' | 'grant_source' | 'requires_reservation'>>
 type Access = Readonly<{ features: Readonly<Record<string, Decision>> }>
 
 /** The plans this site has a name of its own for. The backend can add one: nothing may break, or read as Free, on a name that is not here. */
@@ -35,18 +35,24 @@ const BILLING = new Set(['billing_stale', 'billing_unavailable', 'confirmed_peri
 /** What the Free plan holds too (finance-backend `app/platform_plans.py`): open, it says nothing about paying. */
 const HELD_BY_FREE: ReadonlySet<string> = new Set<FeatureKey>(['research.ai'])
 
+/** Whether a decision shows a right the plan holds, open to more than any account. */
+function counts({ allowed, reason, requires_reservation }: Decision): boolean {
+  return allowed ? reason !== 'account_access' : reason === 'usage_policy_unconfigured' && requires_reservation === true
+}
+
 /**
  * The site's one reading of "Pro" from the account's access, the platform's own (`market_reader` in
  * finance-backend `app/platform_authorization.py`): the account can use something its plan can hold, and
- * its plan is not Free. An account with no plan holds what it can use from a Stripe subscription, so it is
- * Pro too. No single feature says it: `research.ai` is in every plan. A feature open to any account
- * (`account_access`) says nothing about the plan, so it never counts. A plan this site does not know is
- * read by what it opens: Pro when that is more than Free holds.
+ * its plan is not Free. A right that waits only for a usage policy is the plan's all the same. An account
+ * with no plan holds what it can use from a Stripe subscription, so it is Pro too. No single feature says
+ * it: `research.ai` is in every plan. A feature open to any account (`account_access`) says nothing about
+ * the plan, so it never counts. A plan this site does not know is read by what it opens: Pro when that is
+ * more than Free holds.
  */
 export function isProAccess(access: Access): boolean {
   const plan = namedPlan(access)
   if (plan === 'free') return false
-  const opens = Object.entries(access.features).filter(([, { allowed, reason }]) => allowed && reason !== 'account_access').map(([key]) => key)
+  const opens = Object.entries(access.features).filter(([, decision]) => counts(decision)).map(([key]) => key)
   return plan === null || isKnown(plan) ? opens.length > 0 : opens.some((key) => !HELD_BY_FREE.has(key))
 }
 
@@ -131,11 +137,12 @@ function awaitsBilling(feature: Decision | undefined): boolean {
  * - `export` follows `isProAccess`, the check its route makes (`app/api/stocks/[ticker]/export`).
  * - `research` is open to nobody, whatever the backend allows: the question box
  *   (`components/stocks/ai/AskQuestion.tsx`) sends nothing, and the backend refuses every new
- *   run. When answers are given, give this row their real gate.
+ *   run. When answers are given, give this row their real gate. It leaves with the company's AI
+ *   Research tab, once every reader has the assistant (`assistant`).
  * - `lab` needs more than the right: the backend also refuses a run without a balance, or on the
  *   internal plan without the Lab's own permission. Only the Lab's balance shows both.
  */
-export function planRows(access: Access, { labRuns = false }: { labRuns?: boolean } = {}): readonly PlanRow[] {
+export function planRows(access: Access, { labRuns = false, assistant = false }: { labRuns?: boolean; assistant?: boolean } = {}): readonly PlanRow[] {
   const plan = planOf(access)
   const state = (feature: FeatureKey) => rowState(access, feature, plan)
   const lab = state('research.ai')
@@ -143,7 +150,7 @@ export function planRows(access: Access, { labRuns = false }: { labRuns?: boolea
     { key: 'rankings', label: 'Picks in rank order', href: '/picks/long-term', state: state('rankings.read') },
     { key: 'atlas', label: 'Market Atlas Pro', href: '/markets/network', state: state('atlas.pro') },
     { key: 'export', label: 'Spreadsheet export', href: null, state: isProAccess(access) ? 'open' : state(PAID_FEATURE) },
-    { key: 'research', label: 'AI research', href: '/dashboard/research', state: 'not-open' },
+    ...(assistant ? [] : [{ key: 'research', label: 'AI research', href: '/dashboard/research', state: 'not-open' } as const]),
     { key: 'lab', label: 'Model Lab runs', href: LAB_BASE, state: lab === 'open' && !labRuns ? 'unknown' : lab },
   ]
 }
@@ -152,7 +159,7 @@ export function planRows(access: Access, { labRuns = false }: { labRuns?: boolea
  * The access answer as the account page draws it. `labRuns` is true only when the Model Lab
  * itself says this account has a balance to run with; leave it out and the row stays closed.
  */
-export function accountPlanModel(access: PlatformAccess, options: { labRuns?: boolean } = {}): AccountPlanModel {
+export function accountPlanModel(access: PlatformAccess, options: { labRuns?: boolean; assistant?: boolean } = {}): AccountPlanModel {
   const { key, inForce } = planOf(access)
   const sync = access.commercial_sync
   const confirmed = sync?.last_confirmed_at

@@ -1,4 +1,4 @@
-import { expect, test, type Page } from '@playwright/test'
+import { expect, test, type Page } from './fixtures/test'
 import { openQuestion } from './support/question'
 
 /* The box to ask in and the open list of things (pictures 01 and 11), by the keyboard. */

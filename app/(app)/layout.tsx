@@ -1,3 +1,4 @@
+import AssistantHost from '@/components/assistant/AssistantHost'
 import { AfterSignIn } from '@/components/auth/AfterSignIn'
 import NavRouteAware from '@/components/NavRouteAware'
 import { sharedHeaderOffsetClass } from '@/components/marketing/site-chrome'
@@ -22,6 +23,8 @@ export default function AppLayout({ children }: AppLayoutProps) {
         <NavRouteAware />
         <main className={`relative z-10 ${sharedHeaderOffsetClass} pb-8 section-gap`}>{children}</main>
       </div>
+      {/* Here rather than in a company's layout, which a change of company mounts again. */}
+      <AssistantHost />
     </ScrollExperience>
   )
 }

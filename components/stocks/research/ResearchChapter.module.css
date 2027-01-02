@@ -9,7 +9,7 @@
   /* Size containment gives the chapter no intrinsic width; it always takes the
      width it is offered, even inside a shrink-to-fit parent. */
   width: 100%;
-  scroll-margin-top: calc(var(--ticker-header-offset, 72px) + 1rem);
+  scroll-margin-top: var(--stop-under, calc(var(--ticker-header-offset, 72px) + 1rem));
 }
 
 /* Alternate chapters sit on a slightly lifted surface that runs to the edges of
@@ -65,6 +65,8 @@
 
 .main {
   display: grid;
+  /* Never wider than the chapter, whatever width a chart in it was last drawn at. */
+  grid-template-columns: minmax(0, 1fr);
   align-content: start;
   gap: 1rem;
   min-width: 0;
@@ -182,6 +184,7 @@
 
 .lead {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: 0.375rem;
   margin: 0;
   min-width: 0;
@@ -229,6 +232,11 @@
   font-size: 1rem;
   line-height: 1.4;
   color: var(--text-body);
+}
+
+.lead[data-in-line] .leadContext {
+  flex: 1 1 26rem;
+  max-width: none;
 }
 
 /* ---- Chapter note ---- */

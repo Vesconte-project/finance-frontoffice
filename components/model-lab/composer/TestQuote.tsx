@@ -227,7 +227,7 @@ export function FindingStatus({
   return (
     <p ref={statusRef} id={id} tabIndex={-1} className={styles.status} data-composer-status={block > 0 ? 'blocked' : 'ready'}>
       {block > 0 ? (
-        <span className={styles.statusItem}><FindingMark severity="block" size="sm" />{block} to fix before it runs</span>
+        <span className={styles.statusItem}><FindingMark severity="block" size="sm" />{block === 1 ? '1 thing stops' : `${block} things stop`} this run</span>
       ) : (
         <span className={styles.statusItem}>Ready to run</span>
       )}

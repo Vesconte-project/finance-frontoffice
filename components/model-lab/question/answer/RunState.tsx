@@ -178,7 +178,7 @@ export default function RunState({ run: initial }: RunStateProps) {
         </ol>
         <div className={own.low}>
           <p className={styles.fine}>{RUN_TEXT.price}: {priceText({ amount: receipt?.total ?? run.cost, unit: receipt?.unit ?? run.unit })}. {live ? RUN_TEXT.canClose : ''}</p>
-          {live ? <button type="button" className={buttonClass({ variant: 'secondary' })} aria-disabled={stopping || undefined} onClick={() => void stop()}>{stopping ? RUN_TEXT.stopping : RUN_TEXT.stop}</button> : null}
+          {live ? <button type="button" data-in-person="" className={buttonClass({ variant: 'secondary' })} aria-disabled={stopping || undefined} onClick={() => void stop()}>{stopping ? RUN_TEXT.stopping : RUN_TEXT.stop}</button> : null}
         </div>
         <p role="status" className={styles.said}>{stopFailed ? RUN_TEXT.stopFailed : reading === 'late' ? RUN_TEXT.stalled : reading === 'signed-out' ? <>{RUN_TEXT.ended} <SignInLink /></> : ''}</p>
       </section>

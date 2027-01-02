@@ -1,7 +1,7 @@
 'use client'
 
 import ChartTable from '@/components/charts/ChartTable'
-import { countedWords, linkValue, rangeWords, type Link } from '@/lib/instruments/links'
+import { countedWords, linkValue, luckOf, rangeWords, type Link } from '@/lib/instruments/links'
 import styles from './LinkFigures.module.css'
 
 /**
@@ -18,7 +18,7 @@ export default function LinkFigures({ caption, each, rows }: { caption: string; 
       <ChartTable
         caption={caption} label="Exact figures"
         head={['', 'Rank correlation (Spearman)', 'Range', 'Lists of 100 whose ranges hold', 'Luck, of 100', 'Compared', each, 'Separate ones']}
-        rows={() => rows.map(({ key, name, link }) => ({ key, cells: [name, linkValue(link.value), rangeWords(link) ?? 'Not measured', link.right ?? 'Not measured', link.luck === null ? 'Not measured' : link.luck, link.compared ?? 'Not measured', link.rows, link.cases ?? 'Not measured'] }))}
+        rows={() => rows.map(({ key, name, link }) => ({ key, cells: [name, linkValue(link.value), rangeWords(link) ?? 'Not measured', link.right ?? 'Not measured', link.luck === null ? 'Not measured' : luckOf(link.luck), link.compared ?? 'Not measured', link.rows, link.cases ?? 'Not measured'] }))}
       />
     </div>
   )

@@ -1,4 +1,5 @@
-import { expect, test } from '@playwright/test'
+import { expect, test } from './fixtures/test'
+import { serveSearch } from './fixtures/search'
 
 const suggestions = [
   { id: 'AAPL', kind: 'company', name: 'Alpha One', exchange: 'NASDAQ', hasSignals: true },
@@ -10,11 +11,7 @@ for (const colorScheme of ['light', 'dark'] as const) {
   test(`reading hierarchy and search surface in ${colorScheme}`, async ({ page }, testInfo) => {
     await page.emulateMedia({ colorScheme, reducedMotion: 'reduce' })
     await page.setViewportSize({ width: 1440, height: 900 })
-    await page.route('**/api/tickers/index', (route) => route.fulfill({
-      status: 200,
-      contentType: 'application/json',
-      body: JSON.stringify({ items: suggestions }),
-    }))
+    await serveSearch(page, suggestions)
 
     await page.goto('/faq', { waitUntil: 'load' })
     await page.evaluate(() => document.fonts.ready)

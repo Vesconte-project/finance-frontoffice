@@ -12,6 +12,7 @@ import { instrumentCommoditiesFixture } from '../e2e/fixtures/instrument-commodi
 import { instrumentFundFixture } from '../e2e/fixtures/instrument-funds.mjs'
 import { instrumentRatesFixture } from '../e2e/fixtures/instrument-rates.mjs'
 import { instrumentCurrenciesFixture, instrumentCurrenciesRows, rateOn } from '../e2e/fixtures/instrument-currencies.mjs'
+import { instrumentTimesFixture } from '../e2e/fixtures/instrument-times.mjs'
 
 /* The pages of currencies, drawn as the site draws them: which blocks are real, which wait, and what the reader's money changes. */
 
@@ -29,6 +30,7 @@ const STANDINS = {
   react: { ...React, use: (promise) => (promise && 'settled' in promise ? promise.settled : React.use(promise)) },
   'server-only': {},
   '@/lib/instruments/dependence-source': { companiesOf: answer('companies') },
+  '@/lib/instruments/times-source': { timesOf: (...asked) => times(...asked) },
   '@/lib/instruments/events-source': { inHand: async (came) => ('settled' in came ? came.settled : Promise.race([came, new Promise((none) => { setTimeout(none, 50, null) })])) },
   '@/lib/instruments/positions-source': { positionsOf: answer('positions') },
   '@/lib/instruments/currency-source': { OWN_MONEY: 'USD', findCurrency: async () => found, currencyStudy: answer('study'), currencyChanges: answer('changes'), currencyRelated: answer('related'), currencyShares: answer('shares'), currencyUsers: answer('users') },
@@ -38,7 +40,8 @@ const STANDINS = {
   '@/components/charts/ChartContainer': { default: chart },
   '@/components/motion/ScrollRuntime': { useScrollRuntime: () => ({ runtime: {}, reducedMotion: true }) },
   'next/link': { default: ({ href, className, children }) => React.createElement('a', { href, className }, children) },
-  'next/dynamic': { default: () => () => null },
+  // A block comes with the code of its tab: here it is in hand by the time a page is drawn.
+  'next/dynamic': { default: (fetch) => { const box = {}; void fetch().then((Block) => { box.Block = Block }); return (props) => React.createElement(box.Block, props) } },
   'next/navigation': { usePathname: () => '/currencies/qa', useRouter: () => ({ refresh() {} }), useSearchParams: () => new URLSearchParams(address) },
 }
 function load(file) {
@@ -63,6 +66,13 @@ const positions = load('lib/instruments/positions-reader.ts')
 const page = load('components/instruments/pages/currency.tsx').default
 const sent = (address) => { const url = new URL(address, 'https://x.test'); return structuredClone(instrumentCurrenciesFixture(url.pathname, url.searchParams).body) }
 const ready = (data) => settled({ state: 'ready', data }), FAILED = settled({ state: 'failed' }), LIMIT = settled({ state: 'limit', wait: 'in about 4 minutes', signedIn: false })
+/** The falls and the periods: what the stub has of one page of the kind stands for every other, and `untimed` is a backend that does not know the question. */
+let untimed = false
+const times = (kind, id) => {
+  if (untimed) return ready(null)
+  const { body } = instrumentTimesFixture(`/v1/instruments/${instrumentTimesFixture(`/v1/instruments/${id}/times`).status === 200 ? id : 'currency:qa-mark'}/times`)
+  return ready(load('lib/instruments/times-reader.ts').readTimes({ ...body, instrument: { ...body.instrument, id } }, id, kind))
+}
 /** The positions the stub backend has of an instrument, or that it has none. */
 const held = (id, line = 'positions') => { const { status, body } = instrumentCommoditiesFixture(`/v1/instruments/${id}/study`, new URLSearchParams(`line=${line}`)) ?? { status: 404 }; return ready(status === 200 ? positions.readPositions(structuredClone(body), id, id.split(':')[0]) : null) }
 const textOf = (html) => html.replace(/<style[^]*?<\/style>/g, '').replace(/<[^>]+>/g, ' ').replace(/&#x27;/g, "'").replace(/&amp;/g, '&').replace(/\s+/g, ' ')
@@ -101,7 +111,7 @@ async function currency(slug, at = '', more = {}, tab = 'overview') {
 test('a currency has its rate, the others in it, its days at each rate and its orbit, and only what nobody answers waits', async () => {
   const { html, content } = await currency('qa-mark'), text = textOf(html)
   assert.deepEqual(waiting(html), [])
-  assert.deepEqual(headings(html), ['Exchange rate', 'Currency comparison', 'Change by currency', 'Days at each rate', 'Qa mark and shares', 'Futures positions', 'Net position by holder', 'Net position over time', 'Related currencies', 'Countries that use it', 'Fund return by currency'])
+  assert.deepEqual(headings(html), ['Exchange rate', 'Falls of 20% or more', 'Change by period', 'Currency comparison', 'Change by currency', 'Days at each rate', 'Qa mark and shares', 'Futures positions', 'Net position by holder', 'Net position over time', 'Related currencies', 'Countries that use it', 'Fund return by currency'])
   assert.deepEqual(Object.keys(content.tabs), ['overview', 'rates'])
   assert.equal(content.identity.value.lead, '1 EUR =')
   assert.match(text, new RegExp(`${rateOn('currency:qa-mark', 'USD', content.identity.value.date).toFixed(4)}`))
@@ -154,7 +164,7 @@ test('a change across two publishers names both, where it is read', async () => 
   const answer = sent('/v1/instruments/currency:qa-mark/study?currency=USD'), five = answer.ranges.find((range) => range.key === '5Y')
   five.changes[0].sources = answer.ranges.find((range) => range.key === 'All').changes[0].sources
   const study = ready(read.readCurrencyStudy(answer, 'currency:qa-mark', { code: 'EUR', money: 'USD' }))
-  assert.match(textOf((await currency('qa-mark', '', { study })).html), /in 5 years, from Qa Board and Qa Union Bank figures/)
+  assert.match(textOf((await currency('qa-mark', '', { study })).html), /since Jan 4, 1999, from Qa Board and Qa Union Bank figures/)
 })
 
 test("the reader's money changes the rate, its days and the orbit, and leaves the others counted in the currency", async () => {
@@ -301,7 +311,7 @@ test('a limit is said once on the Rates tab, and a failure in each block', async
 
 test('the Rates tab waits as one, and is drawn once', async () => {
   const late = (await currency('qa-mark', '', { rates: () => new Promise(() => {}) }, 'rates')).html
-  assert.match(late, /^<div class="Market\.awaited">/)
+  assert.match(late, /^<div class="BeingBuiltPage\.awaited">/)
   assert.match(late, /role="status" aria-label="Loading /)
   assert.deepEqual([headings(late), waiting(late)], [[], []])
   // What companies owe comes after the rates, and holds nothing.

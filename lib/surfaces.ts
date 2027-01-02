@@ -62,26 +62,12 @@ export const PAGE_SURFACES = {
   '/stocks/[ticker]/business': 'public',
   '/stocks/[ticker]/events': 'public',
   '/stocks/[ticker]/financials': 'public',
-  '/stocks/[ticker]/financials/[statement]': 'redirect',
   '/stocks/[ticker]/fundamentals': 'public',
-  '/stocks/[ticker]/holdings-dividends': 'redirect',
-  '/stocks/[ticker]/indicators': 'redirect',
   '/stocks/[ticker]/methodology': 'public',
   '/stocks/[ticker]/ownership': 'public',
-  '/stocks/[ticker]/performance': 'redirect',
-  '/stocks/[ticker]/profile': 'redirect',
   '/stocks/[ticker]/rankings': 'public',
   '/stocks/[ticker]/relationships': 'public',
-  '/stocks/[ticker]/signal-history': 'redirect',
-  '/stocks/[ticker]/signals': 'redirect',
   '/stocks/[ticker]/valuation': 'public',
-
-  // A fund, at its ticker: the tabs a company does not have.
-  '/stocks/[ticker]/cost': 'public',
-  '/stocks/[ticker]/exposure': 'public',
-  '/stocks/[ticker]/holdings': 'public',
-  '/stocks/[ticker]/income': 'public',
-  '/stocks/[ticker]/returns': 'public',
 
   // Everything else a reader can look up, one place for each kind (`lib/instruments/kinds.ts`).
   '/central-banks/[slug]/[[...tab]]': 'public',
@@ -92,6 +78,7 @@ export const PAGE_SURFACES = {
   '/crypto/[slug]/[[...tab]]': 'public',
   '/currencies/[slug]/[[...tab]]': 'public',
   '/economy/[slug]/[[...tab]]': 'public',
+  '/funds/[slug]/[[...tab]]': 'public',
   '/indices/[slug]/[[...tab]]': 'public',
   '/yields/[slug]/[[...tab]]': 'public',
 
@@ -144,10 +131,8 @@ export const PAGE_SURFACES = {
   '/qa/watchlist': 'preview',
 } as const satisfies SurfaceTable
 
-/** Every local API route, by its address. */
+/** Every route handler, by its address: the local API, and the page that ends the login of the assistant's chat. */
 export const API_SURFACES = {
-  '/api/ai-analyst': 'account',
-  '/api/ai-analyst/feedback': 'account',
   '/api/analytics/event': 'public',
   '/api/atlas': 'public',
   '/api/atlas/companies/[ticker]': 'public',
@@ -162,13 +147,19 @@ export const API_SURFACES = {
   '/api/atlas/zones/[zoneId]': 'public',
   '/api/companies/figures': 'companies.figures',
   '/api/currencies': 'public',
+  '/api/instruments/[id]/debt': 'public',
   '/api/instruments/[id]/market-companies': 'public',
   '/api/instruments/[id]/members': 'public',
+  '/api/instruments/[id]/moved-with': 'public',
+  '/api/instruments/[id]/national': 'public',
   '/api/instruments/[id]/yield-gap': 'public',
+  '/api/instruments/[id]/places': 'public',
+  '/api/instruments/[id]/place-line': 'public',
   '/api/model-lab/[...parts]': 'research.ai',
   // The menu entries that follow a feature, as they are for this account or for a visitor.
   '/api/navigation': 'public',
   '/api/platform/[...parts]': 'account',
+  '/api/funds/[ticker]/[part]': 'public',
   '/api/stocks/[ticker]/card': 'public',
   '/api/stocks/[ticker]/chart-events': 'public',
   '/api/stocks/[ticker]/export': 'account',
@@ -177,10 +168,12 @@ export const API_SURFACES = {
   '/api/stocks/[ticker]/technical-series': 'public',
   '/api/stocks/[ticker]/valuation-scenario': 'public',
   '/api/stocks/[ticker]/year': 'public',
-  '/api/tickers/index': 'public',
+  '/api/tickers/search': 'public',
   '/api/watchlist': 'account',
   // Called by Stripe with no session; it checks Stripe's own signature.
   '/api/webhooks/stripe': 'public',
+  // Ends the login of the reader's AI: the same page for everyone, with nothing of the reader in it.
+  '/assistant-connect': 'public',
 } as const satisfies SurfaceTable
 
 export type SurfacePath = keyof typeof PAGE_SURFACES | keyof typeof API_SURFACES

@@ -109,7 +109,7 @@ export default function ResultActions({ of, version, canCompare }: Props) {
   return (
     <div className={styles.actions} data-result-actions="">
       {canCompare ? <Link href={labHref.compareAnswers({ testId: of.test_id, version })} className={styles.quiet}>{RESULT.compare}</Link> : null}
-      {can('keep') ? <button type="button" className={styles.quiet} aria-pressed={kept} aria-disabled={busy || undefined} onClick={() => void keep()}>{kept ? RESULT.kept : RESULT.keep}</button> : null}
+      {can('keep') ? <button type="button" data-in-person="" className={styles.quiet} aria-pressed={kept} aria-disabled={busy || undefined} onClick={() => void keep()}>{kept ? RESULT.kept : RESULT.keep}</button> : null}
       {items.length ? <div ref={moreRef}><Menu label={RESULT.more} items={items} align="end" className={styles.quiet}>{RESULT.more}</Menu></div> : null}
       {can('test_again') ? <Link href={labHref.ask({ from: of.test_id, version: at })} className={`${buttonClass()} ${styles.push}`}>{LAB.testAgain}</Link> : null}
       <p role="status" className={said.failed ? styles.said : 'sr-only'}>{said.text}</p>
@@ -156,7 +156,7 @@ export default function ResultActions({ of, version, canCompare }: Props) {
             <div className="w-full space-y-3">
               <p role="status" className={problem ? styles.fine : 'sr-only'}>{problem}</p>
               <div className="flex flex-wrap gap-2">
-                <button type="button" className={buttonClass()} aria-disabled={busy || undefined} onClick={() => void erase()}>{erasing.primary}</button>
+                <button type="button" data-in-person="" className={buttonClass()} aria-disabled={busy || undefined} onClick={() => void erase()}>{erasing.primary}</button>
                 <button type="button" className={buttonClass({ variant: 'secondary' })} onClick={() => setOpen(null)}>{erasing.secondary}</button>
               </div>
             </div>

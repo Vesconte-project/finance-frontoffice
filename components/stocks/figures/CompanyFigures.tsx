@@ -17,6 +17,7 @@ import FigureCloud from './FigureCloud'
 import HoldPage from './HoldPage'
 import { useClouds } from './useClouds'
 import styles from './CompanyFigures.module.css'
+import { companyHref } from '@/lib/instruments/href'
 
 /**
  * The figures of one company, A to Z, under its price chart. Each is one drawing: a dot for every company that has
@@ -24,7 +25,7 @@ import styles from './CompanyFigures.module.css'
  * which side is better.
  *
  * The browser asks for them once the page is there, in the read `/companies` shares. What the reader points at stays
- * in the browser: nothing in here is measured (`data-analytics-ignore`) or recorded (`ph-no-capture`).
+ * in the browser: nothing in here is measured (`data-analytics-ignore`).
  */
 export default function CompanyFigures({ ticker, name }: { ticker: string; name: string }) {
   const { read, retry } = useCompanyFigures()
@@ -59,7 +60,7 @@ export default function CompanyFigures({ ticker, name }: { ticker: string; name:
     <HoldPage part={blockRef} scrollTo={(top, options) => runtime.scrollTo(top, options)}>
       <section
         ref={blockRef}
-        className={`${styles.block} ph-no-capture`}
+        className={styles.block}
         aria-labelledby="figures-title"
         aria-busy={read.status === 'loading'}
         data-analytics-ignore=""
@@ -148,7 +149,7 @@ function None({ ticker }: { ticker: string }) {
         id="company.figures.none"
         params={{ ticker }}
         actions={(copy) => (
-          <Link prefetch={false} href={`/stocks/${encodeURIComponent(ticker)}/fundamentals`} className={buttonClass({ variant: 'primary', size: 'sm' })}>
+          <Link prefetch={false} href={companyHref(ticker, 'fundamentals')} className={buttonClass({ variant: 'primary', size: 'sm' })}>
             {copy.primary}
           </Link>
         )}

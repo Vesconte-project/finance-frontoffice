@@ -1,4 +1,4 @@
-import { expect, test, type Page } from '@playwright/test'
+import { expect, test, type Page } from './fixtures/test'
 
 /** The funds that hold the bonds of a page, a government's and those of companies (e2e/fixtures/instrument-bond-funds.mjs). */
 
@@ -102,7 +102,7 @@ test('a long list opens short, and each fund opens its page', async ({ page }) =
   await funds(page).getByRole('button', { name: 'Show all 19' }).click()
   await expect(list.getByRole('listitem')).toHaveCount(19)
   await expect(funds(page).getByRole('list', { name: 'Bond funds, linked to inflation' }).getByRole('listitem')).toHaveCount(3)
-  await expect(list.getByRole('link', { name: 'Qa Longest Government Bond Exchange-Traded Fund of the Whole Market' })).toHaveAttribute('href', '/stocks/QHXLG')
+  await expect(list.getByRole('link', { name: 'Qa Longest Government Bond Exchange-Traded Fund of the Whole Market' })).toHaveAttribute('href', '/funds/QHXLG')
   await page.setViewportSize({ width: 1440, height: 900 })
   await page.goto(HELD)
   await expect(list.getByRole('listitem')).toHaveCount(12)

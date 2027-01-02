@@ -17,6 +17,7 @@ import { linkOf } from '../e2e/fixtures/links.mjs'
 import { instrumentFundFixture } from '../e2e/fixtures/instrument-funds.mjs'
 import { gapPoints, instrumentYieldGapsFixture } from '../e2e/fixtures/instrument-yield-gaps.mjs'
 import { BANKS, instrumentRatesFixture, interestOn, yieldOn } from '../e2e/fixtures/instrument-rates.mjs'
+import { instrumentTimesFixture } from '../e2e/fixtures/instrument-times.mjs'
 
 /* The pages of government bonds and central banks, drawn as the site draws them: which blocks are real, which wait, and what a choice in the address changes. */
 
@@ -33,6 +34,7 @@ const answer = (name) => (...asked) => (typeof answers[name] === 'function' ? an
 const STANDINS = {
   react: { ...React, use: (promise) => (promise && 'settled' in promise ? promise.settled : React.use(promise)) },
   'server-only': {},
+  '@/lib/instruments/times-source': { timesOf: (...asked) => times(...asked) },
   '@/lib/instruments/events-source': { instrumentEvents: answer('events'), instrumentAuctions: answer('auctions'), inHand: async (came) => (came.late ? null : 'settled' in came ? came.settled : Promise.race([came, new Promise((none) => { setTimeout(none, 50, null) })])) },
   '@/lib/instruments/positions-source': { positionsOf: answer('positions') },
   '@/lib/instruments/probabilities-source': { rateProbabilities: () => ({ settled: { state: 'ready', data: null } }) },
@@ -48,7 +50,8 @@ const STANDINS = {
   '@/components/charts/ChartContainer': { default: chart },
   '@/components/motion/ScrollRuntime': { useScrollRuntime: () => ({ runtime: {}, reducedMotion: true }) },
   'next/link': { default: ({ href, className, children, 'aria-current': current }) => React.createElement('a', { href, className, 'aria-current': current }, children) },
-  'next/dynamic': { default: () => () => null },
+  // A block comes with the code of its tab: here it is in hand by the time a page is drawn.
+  'next/dynamic': { default: (fetch) => { const box = {}; void fetch().then((Block) => { box.Block = Block }); return (props) => React.createElement(box.Block, props) } },
   'next/navigation': { usePathname: () => '/yields/qa', useRouter: () => ({ refresh() {} }), useSearchParams: () => new URLSearchParams(address) },
 }
 function load(file) {
@@ -76,6 +79,13 @@ const { BEING_BUILT } = load('lib/instruments/being-built.ts')
 const curves = load('components/instruments/pages/yields.tsx').default, banks = load('components/instruments/pages/central-bank.tsx').default
 const sent = (address) => { const url = new URL(address, 'https://x.test'); return structuredClone(instrumentRatesFixture(url.pathname, url.searchParams).body) }
 const ready = (data) => settled({ state: 'ready', data }), FAILED = settled({ state: 'failed' }), LIMIT = settled({ state: 'limit', wait: 'in about 4 minutes', signedIn: false })
+/** The falls and the periods: what the stub has of one page of the kind stands for every other, and `untimed` is a backend that does not know the question. */
+let untimed = false
+const times = (kind, id) => {
+  if (untimed) return ready(null)
+  const { body } = instrumentTimesFixture(`/v1/instruments/${instrumentTimesFixture(`/v1/instruments/${id}/times`).status === 200 ? id : 'yields:qa-land'}/times`)
+  return ready(load('lib/instruments/times-reader.ts').readTimes({ ...body, instrument: { ...body.instrument, id, kind } }, id, kind))
+}
 const { tabsOf } = load('lib/instruments/page.ts')
 const { readInstrumentEvents } = load('lib/instruments/events-reader.ts')
 /** What the stub has of an instrument's events; a backend that does not know the question has none. */
@@ -87,6 +97,7 @@ const held = (id, line = 'positions') => { const { status, body } = instrumentCo
 const textOf = (html) => html.replace(/<style[^]*?<\/style>/g, '').replace(/<[^>]+>/g, ' ').replace(/&#x27;/g, "'").replace(/&amp;/g, '&').replace(/\s+/g, ' ')
 /** Each block that waits, by its title: its own, or its chapter's. */
 const waiting = (html) => [...html.matchAll(/data-being-built="true"[^>]*><div[^>]*>(?:<h[23][^>]*>(.*?)<\/h[23]>)?/g)].map((match) => (match[1] ? textOf(match[1]).trim() : '-'))
+const between = (text, from, to) => text.slice(text.indexOf(from), text.indexOf(to, text.indexOf(from) + from.length))
 const headings = (html) => [...html.matchAll(/<h2[^>]*>(.*?)<\/h2>/g)].map((match) => textOf(match[1]).trim())
 const VALUES = '/v1/instruments/values'
 /** The companies the stub has beside the bonds of one address; a backend that does not know the question has none. */
@@ -153,12 +164,12 @@ test('a name that is no chapter or block of the tab is a mistake, never a block 
 test('the overview of a government has its figures, and only what no source gives still waits', async () => {
   const { html, content } = await curve('qa-land', 'overview'), text = textOf(html)
   assert.deepEqual(waiting(html), ['10-year, by country', '-', 'Closest'])
-  assert.deepEqual(headings(html), ['10-year yield', 'Yields by maturity', 'Interest on $1,000', 'Change in yields', 'Yields by country', 'Gap to the euro area', 'Daily changes', '10-year yield, daily change', 'Events', 'Futures positions', 'Net position by holder', 'Net position over time', 'Related government bonds'])
+  assert.deepEqual(headings(html), ['10-year yield', 'Falls of 20% or more', 'Change by period', 'Yields by maturity', 'Interest on $1,000', 'Change in yields', 'Yields by country', 'Gap to the euro area', 'Daily changes', '10-year yield, daily change', 'Events', 'Futures positions', 'Net position by holder', 'Net position over time', 'Related government bonds'])
   assert.equal(content.mark, undefined)
-  assert.match(text, new RegExp(`${yieldOn('yields:qa-land', '10y', '2026-12-22').toFixed(2)}% Dec 22, 2026 The yield (rose|fell) \\d\\.\\d\\d pts in 10 years`))
+  assert.match(text, new RegExp(`${yieldOn('yields:qa-land', '10y', '2026-12-22').toFixed(2)}% Dec 22, 2026 The yield (rose|fell) \\d\\.\\d\\d pts since Jan 2, 1985`))
   assert.match(text, /· Source: Qa Land Debt Office, table L-1 · our calculation: Inflation priced in, Slope, Gap to the euro area and Interest /)
   assert.match(text, /Gap to the euro area · Source: Qa Coast Statistics, curves \(QC\) · our calculation /)
-  assert.match(text, /Policy rate · Source: Qa Bank of Records, policy rates\. Inflation · Source: Qa Land Statistics, prices \(P-1\) · our calculation Unemployment · Source: Qa Land Statistics, work \(W-1\)\. Futures positions and Net positions · Source: Qa Futures Commission, positions of traders, futures only · our calculation: Net positions Changes are worked out from the published yields\./)
+  assert.match(text, /Policy rate · Source: Qa Bank of Records, policy rates\. Falls of 20% or more and Change by period · Source: Qa Exchange · our calculation Inflation · Source: Qa Office · our calculation Inflation · Source: Qa Land Statistics, prices \(P-1\) · our calculation Unemployment · Source: Qa Land Statistics, work \(W-1\)\. Futures positions and Net positions · Source: Qa Futures Commission, positions of traders, futures only · our calculation: Net positions Changes are worked out from the published yields\./)
   assert.match(text, /Against coast governments rated QQ\. Both yields are counted the same way/)
   assert.equal(text.split('Qa Land Debt Office').length, 2, 'the source is said once')
 })
@@ -398,7 +409,7 @@ test('a change that starts before its period says since when, beside it or in th
   both((moved) => draw('components/instruments/LastYear.tsx', 'default', { name: 'Qa', change: moved }), /3\.2% in 12 months$/, /3\.2% since Nov 3, 2025$/)
   const ties = (moved) => [{ key: 'a', kind: 'index', name: 'Qa One', short: 'One', href: '/indexes/a', group: 'Indexes', link: linkOf(0.8, 60, 1), basis: '60 months', mini: [1, 2], change: moved }]
   both((moved) => draw('components/instruments/Related.tsx', 'default', { label: 'related', name: 'Qa', line: [1, 2], connections: ties(moved) }), /Closest 12 months Qa One \+0\.80 \([^)]+\), luck less than 1 in 100 \+3\.2%/, /Closest 12 months Qa One \+0\.80 \([^)]+\), luck less than 1 in 100 since Nov 3, 2025 \+3\.2%/)
-  const { yearFigure } = load('components/instruments/pages/fund-cells.tsx')
+  const { yearFigure } = load('components/instruments/blocks/fund-cells.tsx')
   both((moved) => { const html = renderToStaticMarkup(yearFigure(undefined).cell({ change: moved, line: null, without: {}, name: 'Qa' })); return { html, text: textOf(html).trim() } }, /^\+3\.2%$/, /^\+3\.2% since Nov 3, 2025$/)
   // A column whose every row starts on one day says it once, in its head.
   const row = { key: '1y', name: '1 year', yield: 2, day: 0.01, month: 0.1, year: 0.3 }, table = (late) => draw('components/instruments/bonds/TermTable.tsx', 'default', { ariaLabel: 'x', rows: [row], late })
@@ -424,8 +435,8 @@ test('a policy rate whose year starts early says since when under its change', a
 test('a bank with many moves has its rate, every bank, its rounds and the other banks', async () => {
   const { html, content } = await bank('qa-reserve'), text = textOf(html)
   assert.deepEqual(waiting(html), ['Next meeting', 'Closest'])
-  assert.deepEqual(headings(html), ['Policy rate', 'Rate decisions', 'Rate moves by bank', 'Rate cycles', 'Policy rate', 'World shares', 'Related central banks', 'Rate and change'])
-  assert.match(text, /4\.125% Dec 21, 2026 The rate rose 3\.50 pts in 10 years/)
+  assert.deepEqual(headings(html), ['Policy rate', 'Falls of 20% or more', 'Change by period', 'Rate decisions', 'Rate moves by bank', 'Rate cycles', 'Policy rate', 'World shares', 'Related central banks', 'Rate and change'])
+  assert.match(text, /4\.125% Dec 21, 2026 The rate fell 3\.88 pts since Jan 2, 1990/)
   assert.deepEqual([content.identity.value.date, content.identity.change.period], ['2026-12-21', 'in force since Dec 10, 2026'])
   assert.ok(!/decided/i.test(text))
   assert.match(text, /Points since before the first cut/)
@@ -434,6 +445,18 @@ test('a bank with many moves has its rate, every bank, its rounds and the other 
   // The page's own bank is not beside itself.
   const table = /<table role="table"[^]*?<\/table>/.exec(html)[0]
   assert.ok(!table.includes('Qa Reserve') && table.includes('href="/central-banks/qa-union"'))
+})
+
+test('a bank has the falls of shares of its place and how far its rate moved, and one of no place says that it has no inflation', async () => {
+  const text = textOf((await bank('qa-reserve')).html), falls = between(text, 'Falls of 20% or more', 'Change by period'), changes = between(text, 'Change by period', 'Rate decisions')
+  assert.match(falls, /^Falls of 20% or more Qa Prices, in US dollars, high to low, and .*, in points, over the same dates/)
+  assert.match(falls, /−4\.25/)
+  assert.match(changes, /Years of inflation above 5%, Qa Land/)
+  assert.match(changes, /To Dec 2026, inflation to Nov 2026/)
+  assert.match(changes, /Highest/)
+  assert.doesNotMatch(changes, /\breturns?\b|Deepest fall|after inflation/i)
+  const world = load('lib/instruments/times-reader.ts').readTimes(instrumentTimesFixture('/v1/instruments/central-bank:qa-still/times').body, 'central-bank:qa-still', 'central-bank')
+  assert.deepEqual([world.falls.list.index.name, world.periods.inflation, world.periods.moneyInflation], ['Qa World', null, null])
 })
 
 test('world shares stand beside the rounds, lit by the same choice, and nothing says why they moved', async () => {
@@ -591,17 +614,29 @@ test('the bonds of a country whose shares have a fund stand beside them, and tho
   const asked = [], at = async (slug, fund) => (await curve(slug, 'stocks', '', { fund: (...of) => { asked.push(of.join()); return fund } })).html
   const html = await at('united-states', moves()), text = textOf(html), part = text.slice(text.indexOf('Correlation'), text.indexOf('Large yield moves'))
   assert.match(part, /SPY, a fund of large US companies/)
-  assert.match(part, /Long US government bonds TLT .*US bonds AGG/)
+  // What stood in for a fund is named, and who published it.
+  assert.match(part, /US bonds AGG; Qa government bonds before 2007/)
+  assert.match(part, /Long US government bonds TLT/)
+  assert.match(part, /Through time Exact figures Qa Reserve · our calculation/)
   assert.ok(!part.includes('IWM'), 'only funds of its bonds')
+  assert.match(part, /lists of 3 unrelated others .* The ranges and the luck count all 3 that were compared\. In 95% of lists like this one, every range holds its link\./)
   assert.match(part, /Weekly moves, with payouts, in US dollars/)
   const waits = waiting(html).length
   assert.equal(waiting(await at('qa-land', moves())).length, waits + 1)
   assert.equal(asked.length, 1, 'a page without funds asks for none')
   for (const none of [moves((answer) => { answer.others = answer.others.slice(0, 1) }), ready({ link: null, currency: null })]) assert.equal(waiting(await at('united-states', none)).length, waits + 1)
   assert.match(textOf(await at('united-states', FAILED)), /Correlation didn.t load/)
+  // What stood in for a fund that is not here is not credited.
+  const both = textOf(await at('united-states', moves((answer) => {
+    const [small] = answer.others
+    small.earlier = structuredClone(answer.others.find(({ earlier }) => earlier.some(({ standIn }) => standIn)).earlier); small.standIn = { id: 'index:qa-small', kind: 'index', name: 'Qa small', line: null, basis: 'without_dividends', before: 2001 }
+    answer.sources.push({ ...answer.sources[0], provider: 'yfinance', attribution: 'Qa Quotes' })
+  })))
+  assert.match(both, /Qa Reserve/)
+  assert.doesNotMatch(both, /Qa Quotes/)
   // One on its way holds the whole body: nothing is drawn that it would move.
   const late = await at('united-states', new Promise(() => {}))
-  assert.match(late, /^<div class="Market\.awaited">/)
+  assert.match(late, /^<div class="BeingBuiltPage\.awaited">/)
   assert.deepEqual([headings(late), waiting(late)], [[], []])
 })
 
@@ -763,15 +798,15 @@ test('a stretch nobody published that is open as the range starts leaves the lin
 })
 
 test('interest and world shares that are not what the contract says did not load, and those nobody sent wait', () => {
-  const block = (file, name, props) => textOf(renderToStaticMarkup(React.createElement(load(`components/instruments/pages/${file}.tsx`)[name], { name: 'Qa Land', page: '/', waiting: 'WAITS', ...props })))
-  for (const [part, said] of [[FAILED.settled, /didn.t load/], [{ state: 'ready', data: null }, /^WAITS$/]]) assert.match(block('yield-tabs', 'ImpliedBlock', { now: { state: 'ready', data: { implied: part } } }), said)
+  const block = (file, name, props) => textOf(renderToStaticMarkup(React.createElement(load(`components/instruments/blocks/${file}.tsx`)[name], { name: 'Qa Land', page: '/', waiting: 'WAITS', ...props })))
+  for (const [part, said] of [[FAILED.settled, /didn.t load/], [{ state: 'ready', data: null }, /^WAITS$/]]) assert.match(block('yield-curve', 'ImpliedBlock', { now: { state: 'ready', data: { implied: part } } }), said)
   const bare = { terms: [], now: { key: 'now', label: 'Last close', date: '2026-12-22', values: { 1: null }, why: 'there are no yields of that day' }, past: [] }
-  assert.match(block('yield-tabs', 'ImpliedBlock', { now: { state: 'ready', data: { implied: { state: 'ready', data: bare } } } }), /No rates No rates on Dec 22, 2026: there are no yields of that day\./)
+  assert.match(block('yield-curve', 'ImpliedBlock', { now: { state: 'ready', data: { implied: { state: 'ready', data: bare } } } }), /No rates No rates on Dec 22, 2026: there are no yields of that day\./)
   // Without the choice of a past day nothing is said of one.
   const past = [{ key: '5Y', label: '5 years ago', date: '2021-12-22', values: { 1: null }, why: 'a maturity has no yield that day' }]
-  assert.doesNotMatch(block('yield-tabs', 'ImpliedBlock', { now: { state: 'ready', data: { implied: { state: 'ready', data: { ...bare, past } } } } }), /2021/)
+  assert.doesNotMatch(block('yield-curve', 'ImpliedBlock', { now: { state: 'ready', data: { implied: { state: 'ready', data: { ...bare, past } } } } }), /2021/)
   const some = { ...bare, terms: [{ key: '1y', label: '1', name: 'Year 1', at: 0, to: 1 }, { key: '2y', label: '2', name: 'Year 2', at: 1, to: 2 }], now: { ...bare.now, values: { '1y': 3, '2y': null }, why: 'the yields of that day imply no possible rate' } }
-  assert.match(block('yield-tabs', 'ImpliedBlock', { now: { state: 'ready', data: { implied: { state: 'ready', data: some } } } }), /No rates for the later years on Dec 22, 2026: the yields of that day imply no possible rate\./)
+  assert.match(block('yield-curve', 'ImpliedBlock', { now: { state: 'ready', data: { implied: { state: 'ready', data: some } } } }), /No rates for the later years on Dec 22, 2026: the yields of that day imply no possible rate\./)
   const { cycles } = read.readBankStudy(sent('/v1/instruments/central-bank:qa-reserve/study'), 'central-bank:qa-reserve')
   for (const [part, said] of [[FAILED.settled, /didn.t load/], [{ state: 'ready', data: null }, /^WAITS$/]]) {
     assert.match(block('yield-tabs', 'InterestBlock', { now: { state: 'ready', data: { interest: part } }, line: '10y' }), said)
@@ -789,6 +824,26 @@ test('the companies above a bond are counted, drawn around its yield and listed'
   assert.match(textOf((await curve('euro-area', 'stocks')).html), /beside bonds of the governments rated AAA alone/)
 })
 
+test('the profits of the companies over their price are drawn around the yield of the bond, with the losses apart', async () => {
+  const whole = (await curve('qa-land', 'stocks')).html, { profits } = above('yields:qa-land', null, '10y').settled.data
+  const part = (html) => { const text = textOf(html), from = text.indexOf('Profit and bond yields'); return text.slice(from, text.indexOf('Correlation', from)) }
+  assert.match(part(whole), new RegExp(`^Profit and bond yields Today, 9 in 10 values from Dec 23, 2026 or later 3\\.30% of the share price is the profit of the middle company ${profits.companies} of ${profits.of + profits.losses} companies counted are above the 10-year, 2\\.79% on Dec 22, 2026`))
+  assert.match(part(whole), / Loss 0% .* 10-year, 2\.79% Profit over price/)
+  assert.doesNotMatch(part(whole), / None |cheap|expensive/)
+  assert.ok(Math.abs(profits.middle - 3.3) < 0.006)
+  const { bars, line } = spread(whole, 'Companies by profit over price')
+  assert.equal(bars.filter(({ quiet }) => !quiet).reduce((sum, bar) => sum + bar.count, 0), profits.companies)
+  assert.ok(line > bars[0].x)
+  assert.match(part((await curve('qa-land', 'stocks', 'maturity=2y')).html), /above the 2-year, 2\.45% on Dec 22, 2026/)
+  assert.match(part((await curve('qa-few', 'stocks')).html), /Fewer than 5 companies/)
+  assert.match(part((await curve('qa-old', 'stocks')).html), /is the profit of the middle company Companies above the bond: No bond yield of the last week/)
+  assert.match(part((await curve('qa-land', 'stocks', '', { above: FAILED })).html), /Profit and bond yields didn.t load/)
+  // A backend that counts the dividends alone.
+  const before = (id, on, line) => { const came = structuredClone(above(id, on, line).settled); came.data.profits = null; return settled(came) }, html = (await curve('qa-land', 'stocks', '', { above: before })).html
+  assert.ok(waiting(html).includes('Profit and bond yields') && !waiting(whole).includes('Profit and bond yields'))
+  assert.match(textOf(html), /119 of 230 have a dividend yield/)
+})
+
 test('each reason for no count is said in its block, and the list stays', async () => {
   const few = textOf((await curve('qa-few', 'stocks')).html), old = textOf((await curve('qa-old', 'stocks')).html), under = textOf((await curve('qa-under', 'stocks')).html)
   assert.match(few, /1 company, in US dollars/)
@@ -804,8 +859,8 @@ test('each reason for no count is said in its block, and the list stays', async 
 })
 
 /** The chart of them: each bar with how many it is of and where it begins, and where the line of the bond stands. */
-const spread = (html) => {
-  const svg = /aria-label="Companies by dividend yield[^]*?<svg[^]*?<\/svg>/.exec(html)[0], bars = [...svg.matchAll(/<rect x="([\d.-]+)"[^>]*?class="Histogram\.bar"([^>]*?)data-count="(\d+)"/g)].map(([, x, quiet, count]) => ({ x: Number(x), quiet: quiet.includes('data-quiet'), count: Number(count) }))
+const spread = (html, label = 'Companies by dividend yield') => {
+  const svg = new RegExp(`aria-label="${label}[^]*?<svg[^]*?</svg>`).exec(html)[0], bars = [...svg.matchAll(/<rect x="([\d.-]+)"[^>]*?class="Histogram\.bar"([^>]*?)data-count="(\d+)"/g)].map(([, x, quiet, count]) => ({ x: Number(x), quiet: quiet.includes('data-quiet'), count: Number(count) }))
   return { bars, line: Number(/<line x1="([\d.-]+)"[^>]*class="Histogram\.marker"/.exec(svg)[1]) }
 }
 test('the coloured bars are those above the bond, whose line is on the axis wherever it falls', async () => {
@@ -829,7 +884,7 @@ test('the list of those above has a bar for each dividend yield, and its foot sa
 
 test('without an answer the companies wait where they did, and one that fails is of their blocks alone', async () => {
   const known = waiting((await curve('qa-land', 'stocks')).html).length
-  for (const slug of ['qa-older', 'qa-unplaced', 'qa-coast']) assert.equal(waiting((await curve(slug, 'stocks')).html).length, known + 2, slug)
+  for (const slug of ['qa-older', 'qa-unplaced', 'qa-coast']) assert.equal(waiting((await curve(slug, 'stocks')).html).length, known + 3, slug)
   const failed = textOf((await curve('qa-land', 'stocks', '', { above: FAILED })).html)
   assert.match(failed, /Companies above bonds didn.t load/)
   assert.match(failed, /Dividend yield didn.t load/)
@@ -849,7 +904,7 @@ test('the funds that hold the bonds have their years on one scale, the soonest r
   assert.deepEqual([longest.from, longest.width, longest.average].map((value) => Math.round(value * 10) / 10), [73.3, 24, 86.7])
   assert.match(longest.row, /Average years 26\.0 Aug 31, 2026 Yearly cost 0\.15% Size \$5\.25B/)
   assert.match(html, /aria-label="26\.0 years on average, the middle 80% from 22\.0 to 29\.2"/)
-  assert.match(html, /<a href="\/stocks\/QHXLG"/)
+  assert.match(html, /<a href="\/funds\/QHXLG"/)
   const plain = bars.slice(0, bars.findIndex(({ row }) => row.includes('Inflation-Linked'))).map(({ average }) => average)
   assert.deepEqual(plain, [...plain].sort((a, b) => a - b))
   assert.match(text, /At least 80% of each fund is in these bonds\. Size is the net assets of every share class, on each fund’s date: Aug 31, 2026 to Sep 30, 2026\. Where it says Yahoo, size is Yahoo’s figure, as of Dec 23, 2026\. A fee waiver can end\./)
@@ -873,6 +928,11 @@ test('the note, the key and the lines of the year are of the funds that came', a
   const all = await drawn(() => {}), most = await drawn((body) => { body.peers = Array.from({ length: 60 }, (_, at) => ({ ...body.peers[0], instrument: { ...body.peers[0].instrument, id: `QX${at}` } })) })
   assert.match(textOf(most), /At most the 60 largest are listed\./)
   assert.doesNotMatch(textOf(all), /At most the/)
+  // Said once, and in no row.
+  const across = await drawn((body) => { for (const peer of body.peers) if (peer.change) peer.change.acrossRateSources = true })
+  assert.equal(textOf(across).split('Changes over 1 year have exchange rates from two sources.').length, 2)
+  assert.equal(textOf(across).split('two sources').length, 2)
+  assert.doesNotMatch(textOf(all), /two sources/)
   // No bar, and so nothing to say of one, and no scale over it.
   const without = await drawn((body) => { for (const peer of body.peers) { delete peer.yearsFrom; delete peer.yearsTo; delete peer.years; peer.noYears = 'few_dated' } })
   assert.match(all, /aria-label="Years until repaid"/)

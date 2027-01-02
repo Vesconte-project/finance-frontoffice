@@ -1,4 +1,4 @@
-import { expect, test } from '@playwright/test'
+import { expect, test } from './fixtures/test'
 import { companyAt } from './fixtures/outside-hosts'
 
 const PAGES = ['/', '/product', '/pricing', '/faq', '/markets', '/companies', '/picks/weekly', '/calendar', '/stocks/QAM', '/legal/privacy', '/sign-up'] as const

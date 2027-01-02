@@ -2,7 +2,8 @@
 
 import Link from 'next/link'
 import { useEffect, useRef, useState, type CSSProperties, type KeyboardEvent, type PointerEvent } from 'react'
-import { stockResearchHref, stockResearchPrimaryItems } from '@/components/stocks/stock-nav-config'
+import { companyHref } from '@/lib/instruments/href'
+import { companyTabs } from '@/lib/instruments/kinds'
 import { buttonClass } from '@/components/ui/Button'
 import Themed from '../Themed'
 import styles from './Ring.module.css'
@@ -12,7 +13,7 @@ const LAST = SHARES.length - 1
 const MOST = Math.max(...SHARES.map(({ net }) => net))
 
 /** The page of the site that has this: the company's financials. */
-const PAGE = '/stocks/AAPL/financials'
+const PAGE = companyHref('AAPL', 'financials')
 
 /** Rounded as a whole number first: 8,235 million is $8.24B, as on the company's page. */
 const money = (millions: number) => (millions >= 10000 && millions < 100000 ? `$${(Math.round(millions / 100) / 10).toFixed(1)}B` : `$${(Math.round(millions / 10) / 100).toFixed(2)}B`)
@@ -105,7 +106,7 @@ const EARLY = 8
  * Apple's head office is a ring, and the ring is a year of its sales: what each cost took lies in the dark, what was kept
  * is in the light. From there a line goes to the company's own page, where any other year divides the building again.
  */
-export default function Ring({ id }: { id: string }) {
+export default function Ring({ id, assistant }: { id: string; assistant: boolean }) {
   const [chosen, setChosen] = useState(LAST)
   /** The year a mouse rests on: it is only looked at, and the chosen one comes back when the mouse goes. */
   const [passed, setPassed] = useState<number>()
@@ -166,8 +167,8 @@ export default function Ring({ id }: { id: string }) {
           </div>
           <div className={styles.company}><i aria-hidden="true" /><h3>Apple Inc.</h3><span>AAPL</span></div>
           <nav className={styles.tabs} aria-label="Apple’s pages">
-            {stockResearchPrimaryItems.map((tab) => {
-              const href = stockResearchHref('AAPL', tab)
+            {companyTabs(assistant).map((tab) => {
+              const href = companyHref('AAPL', tab.key)
               return <Link key={tab.key} href={href} prefetch={false} data-open={href === PAGE || undefined}>{tab.label}</Link>
             })}
           </nav>

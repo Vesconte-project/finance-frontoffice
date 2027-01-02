@@ -1,4 +1,4 @@
-import { expect, test } from '@playwright/test'
+import { expect, test } from './fixtures/test'
 
 /**
  * Every state in the gallery drawn in a 260 px column, as in a narrow side card or a chart's

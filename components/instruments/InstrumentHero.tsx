@@ -14,8 +14,9 @@ import { LowerPane, MainPane, readLines, useStudyReading, written } from '@/comp
 import ResearchChapter, { ChapterCard, LeadStat } from '@/components/stocks/research/ResearchChapter'
 import { formatInstrumentChange, formatInstrumentDate, formatInstrumentValue } from '@/lib/instruments/format'
 import { headlineOf } from '@/lib/instruments/headline'
+import { OTHER_RATE } from '@/lib/instruments/rate-sources'
 import { RECOUNTED, recountedNote } from '@/lib/instruments/recounted'
-import { evened, gapsOf, heldFrom, heldStops, recountsOf, stopsOf, timed, timeOf, type SeriesStop } from '@/lib/instruments/series'
+import { evened, gapsOf, heldFrom, heldStops, manyTimes, rateBreaksIn, recountsOf, stopsOf, timed, timeOf, type SeriesStop } from '@/lib/instruments/series'
 import type { StudyMeasure, StudyView } from '@/lib/instruments/study'
 import type { InstrumentChange } from '@/lib/instruments/view'
 import styles from './InstrumentHero.module.css'
@@ -36,6 +37,12 @@ export type InstrumentHeroProps = {
   counted?: ReactNode
   /** Under the change: whose line it is, and what has to be known of it. Each in a `span`. */
   about?: ReactNode
+  /** The change, what it counts and `about` are one line where the chapter is wide, so that how much there is to say moves nothing. */
+  inLine?: boolean
+  /** The figure over the chart, and after it the words under it (`UnderRoom`), as they are known before its line is here, unseen: with them and the chart at its full height the three keep one height, and what has more to say takes it from the chart. */
+  leadRoom?: ReactNode
+  /** The quiet line at the foot, across from the ranges: who published it, where the tab does not say it for all. */
+  note?: ReactNode
   /** Stands beside the chart when it has no reading: the place of those to come. */
   readings?: ReactNode
   /** Stands under the chart's own readings, in the same card: figures without a history to draw. */
@@ -46,8 +53,6 @@ export type InstrumentHeroProps = {
   instead?: ReactNode
   /** The figure over the chart is of the first line alone, and the lines are named under it. */
   firstLeads?: boolean
-  /** Of the view that is shown, until the reader chooses another range that it has. */
-  defaultRange?: string
   onRange?: (key: string) => void
 }
 
@@ -59,11 +64,12 @@ export type InstrumentHeroProps = {
  * Nothing is written on the chart: a day is read by hovering, tapping, or with the arrow keys,
  * in both panes at once.
  *
- * Usage: `<InstrumentHero label="Price" view={view} context="US$ a barrel" defaultRange="5Y" />`
+ * Usage: `<InstrumentHero label="Price" view={view} context="US$ a barrel" />`
  */
-export default function InstrumentHero({ id = 'study', label, view, level, over, context, counted, about, readings, more, actions, instead, firstLeads = false, defaultRange, onRange }: InstrumentHeroProps) {
+export default function InstrumentHero({ id = 'study', label, view, level, over, context, counted, about, inLine, leadRoom, note, readings, more, actions, instead, firstLeads = false, onRange }: InstrumentHeroProps) {
   const [rangeKey, setRangeKey] = useState('')
-  const range = view.ranges.find((item) => item.key === rangeKey) ?? view.ranges.find((item) => item.key === defaultRange) ?? view.ranges[view.ranges.length - 1]
+  // The longest, until the reader chooses another: a short one is never read before the whole history (FV-155).
+  const range = view.ranges.find((item) => item.key === rangeKey) ?? view.ranges[view.ranges.length - 1]
   /** What happened: of the whole subject, or what the range has of its own. */
   const happened = useMemo(() => range.marks ?? { label: 'Events', marks: view.marks ?? [] }, [range, view])
   const [chosen, setChosen] = useState(view.measures[0]?.key ?? '')
@@ -78,29 +84,29 @@ export default function InstrumentHero({ id = 'study', label, view, level, over,
 
   const drawn = useMemo(() => {
     const series = view.series.map((item) => range.series?.find((own) => own.key === item.key) ?? item)
-    const from = timeOf(range.from), lines = series.map((item) => (item.draw === 'steps' ? heldFrom(timed(item.points, -Infinity), range.from, gapsOf(view.gaps ?? [], item.key), recountsOf(item)) : evened(timed(item.points, from), recountsOf(item), happened.marks.map(({ date }) => timeOf(date)))))
+    const from = timeOf(range.from), lines = series.map((item) => (item.draw === 'steps' ? heldFrom(timed(item.points, -Infinity), range.from, gapsOf(view.gaps ?? [], item.key), recountsOf(item)) : evened(timed(item.points, from), recountsOf(item), [...happened.marks, ...rateBreaksIn(item)].map(({ date }) => timeOf(date)))))
     const gaps = gapsOf(view.gaps ?? [], series[0].key), own = recountsOf(series[0], lines[0]), stops = series[0].draw === 'steps' ? heldStops(lines[0], gaps, own) : stopsOf([lines[0]], gaps, from, own), to = stops[stops.length - 1].time
-    return { from, to, lines, stops, recounts: series.map((item, line) => recountsOf(item, lines[line]).filter(({ time }) => time <= to)) }
+    return { from, to, lines, stops, recounts: series.map((item, line) => recountsOf(item, lines[line]).filter(({ time }) => time <= to)), rates: [...new Set(series.flatMap((item, line) => rateBreaksIn(item, lines[line]).filter(({ time }) => time <= to).map(({ date }) => date)))].sort() }
   }, [view, range, happened])
-  const { from, to, lines, stops, recounts } = drawn, last = stops.length - 1, rest = stops.findLastIndex((at) => !at.gap)
+  const { from, to, lines, stops, recounts, rates } = drawn, last = stops.length - 1, rest = stops.findLastIndex((at) => !at.gap)
   const marks = useMemo(() => happened.marks.map((item) => ({ ...item, time: timeOf(item.date) })).filter((item) => item.time >= from && item.time <= to), [happened, from, to])
   const { root, stop, mark, reading, clear, read, onKeyDown } = useStudyReading(stops, from, to, marks)
-  const spoken = (at: SeriesStop) => `${formatInstrumentDate(at.date)}: ${at.gap ? at.gap.reason : readLines({ view, lines, recounts }, at).map((row) => `${view.series.length > 1 ? `${row.label} ` : ''}${written(row.value, view.unit)}${row.anew ? `, ${RECOUNTED}` : ''}`).join(', ')}`
+  const spoken = (at: SeriesStop) => `${formatInstrumentDate(at.date)}: ${at.gap ? at.gap.reason : readLines({ view, lines, recounts }, at).map((row) => `${view.series.length > 1 ? `${row.label} ` : ''}${written(row.value, view.unit)}${row.anew ? `, ${RECOUNTED}` : ''}${row.turned ? `, ${OTHER_RATE}` : ''}`).join(', ')}`
 
   // A range that goes over a new way of counting has no change: its value stands then, never that of a shorter one.
   const led = level || over, counts = range.context ?? context, change = range.changes[0] ?? null, head = headlineOf({ headline: led || !change ? 'level' : 'return', series: firstLeads ? view.series.slice(0, 1) : view.series, range, unit: view.unit })
   const panes = { from, to, reading, measure, onRead: read, onLeave: clear }
   const lead = view.series.length > 1 && !firstLeads
-    ? <div className={styles.lines}><ChartHeadline view={head} named /></div>
+    ? <div className={styles.lines}><ChartHeadline view={head} named />{about ? <span className={styles.about}>{about}</span> : null}</div>
     : led && head ? <LeadStat value={head.rows[0].level} context={<>{[over, head.date && formatInstrumentDate(head.date)].filter(Boolean).join(', ')}{change ? <span className={styles.moved} aria-live="polite">{moved(level, change)}</span> : null}{counts ? <span className={styles.moved}>{counts}</span> : null}{about ? <span className={styles.about}>{about}</span> : null}</>} />
-    : !change ? head && <LeadStat value={head.rows[0].level} context={<>{[head.date && formatInstrumentDate(head.date), counts].filter(Boolean).join(', ')}{about ? <span className={styles.about}>{about}</span> : null}</>} />
-    : <LeadStat value={head?.rows[0]?.level ?? formatInstrumentChange(change)} context={<>{[change.period, counts].filter(Boolean).join(', ')}{about ? <span className={styles.about}>{about}</span> : null}</>} />
+    : !change ? head && <MovedLead inLine={inLine} value={head.rows[0].level} says={[head.date && formatInstrumentDate(head.date), counts]} about={about} />
+    : <MovedLead inLine={inLine} value={head?.rows[0]?.level ?? formatInstrumentChange(change)} says={[change.period, counts]} about={about} />
   const chart = (
     <div ref={root} className={styles.root} data-instrument-hero="">
       {firstLeads && view.series.length > 1 ? <ChartLegend items={view.series.map(({ key, label: of }, line) => ({ key, label: of, look: LOOKS[line] }))} /> : null}
       <div className={styles.main} data-alone={!measure || undefined} role="slider" tabIndex={0} aria-label={label} aria-valuemin={0} aria-valuemax={last} aria-valuenow={stop ?? rest} aria-valuetext={`${spoken(reading ?? stops[rest])}${mark ? `. ${mark.label}` : ''}`} onKeyDown={onKeyDown} onBlur={clear} data-swipe-ignore="">
         <ChartContainer className={styles.canvas} loadingText="">
-          {({ width, height }) => <MainPane width={width} height={height} view={view} happened={happened.marks.length > 0} lines={lines} marks={marks} mark={mark} log={range.log === true || (!led && change !== null && (head?.rows[0]?.level ?? null) !== null)} dated={!measure} {...panes} />}
+          {({ width, height }) => <MainPane width={width} height={height} view={view} happened={happened.marks.length > 0} lines={lines} marks={marks} mark={mark} log={range.log === true || (!led && change?.unit !== 'points' && manyTimes(lines))} dated={!measure} {...panes} />}
         </ChartContainer>
       </div>
       {measure ? (
@@ -116,9 +122,10 @@ export default function InstrumentHero({ id = 'study', label, view, level, over,
       <RecountNotes lines={[
         ...view.series.map(({ key, label: of }, line) => ({ key, of: view.series.length > 1 ? of : undefined, from: recounts[line].map(({ date }) => date) })),
         ...(measure ? [{ key: measure.key, of: measure.label, from: recountsOf(measure).filter(({ time }) => time > from && time <= to).map(({ date }) => date) }] : []),
-      ]} />
+      ]} rates={rates} />
       <div className={styles.foot}>
         <p className={styles.next}>
+          {note ? <span>{note}</span> : null}
           {marks.length ? <span><i aria-hidden="true" />{happened.label}</span> : range.marks ? <span>{range.marks.label}</span> : null}
           {view.next ? <span className={view.next.unknown && styles.unknown} aria-hidden={view.next.unknown}>Next: {view.next.label}, <strong>{formatInstrumentDate(view.next.date).replace(/, \d+$/, '')}</strong></span> : null}
         </p>
@@ -127,12 +134,14 @@ export default function InstrumentHero({ id = 'study', label, view, level, over,
     </div>
   )
 
+  const whole = <div className={styles.whole} data-fits={leadRoom ? '' : undefined}>{leadRoom ? <div className={styles.leadRoom} aria-hidden="true">{leadRoom}</div> : null}{lead}{chart}</div>
+
   return (
     <ResearchChapter
       id={id}
       label={label}
       actions={actions}
-      lead={instead ? null : lead}
+      lead={instead || leadRoom ? null : lead}
       aside={view.measures.length ? (
         <ChapterCard title="Key readings" meta={counted}>
           <ul className={styles.readings} aria-label="Key readings">
@@ -153,10 +162,18 @@ export default function InstrumentHero({ id = 'study', label, view, level, over,
         </ChapterCard>
       ) : readings}
     >
-      {instead ? <InPlaceOf place={<div className={styles.whole}>{lead}{chart}</div>}>{instead}</InPlaceOf> : chart}
+      {instead ? <InPlaceOf place={whole}>{instead}</InPlaceOf> : leadRoom ? whole : chart}
     </ResearchChapter>
   )
 }
+
+/** The words under the chart, unseen, for the place of those that are on their way. Usage: after the figure, in `leadRoom` and in the place of the whole chapter. */
+export const UnderRoom = ({ words }: { words: string }) => <p className={styles.underRoom} data-room={words} />
+
+/** The figure over the chart of a subject that is read by its change, with its period, what it counts and `about`. By itself, for the place of one that is on its way. */
+export const MovedLead = ({ inLine, value, says, about }: Pick<InstrumentHeroProps, 'inLine' | 'about'> & { value: string | null; says: readonly (string | null | undefined)[] }) => (
+  <LeadStat inLine={inLine} value={value} context={<>{says.filter(Boolean).join(', ')}{about ? <span className={styles.about} data-in-line={inLine || undefined}>{about}</span> : null}</>} />
+)
 
 /** How the first three lines are drawn. */
 const LOOKS = ['measure', 'ink', 'quiet'] as const

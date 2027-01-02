@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict'
-import { readFileSync } from 'node:fs'
+import { existsSync, readFileSync } from 'node:fs'
 import test from 'node:test'
 import {
   convertedAmountOf,
@@ -156,20 +156,20 @@ test('links carry the display currency in the URL, the only place it lives', () 
 test('the tabs read their amounts in the display currency; indicators and signals stay as reported', () => {
   // Founder, 2026-11-05: the header choice changes the ticker's amounts on every tab.
   for (const [file, reads] of [
-    ['app/(app)/stocks/[ticker]/fundamentals/page.tsx', [/getStockResearchData\(ticker, displayCurrency\)/, /displayCurrency \}\)/]],
-    ['app/(app)/stocks/[ticker]/financials/page.tsx', [/getStockResearchIdentity\(ticker, displayCurrency\)/, /displayCurrency \}\)/]],
-    ['app/(app)/stocks/[ticker]/ownership/page.tsx', [/getStockResearchData\(ticker, displayCurrency\)/, /getClosesIn\(ticker, BACKEND_HISTORY_PERIOD_DAYS_MAX, data\.displayCurrency\)/]],
-    ['app/(app)/stocks/[ticker]/events/page.tsx', [/getStockResearchIdentity\(ticker, displayCurrency\)/, /getClosesIn\(/]],
-    ['app/(app)/stocks/[ticker]/valuation/page.tsx', [/getStockResearchData\(ticker, displayCurrency\)/]],
+    ['components/instruments/pages/company-fundamentals.tsx', [/getStockResearchData\(ticker, displayCurrency\)/, /displayCurrency \}\)/]],
+    ['components/instruments/pages/company-financials.tsx', [/getStockResearchIdentity\(ticker, displayCurrency\)/, /displayCurrency \}\)/]],
+    ['components/instruments/pages/company-ownership.tsx', [/getStockResearchData\(ticker, displayCurrency\)/, /getClosesIn\(ticker, BACKEND_HISTORY_PERIOD_DAYS_MAX, data\.displayCurrency\)/]],
+    ['components/instruments/pages/company-events.tsx', [/getStockResearchIdentity\(ticker, displayCurrency\)/, /getClosesIn\(/]],
+    ['components/instruments/pages/company-valuation.tsx', [/getStockResearchData\(ticker, displayCurrency\)/]],
   ] as const) {
     const source = readFileSync(file, 'utf8')
     for (const read of reads) assert.match(source, read, file)
   }
   // Earnings figures carry no currency: they are in that of the revenue the company reports, never the listing's.
   assert.match(readFileSync('components/stocks/StockEventsResearch.tsx', 'utf8'), /EarningsAgainstEstimate rows=\{history\} currency=\{data\.revenueCurrency\}/)
-  // Signals and the bars that feed the technical readings are read as reported.
-  assert.doesNotMatch(readFileSync('app/(app)/stocks/[ticker]/signals/page.tsx', 'utf8'), /display-currency|displayCurrency/)
-  const overview = readFileSync('app/(app)/stocks/[ticker]/page.tsx', 'utf8')
+  // Signals have no page. One that comes back reads them as reported, and is checked here.
+  assert.equal(existsSync('app/(app)/stocks/[ticker]/signals'), false)
+  const overview = readFileSync('components/instruments/pages/company-overview.tsx', 'utf8')
   // The bars that feed the technical readings are read as reported.
   assert.match(overview, /getOhlcData\(context\.ticker, periodDays, expectsPrices, requestCurrency\)/)
 })

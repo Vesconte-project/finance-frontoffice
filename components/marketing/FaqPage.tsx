@@ -1,10 +1,10 @@
 import { ArrowUpRight } from 'lucide-react'
 import FaqAccordion from '@/components/marketing/FaqAccordion'
-import { FAQ_GROUPS } from '@/lib/faq-content'
+import type { FaqGroup } from '@/lib/faq-content'
 import { CONTACT_EMAIL } from '@/components/marketing/site-config'
 import { SiteHeader, sharedHeaderSpacerClass } from '@/components/marketing/site-chrome'
 
-export default function FaqPage() {
+export default function FaqPage({ groups }: { groups: readonly FaqGroup[] }) {
   const contactHref = `mailto:${CONTACT_EMAIL}?subject=${encodeURIComponent('Question about Vesconte')}`
 
   return (
@@ -36,7 +36,7 @@ export default function FaqPage() {
             </h1>
           </div>
 
-          <FaqAccordion groups={FAQ_GROUPS} />
+          <FaqAccordion groups={groups} />
         </div>
       </section>
 

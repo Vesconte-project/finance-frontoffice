@@ -73,7 +73,7 @@ export default function PriceAssumesChapter({ticker,inputs,lastSession=false}:{t
       <p className={styles.cardNote}>Your horizon and required return apply to every cell.</p>
     </ChapterCard>:ready?<ChapterCard title="Value per share"><p className={styles.cardNote}>Choose the assumptions to fill the sensitivity grid.</p></ChapterCard>:<BeingBuilt label="Value per share">A grid of the value per share for your assumptions is being added.</BeingBuilt>}
   >
-    {displayedInputs?<p className={styles.chartNote}>Trailing earnings per share: {money(displayedInputs.eps)} · Yahoo Finance · Captured {formatFullDay(displayedInputs.observedAt.slice(0,10))??displayedInputs.observedAt.slice(0,10)}</p>:null}
+    {displayedInputs?<p className={styles.chartNote}>Trailing earnings per share: {money(displayedInputs.eps)} · {displayedInputs.sourceName} · Captured {formatFullDay(displayedInputs.observedAt.slice(0,10))??displayedInputs.observedAt.slice(0,10)}</p>:null}
     <div className={styles.assumptions} data-assumptions="">{FIELDS.map(f=><div className={styles.step} key={f.key}>
       <label className={styles.stepLabel} htmlFor={`scenario-${f.key}`}>{f.label}</label>
       {ready?<div className={styles.stepper} role="group" aria-label={f.label}>

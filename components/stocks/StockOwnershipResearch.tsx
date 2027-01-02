@@ -1,5 +1,6 @@
 import ResearchViewShell, { ResearchAdPlacement } from '@/components/stocks/ResearchViewShell'
 import { PriceHistoryChapter, PricePaysForChapter } from '@/components/stocks/ownership/PriceStoryChapters'
+import InsidersChapter from '@/components/stocks/ownership/InsidersChapter'
 import BeingBuilt, { BeingBuiltBadge } from '@/components/stocks/research/BeingBuilt'
 import ResearchChapter, { ChapterCard, LeadStat } from '@/components/stocks/research/ResearchChapter'
 import type { CapitalHistory, ShareCounts } from '@/lib/capital-statements'
@@ -9,6 +10,7 @@ import type { PricePeriod } from '@/lib/capital-reading'
 import { formatCompactMoney } from '@/lib/currency'
 import { currentResearchSnapshot } from '@/lib/research-evidence'
 import { parseOwnershipSnapshot } from '@/lib/ownership-snapshot'
+import type { InsiderTrades } from '@/lib/insider-trades'
 import { marketCapCurrency, tickerMarketCap } from '@/lib/ticker-page-stats'
 import type { StockResearchData } from '@/lib/stock-research'
 import styles from './StockOwnershipResearch.module.css'
@@ -102,9 +104,11 @@ type OwnershipProps = {
   priceByQuarter: PricePeriod[]
   /** Shares bought back by year and whether counts are on today's basis (spec 3.7). */
   shareCounts?: ShareCounts | null
+  /** What insiders bought and sold; a fund has none. */
+  insiderTrades?: InsiderTrades
 }
 
-function EquityOwnership({ data, annual, sharesToday, sharesTodayAsOf, priceCurrency, priceByYear, priceByQuarter, shareCounts = null }: OwnershipProps) {
+function EquityOwnership({ data, annual, sharesToday, sharesTodayAsOf, priceCurrency, priceByYear, priceByQuarter, shareCounts = null, insiderTrades = { state: 'being_built' } }: OwnershipProps) {
   const snapshot = currentResearchSnapshot(data)
   const ownership = parseOwnershipSnapshot(data.summary.ownershipSnapshot, data.ticker)
   const percent = new Intl.NumberFormat('en-US', { style: 'percent', maximumFractionDigits: 1 })
@@ -127,19 +131,12 @@ function EquityOwnership({ data, annual, sharesToday, sharesTodayAsOf, priceCurr
                 <dd>{ownership.insidersFraction === null ? <BeingBuiltBadge /> : percent.format(ownership.insidersFraction)}</dd>
               </div>
             </dl>
-            <p className={styles.note}>Yahoo Finance · Captured {formatDay(ownership.observedAt)}</p>
+            <p className={styles.note}>{ownership.sourceName} · Captured {formatDay(ownership.observedAt)}</p>
           </div>
         ) : <BeingBuilt size="chart">How the shares split between funds, pensions, insiders and individual investors is being added.</BeingBuilt>}
       </ResearchChapter>
 
-      <ResearchChapter
-        id="insiders"
-        label="Insiders, last 90 days"
-        band
-        aside={<BeingBuilt label="Each trade">Who traded, how much, and whether the sale was planned are being added.</BeingBuilt>}
-      >
-        <BeingBuilt size="chart">What insiders sold and bought, marked on the share price, is being added.</BeingBuilt>
-      </ResearchChapter>
+      <InsidersChapter ticker={data.ticker} trades={insiderTrades} />
 
       <BuybacksChapter
         annual={annual}
@@ -163,32 +160,12 @@ function EquityOwnership({ data, annual, sharesToday, sharesTodayAsOf, priceCurr
   )
 }
 
-function FundStructure() {
-  return (
-    <>
-      <ResearchChapter
-        id="fund-structure"
-        label="Fund structure"
-        aside={<BeingBuilt label="Fund context">Issuer, assets under management and holder concentration are being added.</BeingBuilt>}
-      >
-        <BeingBuilt size="chart">The issuer, the assets the fund holds and how its units are created and redeemed are being added.</BeingBuilt>
-        <p className={styles.note}>Funds are read with fund figures; company measures such as insider ownership, corporate debt and dilution are not applied to them.</p>
-      </ResearchChapter>
-
-      <ResearchChapter id="fund-units" label="Units over time" band>
-        <BeingBuilt size="chart">How the fund’s units changed through creations and redemptions is being added.</BeingBuilt>
-      </ResearchChapter>
-    </>
-  )
-}
-
 export default function StockOwnershipResearch(props: OwnershipProps) {
-  const isFund = props.data.kind === 'fund'
 
   return (
-    <ResearchViewShell data={props.data} title={isFund ? 'Fund Structure' : 'Ownership & Capital'} showHeader={false}>
+    <ResearchViewShell data={props.data} title="Ownership & Capital" showHeader={false}>
       <div className={styles.page}>
-        {isFund ? <FundStructure /> : <EquityOwnership {...props} />}
+        <EquityOwnership {...props} />
         <ResearchAdPlacement />
       </div>
     </ResearchViewShell>

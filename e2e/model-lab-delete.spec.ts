@@ -1,6 +1,6 @@
 import { mkdirSync } from 'node:fs'
 import { join } from 'node:path'
-import { expect, test, type Locator, type Page } from '@playwright/test'
+import { expect, test, type Locator, type Page } from './fixtures/test'
 import { fixtureId } from '../lib/model-lab/fixtures/random'
 import { defaultValues } from '../lib/model-lab/params'
 import { streamed } from './fixtures/streaming'
@@ -477,7 +477,7 @@ test('no page waits for what can be deleted: the action comes when its answer do
   await preview(page, 'world=delete-slow;remove=slow')
   for (const [path, first, late] of [
     [`/lab/theses/${CHEAP}`, page.getByRole('link', { name: 'Test again' }).first(), page.locator('[data-delete-open="thesis"]')],
-    [`/lab/runs/${RUN}`, page.locator('[data-run-report]'), page.locator('[data-delete-open="run"]')],
+    [`/lab/runs/${RUN}`, page.locator('[data-run-report]').filter({ visible: true }), page.locator('[data-delete-open="run"]').filter({ visible: true })],
     ['/lab', page.locator('[data-thesis-row]').first(), rows(page)],
   ] as const) {
     await page.goto(path, { waitUntil: 'commit' })

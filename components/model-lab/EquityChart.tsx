@@ -1,6 +1,6 @@
 'use client'
 
-import { useEffect, useId, useRef, useState, type KeyboardEvent } from 'react'
+import { useEffect, useId, useRef, useState, type CSSProperties, type KeyboardEvent } from 'react'
 import { formatFullDay, formatMonthYearTick } from '@/lib/format-date'
 
 export type ChartItem = Readonly<{
@@ -53,7 +53,8 @@ function gridValues(lo: number, hi: number): number[] {
  * Lines drawn on one scale from a start of 1 (0%): the end of each line carries its
  * value, so the reading needs no hover. A crosshair reads every line on any day, by
  * pointer, touch or the arrow keys. The drawing is sized to its box, so its labels
- * keep their size on a phone.
+ * keep their size on a phone. How tall the box is follows its width in the style
+ * sheet, so that it is right before the page's script has measured anything.
  */
 export default function EquityChart({ dates, items, label, height: fullHeight = 260 }: Props) {
   const [hover, setHover] = useState<number | null>(null)
@@ -124,7 +125,7 @@ export default function EquityChart({ dates, items, label, height: fullHeight = 
   const tipOnLeft = hover !== null && left > width / 2
 
   return (
-    <div className="space-y-2">
+    <div className="@container space-y-2">
       <ul className="flex flex-wrap gap-x-5 gap-y-1 text-caption text-content-secondary" aria-label="Lines">
         {items.map((item) => (
           <li key={item.name} className="inline-flex items-center gap-2">
@@ -143,7 +144,9 @@ export default function EquityChart({ dates, items, label, height: fullHeight = 
       </ul>
       <div
         ref={ref}
-        className="relative touch-pan-y rounded-sm focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--accent)]"
+        // The width is measured in whole pixels: 479.5 is 480 there. Paper has another width and the drawing stays as it is: there the box has its height.
+        className="relative mb-0 h-(--chart-height) touch-pan-y rounded-sm @max-[479.5px]:h-(--chart-phone-height) print:h-(--chart-drawn-height) focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--accent)]"
+        style={{ '--chart-height': `${fullHeight}px`, '--chart-phone-height': `${Math.min(fullHeight, PHONE_HEIGHT)}px`, '--chart-drawn-height': `${height}px` } as CSSProperties}
         tabIndex={0}
         role="group"
         aria-label={`${label}. Arrow keys read each day.`}
@@ -154,7 +157,7 @@ export default function EquityChart({ dates, items, label, height: fullHeight = 
         onFocus={() => setHover((h) => h ?? n - 1)}
         onBlur={() => setHover(null)}
       >
-        <svg viewBox={`0 0 ${width} ${height}`} width={width} height={height} role="img" aria-label={label} aria-describedby={descId} className="block max-w-full">
+        <svg viewBox={`0 0 ${width} ${height}`} width={width} height={height} role="img" aria-label={label} aria-describedby={descId} className="block h-full max-w-full">
           {grid.map((v) => (
             <g key={v}>
               <line x1={L} x2={width - R} y1={y(v)} y2={y(v)} stroke={Math.abs(v - 1) < 1e-9 ? 'var(--line-strong)' : 'var(--line-soft, var(--line))'} />

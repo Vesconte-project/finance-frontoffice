@@ -37,8 +37,6 @@ function site(access, summary) {
     '@/lib/canonical-research': { getTickerFinancialStatements: async () => ({ available: false }) },
     '@/lib/display-currency-server': { resolveDisplayCurrency: nothing },
     '@/lib/backend': { BackendDataError: class extends Error {} },
-    '@/components/instruments/InstrumentRoute': { findInstrument: nothing, InstrumentTab: () => null, fundMetadata: () => ({}) },
-    '@/components/instruments/pages/fund': { default: [] },
     '@/components/stocks/SuspendedStockHistory': { default: () => null },
     '@/components/charts/ChartContainer': { default: ({ children }) => children({ width: 900, height: 320 }) },
     '@/components/charts/TemporalLineChart': { default: () => null },
@@ -66,7 +64,7 @@ function site(access, summary) {
       console: { info() {}, warn() {}, error() {}, log() {} }, process: { env: { NODE_ENV: 'production' } } }, { filename: file })
     return exports
   }
-  return { asked, load, page: load('app/(app)/stocks/[ticker]/page.tsx') }
+  return { asked, load, page: load('components/instruments/pages/company-overview.tsx') }
 }
 
 const summaryOf = (ticker) => ({ ...tickerSummaryFixture(ticker), scorecard: SCORE })
@@ -74,7 +72,7 @@ const summaryOf = (ticker) => ({ ...tickerSummaryFixture(ticker), scorecard: SCO
 /** What the page sends the browser for its Overview, and how that is drawn before anything loads. */
 async function overview(access, ticker = 'QAS') {
   const { page, asked } = site(access, summaryOf(ticker))
-  const tree = await page.default({ params: Promise.resolve({ ticker }), searchParams: Promise.resolve({}) })
+  const tree = await page.default({ ticker, searchParams: Promise.resolve({}) })
   const sent = React.Children.toArray(tree.props.children).find(({ props }) => 'scorecard' in props)
   return { asked, sent: sent.props, html: renderToStaticMarkup(React.createElement(sent.type, sent.props)) }
 }
@@ -113,20 +111,11 @@ test('the header knows of the score as long as the Overview shows it', async () 
   }
 })
 
-test('a fund has no figures and no score once open, and what it has today until then', async () => {
-  const open = await overview(answers('open'), 'QAFUND')
-  assert.equal(open.sent.isFund, true)
-  assert.doesNotMatch(open.html, OLD)
-  assert.doesNotMatch(open.html, /data-company-figures/)
-  const closed = await overview(answers('closed'), 'QAFUND')
-  assert.match(closed.html, /Funds are not scored as companies/)
-})
-
 test('the switch is asked beside the summary, and an answer that takes too long is one that was not read', async (t) => {
   t.mock.timers.enable({ apis: ['setTimeout'] })
   const { page, asked } = site(() => new Promise(() => {}), summaryOf('QAS'))
   let tree = null
-  const done = page.default({ params: Promise.resolve({ ticker: 'QAS' }), searchParams: Promise.resolve({}) }).then((it) => { tree = it })
+  const done = page.default({ ticker: 'QAS', searchParams: Promise.resolve({}) }).then((it) => { tree = it })
   await new Promise((resolve) => setImmediate(resolve))
   assert.deepEqual(asked.toSorted(), ['/companies', 'summary'])
   assert.equal(tree, null)

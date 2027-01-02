@@ -1,4 +1,4 @@
-import { expect, test, type BrowserContext, type Page } from '@playwright/test'
+import { expect, test, type BrowserContext, type Page } from './fixtures/test'
 
 /**
  * How likely a survey holds each range of a bank's rate, and what banks said of their loans to companies
@@ -144,6 +144,19 @@ test('on the narrowest phone the largest chance is said in two lines, and every 
   await expect(chances(page).getByRole('listitem').filter({ hasText: '0.50% or less' })).toContainText('0% in September 2026')
 })
 
+test('a date chosen before the page answers is the one that is drawn', async ({ page }) => {
+  let answer = () => {}
+  const scripts = new Promise<void>((resolve) => { answer = resolve })
+  await page.route(/\/_next\/static\/chunks\/.*\.js/, async (route) => { await scripts; await route.continue() })
+  await page.setViewportSize({ width: 320, height: 800 })
+  await page.goto(`${ODDS}-many/path`, { waitUntil: 'commit' })
+  await dates(page).selectOption({ label: 'End of 2027' })
+  await expect(chances(page)).not.toContainText('at the end of 2027')
+  answer()
+  await expect(chances(page)).toContainText('at the end of 2027')
+  await expect(written(page)).toHaveText('End of 2027')
+})
+
 test('a phone can choose every date, however many there are', async ({ page }) => {
   await page.setViewportSize({ width: 320, height: 800 })
   await page.goto(`${ODDS}-many/path`)
@@ -183,6 +196,25 @@ test('which side of zero is harder stands over and under the line, and the range
   await page.keyboard.press('End')
   await expect(chart).toHaveAttribute('aria-valuetext', 'Q4 2026: Large and mid-size firms 1.7%, Small firms 5.1%')
   await expect(block).toContainText('Q4 2026: More banks tightened, every quarter since Q4 2025')
+})
+
+test('all of a stretch without a figure reads as one, also where the next figure is nearer', async ({ page }) => {
+  for (const width of [1440, 390, 360]) {
+    await page.setViewportSize({ width, height: 900 })
+    await page.goto(`${LENDING}-one/refinancing`)
+    const chart = door(page).getByRole('slider'), blank = door(page).locator('[data-series-gap]')
+    await chart.scrollIntoViewIfNeeded()
+    await expect(blank).toHaveCount(1)
+    const plot = (await door(page).locator('[data-series-chart] [data-chart-variant] svg > rect').last().boundingBox())!
+    // From the first quarter drawn to the last one.
+    const [first, last] = ['2025-01-01', '2026-10-01'].map((day) => Date.parse(day)), over = (day: string) => page.mouse.move(plot.x + plot.width * (Date.parse(day) - first) / (last - first), plot.y + plot.height / 2)
+    for (const day of ['2026-01-05', '2026-02-20', '2026-03-28']) {
+      await over(day)
+      await expect(chart, `${width} wide, ${day}`).toHaveAttribute('aria-valuetext', 'Q1 2026: Not published')
+    }
+    await over('2026-04-06')
+    await expect(chart).toHaveAttribute('aria-valuetext', /^Q2 2026: /)
+  }
 })
 
 test('each way of having no lending figures leaves the place as it was', async ({ page }) => {

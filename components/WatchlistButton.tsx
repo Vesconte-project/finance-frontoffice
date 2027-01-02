@@ -123,6 +123,7 @@ export default function WatchlistButton({
         aria-label={label}
         title={label}
         aria-pressed={unavailable ? undefined : inWatchlist}
+        data-in-person={inWatchlist ? '' : undefined}
         aria-busy={pending}
         aria-haspopup={signedIn ? undefined : 'dialog'}
         aria-expanded={signedIn ? undefined : recoveryOpen}

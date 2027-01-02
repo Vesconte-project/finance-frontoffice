@@ -1,4 +1,4 @@
-import { expect, test, type Page } from '@playwright/test'
+import { expect, test, type Page } from './fixtures/test'
 
 test.use({ hasTouch: true })
 
@@ -69,17 +69,13 @@ for (const theme of ['light', 'dark'] as const) {
         await node.click()
         await expect(node).toHaveAttribute('aria-pressed', 'true')
         const history = `[data-flow-history="${id}"] [data-chart-variant]:visible`
-        // Selection can commit before the inherited SVG paint has settled.
-        // Re-read both bars; keep the same colour, alpha and contrast requirements.
-        await expect(async () => {
-          const highlighted = await paint(page, `${history} rect[data-highlighted="true"]`)
-          sameColour(highlighted, expected)
-          expect(highlighted[3]).toBe(255)
-          const earlier = await paint(page, `${history} rect:not([data-highlighted]):first-of-type`)
-          sameColour(earlier, expected)
-          expect(earlier[3]).toBeLessThan(highlighted[3])
-          expect(contrast(earlier, palette.surface), `${theme}: historical ${id} contrast`).toBeGreaterThanOrEqual(3)
-        }).toPass({ timeout: 5_000 })
+        const highlighted = await paint(page, `${history} rect[data-highlighted="true"]`)
+        sameColour(highlighted, expected)
+        expect(highlighted[3]).toBe(255)
+        const earlier = await paint(page, `${history} rect:not([data-highlighted]):first-of-type`)
+        sameColour(earlier, expected)
+        expect(earlier[3]).toBeLessThan(highlighted[3])
+        expect(contrast(earlier, palette.surface), `${theme}: historical ${id} contrast`).toBeGreaterThanOrEqual(3)
       }
       const unit = page.getByRole('radiogroup', { name: 'Show amounts or share of sales' })
       await unit.getByRole('radio', { name: '% of sales', exact: true }).click()
@@ -115,13 +111,34 @@ for (const theme of ['light', 'dark'] as const) {
     await years.getByRole('radio', { name: '2023', exact: true }).click()
     const gross = '[data-flow-variant="wide"]:visible [data-flow-shape="grossProfit"]'
     await expect(page.locator(gross)).toHaveAttribute('data-pending', 'true')
-    // The pending attribute can arrive before SVG paint settles after returning
-    // from the compact layout. Poll the actual colour with the same tolerance.
-    await expect(async () => {
-      sameColour(await paint(page, gross), neutral)
-    }).toPass({ timeout: 5000 })
+    sameColour(await paint(page, gross), neutral)
     await page.goto('/stocks/QAL/financials')
     await expect(page.locator('[data-sales-flow]')).toHaveCount(0)
+  })
+
+  test(`${theme}: with reduced motion a bar has its colour in the same moment as its value`, async ({ page }) => {
+    await page.emulateMedia({ colorScheme: theme, reducedMotion: 'reduce' })
+    await page.setViewportSize({ width: 1440, height: 900 })
+    await page.goto('/stocks/QAM/financials')
+    const loss = page.locator('[data-flow-variant="wide"]:visible [data-flow-shape="netIncome"]')
+    await expect(loss).not.toHaveAttribute('data-negative', 'true')
+    const year = page.getByRole('radiogroup', { name: 'Fiscal year' }).getByRole('radio', { name: '2024', exact: true })
+    await expect(async () => {
+      await page.getByRole('radio', { name: '% of sales', exact: true }).click()
+      await expect(page.getByRole('radio', { name: '% of sales', exact: true })).toBeChecked({ timeout: 500 })
+    }, 'the page answers').toPass()
+    await page.getByRole('radio', { name: 'Amount', exact: true }).click()
+    await expect(page.getByRole('radio', { name: 'Amount', exact: true })).toBeChecked()
+    const [at, later] = await year.evaluate(async (button) => {
+      const shape = () => [...document.querySelectorAll('[data-flow-variant="wide"] [data-flow-shape="netIncome"]')].find((one) => one.getClientRects().length > 0)!
+      ;(button as HTMLElement).click()
+      for (let turn = 0; turn < 200 && !shape().hasAttribute('data-negative'); turn++) await new Promise((resolve) => setTimeout(resolve))
+      const at = getComputedStyle(shape()).fill
+      await new Promise((resolve) => setTimeout(resolve, 100))
+      return [at, getComputedStyle(shape()).fill]
+    })
+    await expect(loss).toHaveAttribute('data-negative', 'true')
+    expect(at).toBe(later)
   })
 
   test(`${theme}: Fundamentals bars take their chapter's measure colour`, async ({ page }) => {

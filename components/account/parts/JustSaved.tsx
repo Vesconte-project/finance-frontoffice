@@ -7,7 +7,7 @@ import { useSavedWords, type SavedTopic } from './saved'
 
 type JustSavedProps = Readonly<{
   topic: SavedTopic
-  /** Which address (its id) or provider this row is, where several share the topic. Left out: any of them. */
+  /** Which address (its id) this row is, where several share the topic. Left out: any of them. */
   id?: string
   /** What stands there the rest of the time: a value or a heading, not a control. */
   children: ReactNode

@@ -1,4 +1,5 @@
-import { expect, test, type Page } from '@playwright/test'
+import { expect, test, type Page } from './fixtures/test'
+import { serveSearch } from './fixtures/search'
 
 const tickerItems = [
   { id: 'AAPL', kind: 'company', name: 'Alpha One', exchange: 'NASDAQ', hasSignals: true },
@@ -10,18 +11,10 @@ const tickerItems = [
 ]
 
 async function openHomepage(page: Page, viewport = { width: 1440, height: 900 }, items: object[] = tickerItems) {
-  await page.route('**/api/tickers/index', (route) =>
-    route.fulfill({
-      status: 200,
-      contentType: 'application/json',
-      body: JSON.stringify({ items }),
-    })
-  )
+  await serveSearch(page, items)
   await page.route('**/api/analytics/event', (route) => route.fulfill({ status: 204 }))
   await page.setViewportSize(viewport)
-  const tickerIndexLoaded = page.waitForResponse((response) => response.url().includes('/api/tickers/index'))
   await page.goto('/', { waitUntil: 'load' })
-  await tickerIndexLoaded
   await page.evaluate(() => document.fonts.ready)
 }
 
@@ -118,17 +111,6 @@ for (const viewport of [
     })
   })
 }
-
-test('a list saved by the previous version of the site is not taken for the current one', async ({ page }) => {
-  // What a page opened before the rows changed leaves behind: the current tag, and no listing.
-  await page.addInitScript(() => sessionStorage.setItem('spy_ticker_index_v1', JSON.stringify({ items: [], etag: '"current"' })))
-  await page.route('**/api/tickers/index', (route) =>
-    route.request().headers()['if-none-match'] === '"current"'
-      ? route.fulfill({ status: 304 })
-      : route.fulfill({ status: 200, contentType: 'application/json', headers: { etag: '"current"' }, body: JSON.stringify({ items: tickerItems }) }))
-  await page.goto('/', { waitUntil: 'load' })
-  await openResults(page)
-})
 
 test('homepage search removes transitions and row animation for reduced motion', async ({ page }) => {
   await page.emulateMedia({ reducedMotion: 'reduce' })

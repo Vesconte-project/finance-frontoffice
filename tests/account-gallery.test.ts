@@ -1,7 +1,8 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import { fakeAccount, forcedAnswer, SAMPLE_CODE, type ForcedAnswer, TAKEN_EMAIL } from '../app/(app)/qa/account/fake-account'
-import type { AccountModel, ActionResult } from '../lib/account/model'
+import { accountAi } from '../lib/account/ai-room'
+import type { AccountModel, ActionResult, AiOpen } from '../lib/account/model'
 import { ACCOUNT_COPY } from '../lib/account/copy'
 import { accountSample, ACCOUNT_STATES, CLOSING_SAMPLES, closingSample, SAMPLE_NOW, type AccountState } from '../lib/qa/account-sample'
 import { stateGalleryEnabled } from '../lib/qa/state-gallery'
@@ -22,7 +23,7 @@ const devicesOf = (model: AccountModel) => {
   return model.devices.status === 'ready' ? model.devices.value : []
 }
 /** The state of the two AI reads: the apps, then the keys. */
-const aiReads = ({ ai }: AccountModel) => (ai.status === 'ready' ? [ai.connections.status, ai.keys.status] : assert.fail())
+const aiReads = ({ ai }: AccountModel) => (ai.status === 'ready' ? [ai.connections.status, ai.key.status] : assert.fail())
 const planOf = (state: AccountState) => {
   const { plan } = accountSample(state)
   assert.equal(plan.status, 'ready', state)
@@ -146,11 +147,28 @@ test('each state shows what its name says', () => {
   for (const [state, model] of samples) assert.deepEqual(model.deletion, special[state] ?? { status: 'ready', value: 'here' }, state)
   // The AI section is in its full state only where the name says so: production has one state.
   for (const [state, model] of samples) assert.equal(model.ai.status, state.startsWith('ai-') ? 'ready' : 'being-built', state)
-  const { ai } = accountSample('ai-connected')
-  assert.ok(ai.status === 'ready' && ai.connections.status === 'ready' && ai.keys.status === 'ready')
+  const { ai } = accountSample('ai-open')
+  assert.ok(ai.status === 'ready' && ai.connections.status === 'ready')
   assert.deepEqual(ai.connections.value.map((connection) => connection.status), ['active', 'blocked'])
-  assert.equal(ai.keys.value.length, 1)
-  assert.deepEqual(aiReads(accountSample('ai-failed')), ['failed', 'failed'])
+  assert.deepEqual((['ai-open', 'ai-apps', 'ai-chat', 'ai-ended', 'ai-reload', 'ai-failed'] as const).map((state) => aiReads(accountSample(state))),
+    [['ready', 'connected'], ['ready', 'being-built'], ['being-built', 'none'], ['ready', 'ended'], ['ready', 'connected'], ['failed', 'connected']])
+})
+
+test('each side of the AI room says what is so only once it is open to the reader', () => {
+  const apps = { status: 'ready', value: [] } as const
+  const here = { status: 'connected', until: 1, worksUntil: null } as const
+  const room = (value: Partial<AiOpen>, person = 'user_1') => accountAi(person, { status: 'ready', value: { reader: 'user_1', apps: false, chat: null, preparedTests: false, ...value } }, apps, here)
+  const BUILDING = { status: 'being-built' }
+  const FRAME = 'https://ai.site.example'
+  assert.deepEqual(room({}), BUILDING)
+  assert.deepEqual(room({ preparedTests: true }), BUILDING)
+  assert.deepEqual(room({ apps: true, preparedTests: true }), { status: 'ready', connections: apps, key: BUILDING, preparedTests: true })
+  assert.deepEqual(room({ chat: FRAME, preparedTests: true }), { status: 'ready', connections: BUILDING, key: here, preparedTests: false })
+  assert.deepEqual(room({ apps: true, chat: FRAME }), { status: 'ready', connections: apps, key: here, preparedTests: false })
+  // An answer about somebody else, or none, opens nothing.
+  assert.deepEqual(room({ apps: true, chat: FRAME }, 'user_2'), BUILDING)
+  for (const status of ['loading', 'failed'] as const) assert.deepEqual(accountAi('user_1', { status }, apps, here), BUILDING)
+  assert.match(readRepoFile('components/account/AccountContainer.tsx'), /ai: accountAi\(user\.id, aiOpen, appsRead, aiKey\),/)
 })
 
 test('an email is added, verified, made primary and removed', async () => {
@@ -212,23 +230,11 @@ test('name, password, Google and devices change the account', async () => {
   assert.deepEqual(await account('free').actions.linkGoogle(), { ok: false, reason: 'failed' }, 'Google is off on this account')
 })
 
-test('an AI key is saved without being kept, and connections are blocked and allowed', async () => {
-  const { actions, read } = account('ai-connected')
-  const typed = 'sk-sample-key-9z8y'
-  assert.equal(fieldOf(await actions.saveKey({ provider: 'anthropic', key: typed })), 'key')
-  assert.equal(fieldOf(await actions.saveKey({ provider: 'openai', key: 'sk-ant-sample-key' })), 'key')
-  assert.equal(fieldOf(await actions.saveKey({ provider: 'openai', key: 'sk-sample-refused' })), 'key')
-  assert.deepEqual(await actions.saveKey({ provider: 'openai', key: typed }), { ok: true })
-  const keys = () => {
-    const { ai } = read()
-    return ai.status === 'ready' && ai.keys.status === 'ready' ? ai.keys.value : assert.fail()
-  }
-  assert.deepEqual(keys().map((key) => [key.provider, key.lastFour]), [['anthropic', '4f2a'], ['openai', '9z8y']])
-  assert.ok(!JSON.stringify(read()).includes(typed))
-  await actions.saveKey({ provider: 'openai', key: 'sk-sample-no-credit' })
-  assert.deepEqual(keys().map((key) => key.status), ['working', 'no-credit'], 'a new key replaces the provider’s old one')
-  await actions.removeKey('anthropic')
-  assert.deepEqual(keys().map((key) => key.provider), ['openai'])
+test('OpenRouter is disconnected, and AI apps are blocked and allowed', async () => {
+  const { actions, read } = account('ai-open')
+  assert.deepEqual(await actions.disconnectKey(), { ok: true })
+  assert.deepEqual(aiReads(read()), ['ready', 'none'])
+  assert.deepEqual(await actions.disconnectKey(), { ok: false, reason: 'failed' }, 'nothing is left to disconnect')
 
   const statuses = () => {
     const { ai } = read()
@@ -238,13 +244,13 @@ test('an AI key is saved without being kept, and connections are blocked and all
   await actions.allowConnection('conn_sample2')
   assert.deepEqual(statuses(), ['blocked', 'active'])
 
-  // While the section is being built there is nothing to save a key in.
-  assert.deepEqual(await account('pro').actions.saveKey({ provider: 'openai', key: typed }), { ok: false, reason: 'failed' })
+  // While the section is being built there is nothing in it to change.
+  assert.deepEqual(await account('pro').actions.disconnectKey(), { ok: false, reason: 'failed' })
   assert.deepEqual(await account('pro').actions.blockConnection('conn_sample1'), { ok: false, reason: 'failed' })
 })
 
 test('a forced answer changes nothing', async () => {
-  assert.deepEqual(['1', 'limited', 'cancelled', 'other', undefined].map(forcedAnswer), ['failed', 'limited', 'cancelled', null, null])
+  assert.deepEqual(['1', 'limited', 'cancelled', 'unconfirmed', 'other', undefined].map(forcedAnswer), ['failed', 'limited', 'cancelled', 'unconfirmed', null, null])
   for (const forced of ['failed', 'limited', 'cancelled'] as const) {
     const { actions, read } = account('pro', forced)
     const before = read()
@@ -318,9 +324,9 @@ test('a retry loads and then answers', async () => {
 
   const ai = account('ai-failed')
   ai.actions.retryAi()
-  assert.deepEqual(aiReads(ai.read()), ['loading', 'loading'])
+  assert.deepEqual(aiReads(ai.read()), ['loading', 'connected'])
   await settled()
-  assert.deepEqual(ai.read().ai, accountSample('ai-connected').ai)
+  assert.deepEqual(ai.read().ai, accountSample('ai-open').ai)
   // Nothing failed, so nothing is read again.
   const answered = ai.read()
   ai.actions.retryAi()
@@ -328,7 +334,7 @@ test('a retry loads and then answers', async () => {
   const stillFailed = account('ai-failed', 'failed')
   stillFailed.actions.retryAi()
   await settled()
-  assert.deepEqual(aiReads(stillFailed.read()), ['failed', 'failed'])
+  assert.deepEqual(aiReads(stillFailed.read()), ['failed', 'connected'])
   const beingBuilt = account('pro')
   beingBuilt.actions.retryAi()
   assert.equal(beingBuilt.read(), accountSample('pro'))

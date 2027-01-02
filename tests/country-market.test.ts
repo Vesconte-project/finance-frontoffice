@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import { AnswerError } from '../lib/instruments/contract'
-import { changeShade, countriesAsked, countriesHref, marketDays, type MarketDaysAnswer } from '../lib/instruments/countries'
+import { changeShade, countriesAsked, countriesHref, decisionMoves, marketDays, type MarketDaysAnswer } from '../lib/instruments/countries'
 import { readCountriesMarket, readCountryMarket, readCountryRelated } from '../lib/instruments/country-market-reader'
 import { markDate, stepOf } from '../lib/instruments/country'
 import { COUNTRY_PLACES } from '../lib/instruments/country-places'
@@ -66,7 +66,7 @@ test('in another money the change says whose change it holds, and the level stay
 
 test('a fund is named as a fund, with its own page and its price in the money it is read in', () => {
   const read = market(EGYPT, 'EUR')!
-  assert.deepEqual(read.follows, { name: 'Qa Egypt Shares Fund', href: '/stocks/QAEF', fund: true })
+  assert.deepEqual(read.follows, { name: 'Qa Egypt Shares Fund', href: '/funds/QAEF', fund: true })
   assert.deepEqual(read.value!.unit, { kind: 'money', currency: 'EUR' })
   assert.equal(read.apart, 'The price of a fund in US dollars, not the country’s own index. The change includes that of the US dollar against the euro.')
   // In its own dollars no rate was applied.
@@ -79,7 +79,7 @@ test('a fund is named as a fund, with its own page and its price in the money it
 
 test('the name of a fund is a link only when its answer says that it has a page', () => {
   const of = (change: (follows: Json) => void) => { const body = sent(`${EGYPT}/study`, 'line=market'); change(body.follows); return readCountryMarket(body, EGYPT, null)!.follows!.href }
-  assert.equal(of(() => {}), '/stocks/QAEF')
+  assert.equal(of(() => {}), '/funds/QAEF')
   assert.equal(of((follows) => { follows.hasPage = false }), null)
   assert.equal(of((follows) => { delete follows.hasPage }), null)
 })
@@ -330,6 +330,36 @@ test('a rate that is known only by the day it came into force says so, and no da
   assert.deepEqual(titles([release], []), ['None recorded', 'None recorded', 'None recorded'])
 })
 
+/* ---------- Moves on rate decisions ---------- */
+
+const movesOf = (body: Json, slug = NORTH): Json => { const came = decisionMoves(readCountryMarket(body, slug, null)); return came.state === 'ready' ? came.data : assert.fail(came.state) }
+
+test('the moves on rate decisions are drawn as sent, beside those of the other days, with how many there are of each', () => {
+  const body = sent(`${NORTH}/study`, 'line=market')
+  body.decisionDays = { since: '2021-01-27', until: '2026-12-24', decisions: { usual: 1.234, days: 48, without: 0 }, others: { usual: 0.71, days: 1494, without: 0 }, largest: [{ from: '2022-06-15', to: '2022-06-16', value: -3.3 }, { from: '2024-05-31', to: '2024-06-03', value: 2.1 }] }
+  const moves = movesOf(body)
+  assert.deepEqual(moves.rows, [{ key: 'decisions', name: 'Decision days', basis: '48 days', value: 1.234 }, { key: 'others', name: 'Other days', basis: '1,494 days', value: 0.71 }])
+  assert.deepEqual(moves.largest, [{ key: '2022-06-16', name: 'Jun 16, 2022', value: -3.3 }, { key: '2024-06-03', name: 'May 31 – Jun 3, 2024', value: 2.1 }])
+  assert.deepEqual([moves.market, moves.counts, moves.note], ['Qa Prices', 'Since Jan 27, 2021, without dividends, in euros', 'The usual move is the middle one at the close, up or down, whether or not the rate changed. A small difference can be chance.'])
+  assert.deepEqual(moves.sources.map(({ words, figures, ours }: Json) => [words, figures, ours]), [['Source: Yahoo Finance.', ['Moves on rate decisions'], ['Moves on rate decisions']], ['Source: Qa Reserve, calendar of its meetings.', ['Rate decision dates'], []]])
+})
+
+test('days left out for want of a price are counted, one in its own words', () => {
+  const left = (decisions: number, others: number) => { const body = sent(`${NORTH}/study`, 'line=market'); body.decisionDays.decisions.without = decisions; body.decisionDays.others.without = others; return movesOf(body).note.split('chance.')[1].trim() }
+  assert.deepEqual([left(0, 0), left(1, 0), left(0, 1), left(2, 1200)], ['', 'Left out for a missing price or a long closure: 1 decision day.', 'Left out for a missing price or a long closure: 1 other change.', 'Left out for a missing price or a long closure: 2 decision days and 1,200 other changes.'])
+})
+
+test('a market without them has no moves, and those that are not what the contract says fail alone', () => {
+  assert.equal(movesOf(sent(`${HUNGARY}/study`, 'line=market'), HUNGARY), null)
+  assert.deepEqual([decisionMoves(null), decisionMoves(market(ISLE))], [{ state: 'ready', data: null }, { state: 'ready', data: null }])
+  for (const spoil of [(days: Json) => { days.decisions.usual = -1 }, (days: Json) => { days.others.days = 0 }, (days: Json) => { delete days.since }, (days: Json) => { days.largest[0].from = days.largest[0].to }, (days: Json) => { days.largest[0].to = '2020-01-02'; days.largest[0].from = '2020-01-01' }, (days: Json) => { days.others.usual = null }]) {
+    const body = sent(`${NORTH}/study`, 'line=market')
+    spoil(body.decisionDays)
+    const said = logged(() => { const read = readCountryMarket(body, NORTH, null)!; assert.deepEqual([read.decisions, decisionMoves(read)], [{ state: 'failed' }, { state: 'failed' }]); assert.ok(read.view && read.days.state === 'ready') })
+    assert.ok(said.length === 1 && said[0].startsWith('[country]'), said.join())
+  }
+})
+
 test('what is left out over a hole is said, and the line is broken there', () => {
   const at = (holes: Json) => daysOf(null, ({ largestDays, series }) => { largestDays.holes = holes; series[0].holes = holes }), one = { from: '2014-12-18', to: '2015-05-13' }, other = { from: '2015-06-26', to: '2015-08-03' }
   assert.deepEqual(at([one]).notes, ['No prices between Dec 18, 2014 and May 13, 2015: the change over them is left out.'])
@@ -337,6 +367,11 @@ test('what is left out over a hole is said, and the line is broken there', () =>
   assert.deepEqual(at([one, other, { from: '2016-01-04', to: '2016-02-01' }]).notes, ['3 times there were no prices for more than two weeks: the changes over them are left out.'])
   assert.deepEqual(at([one]).gaps.map(({ from, to }: Json) => [from, to]), [['2014-12-19', '2015-05-12']])
   assert.deepEqual([at([]).notes, daysOf(null, ({ largestDays }) => { delete largestDays.holes }).notes], [[], []])
+})
+
+test('a long closure of the exchange is said with what is left out, and is no hole of the line', () => {
+  const days = daysOf(null, ({ largestDays, series }) => { largestDays.holes = [{ from: '2015-06-26', to: '2015-08-03' }]; series[0].holes = [] })
+  assert.deepEqual([days.notes, days.gaps], [['No prices between Jun 26, 2015 and Aug 3, 2015: the change over them is left out.'], []])
 })
 
 test('a hole of the line is days without prices, and a reading is broken where it says', () => {

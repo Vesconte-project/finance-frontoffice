@@ -1,5 +1,5 @@
 import { formatMoney, normalizeMoneyValue, withCurrency } from '../currency'
-import { formatFullDay, formatMonth, formatQuarter, formatYearTick } from '../format-date'
+import { formatFullDay, formatHalf, formatMonth, formatQuarter, formatYearTick } from '../format-date'
 import type { InstrumentChange, InstrumentDate, InstrumentUnit } from './view'
 
 const MINUS = '\u2212'
@@ -54,10 +54,10 @@ function magnitude(value: number, unit: InstrumentUnit, short: boolean): string 
     case 'points':
       return `${decimals(value, unit.decimals ?? 2, unit.most)}${short ? '' : ' pts'}`
     case 'index':
-      return `${decimals(value, Math.min(unit.decimals ?? 1, roomIn(value, unit.sent)))}${unit.after ?? ''}`
+      return `${decimals(value, Math.min(unit.decimals ?? 1, roomIn(value, unit.sent)), unit.most)}${unit.after ?? ''}`
     case 'count':
       return short && value >= 10_000
-        ? value.toLocaleString('en-US', { notation: 'compact', maximumFractionDigits: 1 })
+        ? value.toLocaleString('en-US', { notation: 'compact', maximumFractionDigits: unit.decimals ?? 1 })
         : value.toLocaleString('en-US', { maximumFractionDigits: 0 })
   }
 }
@@ -115,9 +115,9 @@ export function formatInstrumentChange(change: Pick<InstrumentChange, 'value' | 
   return formatSignedInstrumentValue(change.value, change.unit === 'percent' ? { kind: 'percent' } : { kind: change.unit === 'points' ? 'points' : 'index', decimals: change.decimals })
 }
 
-/** `Dec 18, 2026`, or the period of a figure of one: `Nov 2026`, `Q2 2026`, `2025`. */
+/** `Dec 18, 2026`, or the period of a figure of one: `Nov 2026`, `Q2 2026`, `H1 2026`, `2025`. */
 export function formatInstrumentDate(date: InstrumentDate): string {
-  const write = date.length === 4 ? formatYearTick : date.includes('Q') ? formatQuarter : date.length === 7 ? formatMonth : formatFullDay
+  const write = date.length === 4 ? formatYearTick : date.includes('Q') ? formatQuarter : date.includes('S') ? formatHalf : date.length === 7 ? formatMonth : formatFullDay
   return write(date) ?? date
 }
 /** The dates of a stretch without a value: "Oct 2025", "Apr 1990 to Dec 1990". */

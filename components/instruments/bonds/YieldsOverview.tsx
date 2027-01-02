@@ -16,7 +16,8 @@ import type { YieldsOverview as Data } from '@/lib/instruments/bonds'
 import { formatSignedInstrumentValue } from '@/lib/instruments/format'
 import type { ViewChoice } from '@/lib/view-params'
 import { onDay } from '@/lib/when'
-import { DailyChanges, Interest, MonthChoice, useMonth, YieldChanges, YieldGap } from './YieldBlocks'
+import { DailyChanges, Interest, MonthChoice, YieldChanges, YieldGap } from './YieldBlocks'
+import { useMonth } from './month'
 import { POINTS, RATE, YIELD } from './looks'
 
 /** The overview of a government's bonds: how high, against whom, and what moved it this month. */
@@ -34,7 +35,7 @@ export default function YieldsOverview({ data, maturityView, neighbours }: { dat
   const places = data.places[term].filter((item) => group === 'all' || item.group === group || item.group === 'us')
 
   return (
-    <InstrumentPage lead={<InstrumentHero key={term} label={`${own.label} yield`} view={data.studies[term]} context="US government bonds" defaultRange="10Y" />}>
+    <InstrumentPage lead={<InstrumentHero key={term} label={`${own.label} yield`} view={data.studies[term]} context="US government bonds" />}>
       <ResearchChapter id="pay" label="Yields by maturity" measure={RATE}>
         <PanelPair inside>
           <Interest currency="USD" items={data.pay.map(({ key, label, name, earns }) => ({ key, label, name, value: earns }))} selected={term} />

@@ -182,41 +182,20 @@ test('a weekly figure appears once it has been published', () => {
 test('a fall ends the day its own high is seen again, on every page', () => {
   const euro = marketIn('portugal', 'EUR'), yen = marketIn('japan', 'JPY')
   const daily: Record<string, readonly SeriesPoint[]> = { oil: OIL_PRICE, fund: FUND_PRICE, portugal: euro, japan: yen }
-  const check = (name: string, points: readonly SeriesPoint[], falls: readonly Omit<Fall, 'path'>[]) => {
+  const check = (name: string, points: readonly SeriesPoint[], falls: readonly Fall[]) => {
     assert.ok(falls.length > 0, name)
     for (const fall of falls) {
       const at = (date: string) => points.findIndex((point) => point.date === date), top = points[at(fall.from)].value
       const end = fall.recovered === null ? points.length : at(fall.recovered)
       for (let index = at(fall.from) + 1; index < end; index += 1) assert.ok(points[index].value < top, `${name}: ${fall.from} was back by ${points[index].date}`)
-      if (fall.recovered) assert.ok(points[end].value >= top && fall.now === null, `${name}: ${fall.recovered}`)
-      else assert.ok(Math.abs(fall.now! - (last(points).value / top - 1) * 100) < 0.06 && fall.monthsBack === null, `${name}: today's distance`)
+      if (fall.recovered) assert.ok(points[end].value >= top, `${name}: ${fall.recovered}`)
+      else assert.equal(fall.monthsBack, null, name)
       assert.ok(Math.abs(fall.depth - (points[at(fall.low)].value / top - 1) * 100) < 0.06, `${name}: ${fall.low}`)
     }
   }
   for (const [name, points] of Object.entries(daily)) check(name, points, fallsOf(points, { most: Infinity, beyond: -5 }).falls)
   // Bitcoin's page draws fewer days, and never leaves out the start or the end of a deep fall.
   for (const [code, { study }] of Object.entries(crypto.BITCOIN_OVERVIEW.currencies)) check(`bitcoin in ${code}`, study.series[0].points, fallsOf(study.series[0].points).falls)
-})
-
-test('oil: each crash is a fall of its own, over once half of it was regained', () => {
-  const { asTraded, afterInflation } = commodity.oilOverview('WTI').falls, on = new Map(OIL_PRICE.map((point) => [point.date, point.value]))
-  for (const { falls, back } of [asTraded, afterInflation]) {
-    assert.equal(back, 'half')
-    // No two share a day, and none begins under the end of the one before.
-    const inOrder = [...falls].sort((a, b) => a.from.localeCompare(b.from))
-    inOrder.slice(1).forEach((fall, index) => assert.ok(inOrder[index].recovered !== null && fall.from >= inOrder[index].recovered!, fall.from))
-  }
-  for (const fall of asTraded.falls) {
-    const high = on.get(fall.from)!, low = on.get(fall.low)!
-    assert.ok(Math.abs(fall.depth - (low / high - 1) * 100) < 0.06, fall.low)
-    if (fall.recovered) assert.ok(on.get(fall.recovered)! >= (high + low) / 2, `${fall.recovered}: half of the loss`)
-    // Deeper than 100% only where the price itself went below zero, and the page says so.
-    assert.equal(fall.belowZero === true, low < 0)
-    assert.equal(fall.depth < -100, low < 0)
-  }
-  const years = asTraded.falls.map((fall) => fall.low.slice(0, 4))
-  for (const year of ['2016', '2020']) assert.ok(years.includes(year), `${year} in ${years}`)
-  assert.ok(years.includes('2008') || years.includes('2009'), `the banking crisis in ${years}`)
 })
 
 test('the coloured bars add up to the count said beside them', () => {
@@ -249,15 +228,19 @@ test('the names over a chart find the colour of every line, on the first chart a
   }
 })
 
-test('the quiet bars of a histogram stand apart from the page in both themes, whatever the colour of the page', () => {
-  const file = (path: string) => readFileSync(join(process.cwd(), path), 'utf8'), css = file('app/globals.css'), bars = file('components/charts/Histogram.module.css')
-  const ink = Number(/\.bar\[data-quiet='true'\] \{\s*fill: color-mix\(in srgb, var\(--text\) (\d+)%, var\(--surface\)\);/.exec(bars)?.[1]) / 100
+test('the quiet bars of every chart, and their key, stand apart from a panel and from the page in both themes, whatever the colour of the page', () => {
+  const file = (path: string) => readFileSync(join(process.cwd(), path), 'utf8'), css = file('app/globals.css')
+  for (const [name, rule] of [['Histogram', ".bar\\[data-quiet='true'\\]"], ['Columns', ".column rect\\[data-part='1'\\]"], ['CostCurve', ".block\\[data-above='true'\\]"], ['CostCurve', ".bar\\[data-above='true'\\]"], ['chartKit', "(?<!,\\s)\\.swatch\\[data-look='quietBox'\\]"]])
+    assert.match(file(`components/charts/${name}.module.css`), new RegExp(`${rule} \\{\\s*(?:fill|background): var\\(--quiet-bar\\);`), `${name} ${rule}`)
+  const inks = [...css.matchAll(/^\s*--quiet-bar: color-mix\(in srgb, var\(--text\) (\d+)%, var\(--surface\)\);/gm)].map(([, share]) => Number(share) / 100)
   const themes = (token: string) => [...css.matchAll(new RegExp(`^\\s*--${token}: #([0-9A-F]{6});`, 'gm'))].map(([, hex]) => [0, 2, 4].map((at) => parseInt(hex.slice(at, at + 2), 16) / 255))
   const light = (rgb: number[]) => rgb.map((one) => (one <= 0.04045 ? one / 12.92 : ((one + 0.055) / 1.055) ** 2.4)).reduce((sum, one, at) => sum + one * [0.2126, 0.7152, 0.0722][at], 0)
-  const texts = themes('text'), grounds = themes('surface')
-  assert.ok(texts.length === grounds.length && texts.length >= 2)
+  const texts = themes('text'), panels = themes('surface'), pages = themes('bg'), accents = themes('accent')
+  const apart = (one: number[], other: number[]) => { const [dark, bright] = [light(one), light(other)].sort((a, b) => a - b); return (bright + 0.05) / (dark + 0.05) }
+  assert.ok(texts.length >= 2 && [panels, pages, accents, inks].every((of) => of.length === texts.length))
   for (const [theme, text] of texts.entries()) {
-    const ground = grounds[theme], [dark, bright] = [light(ground), light(text.map((one, at) => one * ink + ground[at] * (1 - ink)))].sort((a, b) => a - b)
-    assert.ok((bright + 0.05) / (dark + 0.05) >= 3, `theme ${theme}: ${((bright + 0.05) / (dark + 0.05)).toFixed(2)}`)
+    const bar = text.map((one, at) => one * inks[theme] + panels[theme][at] * (1 - inks[theme]))
+    for (const ground of [panels[theme], pages[theme]]) assert.ok(apart(bar, ground) >= 3, `theme ${theme}: ${apart(bar, ground).toFixed(2)}`)
+    assert.ok(apart(bar, accents[theme]) >= 1.7, `theme ${theme}, beside the accent: ${apart(bar, accents[theme]).toFixed(2)}`)
   }
 })

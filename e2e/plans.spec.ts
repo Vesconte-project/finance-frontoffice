@@ -1,4 +1,4 @@
-import { expect, test, type Locator, type Page } from '@playwright/test'
+import { expect, test, type Locator, type Page } from './fixtures/test'
 import { COMPARE, COMPARE_TITLE, CREATE_ACCOUNT, INTERNAL_NOTE, NOT_ON_SALE, PAGE_TITLE, PLAN_BOXES, READ_FAQ, YOUR_PLAN, type PlanId, type ReaderPlan } from '../components/plans/words'
 
 /*

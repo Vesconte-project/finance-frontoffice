@@ -1,6 +1,6 @@
 import type { Metadata } from 'next'
 import { notFound } from 'next/navigation'
-import layout from '@/app/(app)/stocks/[ticker]/StockTickerLayout.module.css'
+import layout from '@/components/instruments/InstrumentFrame.module.css'
 import Countries from '@/components/instruments/country/Countries'
 import ExampleMark from '@/components/instruments/examples/ExampleMark'
 import { displayCurrencyCode } from '@/lib/display-currency'

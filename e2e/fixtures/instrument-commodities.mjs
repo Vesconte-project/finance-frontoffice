@@ -23,10 +23,12 @@ import { linkOf } from './links.mjs'
  * - `qa-partial`         its first chapter comes, and nothing else
  * - `qa-limit`, `qa-down`, `qa-refused`, `qa-broken`, `qa-slow`, `qa-stuck`, `qa-new`: each way a page can fail or wait
  * - `qa-many`            the oil, with its price by month and what it moved beside sent late: quarters since 1980, and 22 of 27 currencies that stand out
+ * - `qa-many-early`      the same, and its newest month is an early estimate of its source
  * - `qa-many-two`, `-none` the oil, with its price by month 1.5 seconds late, and two falls in it, or none in percent
  * - `qa-recounted`       the oil, with the prices that its inflation is measured by counted in another way since Jan 2008
- * - `qa-tardy`           the oil, with its price 4 seconds late and everything else at once; `qa-tardy-gas` the gas, the same
- * - `qa-tardy-month`     the palladium, with its price by month and what it moved beside sent late; `qa-late-month` with its price late too; `qa-halved-month` with neither of the first two
+ * - `qa-tardy`           the oil, with its price 4 seconds late and everything else at once; `qa-tardy-gas` the gas, the same; `qa-tardy-ore` one without a line by month, held back until its one test lets it go (`/__qa/held` of the stub) or 8.5 seconds have passed
+ * - `qa-tardy-month`     the palladium, with its price by month and what it moved beside sent late; `qa-late-month` with its price late too; `qa-last-month` with the price of its contract later still, once the reader has had the time to choose; `qa-halved-month` with neither of the first two
+ * - `qa-late-hogs`       the hogs, with its prices late; `qa-late-metal` the same, with a price by month whose title is its own name; `qa-late-goods` the hogs, with its price by month alone late
  * - `qa-month`           one month so far of a price that took the place of another, `qa-word` an exposure that says why it has nothing in a word nobody knows
  * - `qa-halved`          the oil, with its price by month failing
  * - In won the backend has no rate, and in another money but euros it says no.
@@ -59,7 +61,7 @@ const COMMODITIES = {
 const NOTHING = { value: null, change: null, unit: null, series: [], ranges: [], measures: [], sources: undefined }
 /** Those that the backend answered itself. */
 const REAL = [...new Set(Object.keys(ANSWERS).map((path) => path.match(/commodity:[a-z-]+/)[0]))]
-const FAILING = { 'commodity:qa-limit': 'Qa limit ore', 'commodity:qa-down': 'Qa down ore', 'commodity:qa-refused': 'Qa refused ore', 'commodity:qa-broken': 'Qa broken ore', 'commodity:qa-slow': 'Qa slow ore', 'commodity:qa-stuck': 'Qa stuck ore', 'commodity:qa-new': 'Qa new ore', 'commodity:qa-many': 'Qa many ore', 'commodity:qa-many-two': 'Qa ore', 'commodity:qa-many-none': 'Qa many ore', 'commodity:qa-halved': 'Qa halved ore', 'commodity:qa-tardy': 'Qa tardy ore', 'commodity:qa-tardy-gas': 'Qa tardy gas', 'commodity:qa-recounted': 'Qa recounted ore', 'commodity:qa-tardy-month': 'Qa tardy month ore', 'commodity:qa-late-month': 'Qa late month ore', 'commodity:qa-halved-month': 'Qa halved month ore', 'commodity:qa-month': 'Qa month ore', 'commodity:qa-word': 'Qa word ore' }
+const FAILING = { 'commodity:qa-late-corn': 'Qa late corn', 'commodity:qa-limit': 'Qa limit ore', 'commodity:qa-down': 'Qa down ore', 'commodity:qa-refused': 'Qa refused ore', 'commodity:qa-broken': 'Qa broken ore', 'commodity:qa-slow': 'Qa slow ore', 'commodity:qa-stuck': 'Qa stuck ore', 'commodity:qa-new': 'Qa new ore', 'commodity:qa-many': 'Qa many ore', 'commodity:qa-many-early': 'Qa many ore', 'commodity:qa-many-two': 'Qa ore', 'commodity:qa-many-none': 'Qa many ore', 'commodity:qa-halved': 'Qa halved ore', 'commodity:qa-tardy': 'Qa tardy ore', 'commodity:qa-tardy-gas': 'Qa tardy gas', 'commodity:qa-tardy-ore': 'Qa tardy ore', 'commodity:qa-recounted': 'Qa recounted ore', 'commodity:qa-tardy-month': 'Qa tardy month ore', 'commodity:qa-late-month': 'Qa late month ore', 'commodity:qa-last-month': 'Qa last month ore', 'commodity:qa-bare': 'Qa bare ore', 'commodity:qa-halved-month': 'Qa halved month ore', 'commodity:qa-month': 'Qa month ore', 'commodity:qa-word': 'Qa word ore', 'commodity:qa-late-hogs': 'Qa late hogs', 'commodity:qa-late-metal': 'Qa late metal', 'commodity:qa-late-goods': 'Qa late goods' }
 /** What a line is, whatever its grade: this and not the line is what the backend says of its value and of its sources. */
 const roleOf = (key) => key.split('_')[0]
 const monthlyLine = (key) => roleOf(key) === 'monthly', basisOf = (key) => (monthlyLine(key) ? MONTHLY : FRONT)
@@ -279,6 +281,7 @@ const FAILS = {
   // Longer than the site waits for any answer.
   'commodity:qa-stuck': (end) => ok(as('commodity:qa-stuck', (end === 'exposure' ? exposure : study)('commodity:qa-oil')), 12_000),
   'commodity:qa-many': (end, key) => (end === 'exposure' ? ok(as('commodity:qa-many', exposure('commodity:qa-many')), 5000) : ok(as('commodity:qa-many', study('commodity:qa-oil', key === 'monthly' ? { key } : {})), key === 'monthly' ? 3000 : 0)),
+  'commodity:qa-many-early': (end, key) => { const came = FAILS['commodity:qa-many'](end, key), body = as('commodity:qa-many-early', structuredClone(came.body)); return { ...came, body: end === 'exposure' ? { ...body, quarters: { ...body.quarters, early: true }, currencies: body.currencies.map((one) => ({ ...one, early: true })) } : body } },
   'commodity:qa-many-two': (end, key) => fewFalls('commodity:qa-many-two', end, key, (falls) => falls.slice(0, 2)),
   'commodity:qa-many-none': (end, key) => fewFalls('commodity:qa-many-none', end, key, () => null),
   'commodity:qa-recounted': (end, key) => {
@@ -286,6 +289,7 @@ const FAILS = {
     return { status, body: end === 'study' && key === 'monthly' ? { ...body, afterInflation: recounted(body.afterInflation, ['2008-01-01']) } : body }
   },
   ...Object.fromEntries([['commodity:qa-tardy', 'commodity:qa-oil'], ['commodity:qa-tardy-gas', 'commodity:qa-gas']].map(([id, own]) => [id, (end, key) => ok(as(id, end === 'exposure' ? exposure(own) : key?.startsWith('positions') ? positions(own, key) : study(own, key ? { key } : {})), end === 'study' && !key ? 4000 : 0)])),
+  'commodity:qa-tardy-ore': (end, key) => (end === 'study' && !key ? { ...ok(as('commodity:qa-tardy-ore', study('commodity:qa-partial'))), held: { ms: 8500, then: 0 } } : { status: 500, body: { detail: 'fixture failure' } }),
   'commodity:qa-halved': (end, key) => (key === 'monthly' ? { status: 500, body: { detail: 'fixture failure' } } : ok(as('commodity:qa-halved', end === 'exposure' ? exposure('commodity:qa-oil') : study('commodity:qa-oil')))),
   'commodity:qa-new': () => ({ status: 404, body: { detail: 'No figures' } }),
 }
@@ -303,15 +307,30 @@ function oneMonth(id, end, key) {
   const own = alike(id, 'commodity:lean-hogs', end, key)
   return key !== 'monthly' ? own : { ...own, value: { ...own.value, date: '2026-11-01' }, change: null, series: [], ranges: [], measures: [], falls: [], fallsSince: '2026-11-01', afterInflation: { ...own.afterInflation, missing: 'no_price_index', index: null, without: [], ranges: [], since: null, falls: null, moneyOf: null, series: [] } }
 }
+/** Its prices late, that by month of a reference price: of the goods that `title` names, or of those of the hogs. */
+function lateReference(id, end, key, title) {
+  const own = alike(id, 'commodity:lean-hogs', end, key)
+  if (end !== 'study' || key?.startsWith('positions')) return ok(own)
+  const titled = title ? { ...(key === 'monthly' ? { title } : {}), lines: own.lines.map((line) => (line.key === 'monthly' ? { ...line, title } : line)) } : {}
+  return ok({ ...own, ...titled, ...(title ? { unit: { ...own.unit, per: 'tonne' } } : {}) }, 3000)
+}
 Object.assign(FAILS, {
   'commodity:qa-tardy-month': (end, key) => ok(alike('commodity:qa-tardy-month', 'commodity:palladium', end, key), end === 'exposure' ? 4000 : key === 'monthly' ? 2500 : 0),
-  'commodity:qa-late-month': (end, key) => ok(alike('commodity:qa-late-month', 'commodity:palladium', end, key), end === 'exposure' ? 4000 : key === 'monthly' ? 2500 : 3000),
+  // The page is drawn without its price 2.5 seconds after it was asked for: the price comes long enough after that for a test to see it wait.
+  // Its price has no reading.
+  'commodity:qa-bare': (end, key) => { const body = alike('commodity:qa-bare', 'commodity:palladium', end, key); return ok(end === 'study' && !key?.startsWith('positions') ? { ...body, measures: [] } : body) },
+  'commodity:qa-last-month': (end, key) => ok(alike('commodity:qa-last-month', 'commodity:palladium', end, key), !key || key === 'front' ? 7000 : 0),
+  'commodity:qa-late-month': (end, key) => ok(alike('commodity:qa-late-month', 'commodity:palladium', end, key), end === 'exposure' ? 4000 : key === 'monthly' ? 2500 : 4500),
+  'commodity:qa-late-hogs': (end, key) => lateReference('commodity:qa-late-hogs', end, key),
+  'commodity:qa-late-metal': (end, key) => lateReference('commodity:qa-late-metal', end, key, 'Qa late metal, average of the month'),
+  'commodity:qa-late-goods': (end, key) => ok(alike('commodity:qa-late-goods', 'commodity:lean-hogs', end, key), key === 'monthly' ? 3000 : 0),
   'commodity:qa-halved-month': (end, key) => (end === 'exposure' || key === 'monthly' ? { status: 500, body: { detail: 'fixture failure' } } : ok(alike('commodity:qa-halved-month', 'commodity:palladium', end, key))),
   'commodity:qa-month': (end, key) => ok(oneMonth('commodity:qa-month', end, key)),
+  'commodity:qa-late-corn': (end, key) => ok(alike('commodity:qa-late-corn', 'commodity:palladium', end, key)),
   'commodity:qa-word': (end, key) => ok({ ...alike('commodity:qa-word', 'commodity:palladium', end, key), ...(end === 'exposure' ? { missing: 'a_word_nobody_knows' } : {}) }),
 })
 /** One of another kind that fails: its own invented answers say how. */
-const FAILS_ELSEWHERE = /:qa-(limit|down|refused|broken|slow|stuck|new|late|limit-coin|stuck-bonds|slow-swings|many|halved|tardy)$/
+const FAILS_ELSEWHERE = /:qa-(limit|down|refused|broken|slow|stuck|new|late|limit-coin|stuck-bonds|slow-swings|soon-swings|lost-swings|late-swings|late-paid|many|halved|tardy)$/
 
 /** What the backend answers on one of them, or null for an address that is not here. */
 export function instrumentCommoditiesFixture(path, query = new URLSearchParams()) {

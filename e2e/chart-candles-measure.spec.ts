@@ -1,4 +1,4 @@
-import { expect, test, type Page } from '@playwright/test'
+import { expect, test, type Page } from './fixtures/test'
 
 /*
  * Candles in the ticker hero and measurement between two days (PRD-76), on

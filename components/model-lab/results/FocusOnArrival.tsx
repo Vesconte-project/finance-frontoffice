@@ -12,7 +12,7 @@ import { useEffect } from 'react'
 export default function FocusOnArrival({ target, within }: { target: string; within?: string }) {
   useEffect(() => {
     if (window.location.hash) return
-    const heading = within ? document.querySelector<HTMLElement>(`${within} :is(h2, h3)`) : document.getElementById(target)
+    const heading = within ? document.querySelector<HTMLElement>(`${within} :is(h1, h2, h3)`) : document.getElementById(target)
     if (!heading) return
     if (within && !heading.hasAttribute('tabindex')) {
       heading.setAttribute('tabindex', '-1')

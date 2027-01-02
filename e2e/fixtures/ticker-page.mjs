@@ -19,6 +19,8 @@ const FIXTURE_TICKERS = {
   // ENDED's history stops on ENDED_LAST_SESSION; REMOVED has none stored.
   QAENDED: { name: 'Qa Retired Holdings Inc.', price: 18.4, change: 0, changePercent: 0, marketCapText: '310000000' },
   QAREMOVED: { name: 'Qa Removed Listing Corp.', price: 7.2, change: 0, changePercent: 0, marketCapText: '90000000' },
+  // A second kind of shares: its ticker has a dot.
+  'QA.B': { name: 'Qa Second Shares Inc.', price: 42, change: 0, changePercent: 0, marketCapText: '1000000000' },
   // Limited coverage: a long price history, two of five dimensions scored, no fundamentals.
   QAPART: { name: 'Qa Partial Coverage Ltd.', price: 23.9, change: 0.31, changePercent: 1.31, marketCapText: '2400000000' },
   QAHIST: {name:'Qa Full Price History Inc.',price:42,change:0,changePercent:0,marketCapText: '1000000000'},
@@ -36,8 +38,17 @@ const FIXTURE_TICKERS = {
   QAF: { name: 'Qa Foreign Filer plc', price: 58.2, change: 0.4, changePercent: 0.69, marketCapText: '62000000000' },
   // Fundamentals by year and by quarter: fifteen fiscal years with quarters, free cash flow negative in some quarters.
   QAQ: { name: 'Qa Fifteen Years of Quarters Inc.', price: 212.4, change: 1.1, changePercent: 0.52, marketCapText: '1200000000000' },
+  // The same company for the one spec that cuts its history and counts its reads (fundamentals-periods.spec.ts), so that no other reads it meanwhile.
+  QAQP: { name: 'Qa Fifteen Years of Quarters Inc.', price: 212.4, change: 1.1, changePercent: 0.52, marketCapText: '1200000000000' },
   // Revenue growth edge cases: a base of zero, a short fiscal year, a change of reporting currency.
   QAGX: { name: 'Qa Growth Edge Cases plc', price: 12.6, change: 0.1, changePercent: 0.8, marketCapText: '3400000000' },
+  QAFLC: { name: 'Qa Large Companies ETF', price: 135.55, change: 0.57, changePercent: 0.42, marketCapText: null, assetType: 'etf' },
+  QAFLB: { name: 'Qa Long Bonds ETF', price: 92.4, change: 0.12, changePercent: 0.13, marketCapText: null, assetType: 'etf' },
+  // In the search list, with no list of holdings: its page says what its source does of them (instrument-funds.mjs).
+  QAFNL: { name: 'Qa Unlisted Holdings ETF', price: 41.2, change: 0.1, changePercent: 0.24, marketCapText: null, assetType: 'etf' },
+  // A fund whose prices are in pence: what its page reads bar by bar is as the exchange quotes it.
+  QAFGB: { name: 'Qa Pence Fund ETF', price: 7500, change: 120, changePercent: 1.63, marketCapText: null, assetType: 'etf', exchange: 'LSE', currency: 'GBp', region: 'GB' },
+  QAFILED: { name: 'Qa Filing Fund ETF', price: 41.2, change: 0.1, changePercent: 0.24, marketCapText: null, assetType: 'etf' },
   QAS: { name: 'Qa Short Inc.', price: 341.07, change: 2.41, changePercent: 0.71, marketCapText: '4980000000000' },
   QAM: { name: 'Quality Assurance Micro Devices, Inc.', price: 630.63, change: -4.12, changePercent: -0.65, marketCapText: '1030000000000' },
   QAL: {
@@ -81,6 +92,8 @@ function modelCaptureTime() {
 const PAUSED_FIXTURES = ['QAPAUSE', 'QAPAUSEFAIL', 'QAPAUSENONE']
 
 /** True for the fixture listings that are suspended. */
+const SEC_SOURCE = { source: 'sec_edgar', sourceName: 'US Securities and Exchange Commission (SEC)' }
+
 export function isSuspendedFixture(ticker) {
   return ticker === 'QASUSP' || PAUSED_FIXTURES.includes(ticker)
 }
@@ -243,7 +256,7 @@ export function tickerSummaryFixture(ticker) {
   const observedAt = new Date().toISOString()
   // Still in the backend summary. No page may show it or send it to the browser (no-analyst-ratings.spec.ts).
   const analystConsensus = ticker === 'QAS' ? {
-    version:'analyst_consensus.v1',symbol:ticker,source:'yahoo_finance',observedAt,providerAsOf:null,
+    version:'analyst_consensus.v1',symbol:ticker,source:'yahoo_finance',sourceName:'Yahoo Finance',observedAt,providerAsOf:null,
     currency:'USD',targets:{low:401.37,median:402.91,mean:411.53,high:483.29},analystOpinionCount:12,
     recommendation:'buy',referencePrice:{value:320,currency:'USD',asOf:observedAt},medianUpside:.25,
   } : null
@@ -263,13 +276,13 @@ export function tickerSummaryFixture(ticker) {
       asOf,
     },
     ownershipSnapshot: ['QAS', 'QAM', 'QAK'].includes(ticker) ? {
-      symbol: ticker, source: 'yahoo_finance', unit: 'fraction', providerAsOf: null,
+      symbol: ticker, ...(ticker === 'QAM' ? SEC_SOURCE : { source: 'yahoo_finance', sourceName: 'Yahoo Finance' }), unit: 'fraction', providerAsOf: null,
       observedAt: new Date(Date.now() - (ticker === 'QAK' ? 15 * DAY_MS : 60_000)).toISOString(),
       institutionsFraction: ticker === 'QAM' ? null : .9,
       insidersFraction: ticker === 'QAM' ? 0 : .2,
     } : null,
     earningsModelInputs: ticker==='QA30'||ticker==='QASUSP'?{
-      version:'earnings_model_inputs.v1',symbol:ticker,source:'yahoo_finance',currency:'USD',eps:2,
+      version:'earnings_model_inputs.v1',symbol:ticker,...SEC_SOURCE,currency:'USD',eps:2,
       epsBasis:'provider_trailing_eps',observedAt:modelCaptureTime().toISOString(),
       price:fixture.price,priceDate:modelCaptureTime().toISOString().slice(0,10),priceBasis:'raw',
     }:null,
@@ -305,9 +318,9 @@ export function tickerSummaryFixture(ticker) {
       asOf,
     },
     earningsHistory: ticker === 'QAS' ? [
-      { ticker, earningsDate: '2026-07-30', ...qasResults('2026-07-30', '2026Q3'), fiscalPeriod: '2026Q3', epsActual: 2, epsEstimate: 1.8,
+      { ticker, earningsDate: '2026-07-30', daySourceName: 'Yahoo Finance', figuresSourceName: 'Yahoo Finance', ...qasResults('2026-07-30', '2026Q3'), fiscalPeriod: '2026Q3', epsActual: 2, epsEstimate: 1.8,
         epsSurprisePct: null, revenueActual: null, revenueEstimate: null, revenueSurprisePct: null },
-      { ticker, earningsDate: '2026-04-30', ...qasResults('2026-04-30', '2026Q2'), fiscalPeriod: '2026Q2', epsActual: 1.5, epsEstimate: 1.4,
+      { ticker, earningsDate: '2026-04-30', daySourceName: 'US Securities and Exchange Commission (SEC)', figuresSourceName: 'Yahoo Finance', ...qasResults('2026-04-30', '2026Q2'), fiscalPeriod: '2026Q2', epsActual: 1.5, epsEstimate: 1.4,
         epsSurprisePct: null, revenueActual: null, revenueEstimate: null, revenueSurprisePct: null },
       // No estimate this quarter: the table shows the missing-value mark with its reason.
       { ticker, earningsDate: '2026-01-29', ...qasResults('2026-01-29', '2026Q1'), fiscalPeriod: '2026Q1', epsActual: 1.3, epsEstimate: null,
@@ -315,16 +328,32 @@ export function tickerSummaryFixture(ticker) {
     ] : [],
     ...(['QAS', 'QAM'].includes(ticker) ? { profile: {
       ticker, about: 'A synthetic company description for browser QA.',
-      aboutSource: ticker === 'QAS' ? 'yahoo_finance' : 'data_ops', aboutFetchedAt: '2026-10-30T23:55:00Z',
+      ...(ticker === 'QAS' ? { aboutSource: 'yahoo_finance', aboutSourceName: 'Yahoo Finance' } : { aboutSource: 'data_ops', aboutSourceName: null }), aboutFetchedAt: '2026-10-30T23:55:00Z',
       returns: {}, price: {}, snapshot: [], holdings: [], sectorWeights: [],
-      profile: [], portfolio: [], distributions: [], risk: [],
+      profile: ticker === 'QAM' ? [{ label: 'Country', value: 'US' }] : [], portfolio: [], distributions: [], risk: [],
     } } : {}),
+    // Of a country and listed in another. The others are as an older backend sends them.
+    ...(ticker === 'QAM' ? { homeCountry: countryFixture('QN', 'qa-north', 'Qa North'), listedCountry: countryFixture('US', 'qa-south', 'Qa South') } : {}),
+    ...(FUND_PROFILES[ticker] ? { profile: { ticker, aboutSource: 'yahoo_finance', aboutSourceName: 'Yahoo Finance', aboutFetchedAt: '2026-10-30T23:55:00Z', returns: {}, price: {}, snapshot: [], holdings: [], sectorWeights: [], profile: [], portfolio: [], distributions: [], risk: [], ...FUND_PROFILES[ticker] } } : {}),
     componentMissingInputs: [],
     ...(ticker === 'QAPART' ? { scorecard: partialScorecardFixture() } : {}),
     // A newly listed company's score is not built yet (as in e2e/fixtures/personal.mjs).
     ...(ticker === 'QANEW' ? { scorecard: pendingScorecardFixture() } : {}),
     ...listingsFixture(ticker),
   }
+}
+
+const countryFixture = (code, slug, name) => ({ code, page: { id: `country:${slug}`, kind: 'country', name, hasPage: true } })
+
+/** What the source of a fund says of it. QAFNL's whole list is not held, so its largest holdings and its sectors are these. */
+const FUND_PROFILES = {
+  QAFLC: { about: 'An invented fund that holds the largest companies of an invented market, each by its size.', profile: [{ label: 'Fund family', value: 'Qa Funds' }, { label: 'Category', value: 'Large Blend' }] },
+  QAFNL: {
+    about: 'An invented fund whose holdings are not in any filing that is read. It buys shares of companies of every size.',
+    profile: [{ label: 'Fund family', value: 'Qa Funds' }, { label: 'Website', value: 'https://funds.example.test' }],
+    holdings: [['QAS', 'Qa Short Inc.', 7.25], ['QAM', 'Quality Assurance Micro Devices, Inc.', 5.5], ['QAQ', 'Qa Fifteen Years of Quarters Inc.', null]].map(([symbol, name, weightPercent]) => ({ symbol, name, weightPercent })),
+    sectorWeights: [['Technology', 41.2], ['Healthcare', 18.75], ['Energy', 3.1]].map(([sector, weightPercent]) => ({ sector, weightPercent })),
+  },
 }
 
 const SCORE_LABELS = { value: 'Value', potential: 'Potential', health: 'Health', income: 'Income', momentum: 'Momentum' }
@@ -820,7 +849,7 @@ function qaqQuarterGrowth(period, revenueOf) {
 }
 
 /**
- * QAQ's served inflation per base fiscal year (finance-feature-store P6, `financial_ratios.inflation.v1`),
+ * QAQ's served inflation per base fiscal year (finance-feature-store P6, `financial_ratios.inflation.v2`),
  * and the flags the feature store derives from it: `afterInflation` = (1 + g) / (1 + i) − 1 and the
  * price case. FY2018 and FY2020 grow below inflation (FY2020 shrinks); the pace word (P7) is served
  * from the seventh growth year. Invented.
@@ -830,7 +859,9 @@ function qaqPrices(baseYear, growth) {
   const inflation = QAQ_INFLATION[baseYear]
   const priceCase = Math.abs(growth - inflation) < 0.005 ? 'in-line' : growth > inflation ? 'above' : 'below'
   const pace = baseYear < 2018 ? { paceReason: 'too-few' } : { pace: baseYear >= 2023 ? 'Growing slower' : 'Steady' }
-  return { inflation, afterInflation: (1 + growth) / (1 + inflation) - 1, priceCase, ...pace }
+  // One month between them has no price index, so both years compare the other eleven.
+  const inflationMonthsUsed = baseYear === 2016 || baseYear === 2017 ? 11 : 12
+  return { inflation, inflationMonthsUsed, afterInflation: (1 + growth) / (1 + inflation) - 1, priceCase, ...pace }
 }
 
 /**
@@ -852,6 +883,7 @@ function servedFields(row) {
     currencyChange: change ? { fromCurrency: change.from, toCurrency: change.to, firstPeriodEnd: change.firstPeriodEnd, earlierPeriods: change.earlierPeriods ?? null, firstFiscalYear: change.firstFiscalYear ?? null } : null,
     periodDaysDiffer: flags.periodDaysDiffer ?? null,
     inflation: num(flags.inflation),
+    inflationMonthsUsed: flags.inflationMonthsUsed ?? null,
     afterInflation: num(flags.afterInflation),
     priceCase: flags.priceCase ?? null,
     inflationReason: flags.inflationReason ?? null,
@@ -875,8 +907,8 @@ function statementsPayload(ticker, statementType, periodType) {
     const rows = periodType === 'quarterly' ? [] : growthEdgeRows(statementType ?? 'income_statement')
     return { available: true, reason: rows.length ? null : 'no_financial_statement_rows', symbol: ticker, latestOnly: true, limit: 500, truncated: false, count: rows.length, rows }
   }
-  if (ticker === 'QAQ') {
-    const rows = qaqRows(statementType, periodType === 'quarterly' ? 'quarterly' : 'annual')
+  if (ticker === 'QAQ' || ticker === 'QAQP') {
+    const rows = qaqRows(statementType, periodType === 'quarterly' ? 'quarterly' : 'annual').map((row) => ({ ...row, symbol: ticker }))
     return { available: true, reason: rows.length ? null : 'no_financial_statement_rows', symbol: ticker, latestOnly: true, limit: 500, truncated: false, count: rows.length, rows }
   }
   if (periodType === 'quarterly') {
@@ -971,6 +1003,7 @@ export function tickerCorporateActionsFixture(ticker) {
 const FIGURE_UNITS = {
   operating_margin: 'fraction', net_margin: 'fraction', dividend_yield: 'fraction', payout_ratio: 'fraction',
   market_cap: 'amount', net_cash: 'amount', dividend_rate: 'amount', trailing_annual_dividend_rate: 'amount',
+  expense_ratio: 'fraction', total_assets: 'amount', beta_3y: 'ratio', turnover_rate: 'fraction',
 }
 
 /** Latest fundamentals for the summary: the figures the Overview and Fundamentals share. */
@@ -982,6 +1015,8 @@ export function tickerLatestFundamentalsFixture(ticker) {
     QAP: [['operating_margin', 'Operating Margin', 0.214], ['net_cash', 'Net Cash', 2e9]],
     // It paid nothing in the last year, and its source gives no payout ratio now.
     QAFUND: [['dividend_rate', 'Dividend Rate', 0], ['dividend_yield', 'Dividend Yield', 0], ['payout_ratio', 'Payout Ratio', null, 'not_in_reply']],
+    QAFLC: [['total_assets', 'Total Assets', 41e9], ['dividend_yield', 'Dividend Yield', 0.013], ['beta_3y', 'Beta 3y', 1.02], ['expense_ratio', 'Expense Ratio', 0.0009]],
+    QAFNL: [['total_assets', 'Total Assets', 2.1e9], ['dividend_rate', 'Dividend Rate', 0.62], ['dividend_yield', 'Dividend Yield', 0.015], ['beta_3y', 'Beta 3y', 0.94], ['turnover_rate', 'Turnover Rate', 0.21]],
     QAYIELD: [['dividend_rate', 'Dividend Rate', 1.04], ['dividend_yield', 'Dividend Yield', 0.12], ['payout_ratio', 'Payout Ratio', 2.5],
       ['trailing_annual_dividend_yield', 'Trailing Annual Dividend Yield', 0.12], ['trailing_annual_dividend_rate', 'Trailing Annual Dividend Rate', 1.04]],
   }[ticker] ?? []
@@ -1043,8 +1078,12 @@ export function tickerMarketMetricsFixture(ticker, metric) {
   return { available: true, reason: rows.length ? null : 'no_market_metric_observations', symbol: ticker, count: rows.length, rows }
 }
 
-/** Disclosures: the fixtures file none. */
+/** Disclosures: only QAS, a company, and QAFILED, a fund, have filed something. */
 export function tickerDisclosuresFixture(ticker) {
+  if (ticker === 'QAFILED') {
+    const rows = [{ eventId: 'filing-1', symbol: ticker, domain: 'filings', eventType: 'filing', title: 'Annual report', occursAt: '2026-10-30', documentType: 'N-CSR', documentUrl: 'https://www.sec.gov/Archives/edgar/data/1/000000000026000001/report.htm' }]
+    return { available: true, reason: null, symbol: ticker, count: 1, snapshotMode: 'latest', isPointInTime: false, unavailableDomains: [], rows }
+  }
   const filing = (id, documentType, day, hour, title = 'SEC filing') => ({
     domain: 'filings', eventId: `${ticker}-filing-${id}`, symbol: ticker, eventType: 'filing', title, classification: 'issuer_disclosure', occursAt: day, occursAtRole: 'filing_date',
     knownAt: `${day}T00:00:00Z`, source: 'fixture', primarySource: 'fixture', sourceMetadata: null, dataQualityFlags: null, confidence: null, documentType,

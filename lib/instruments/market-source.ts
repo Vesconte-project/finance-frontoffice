@@ -2,16 +2,19 @@ import 'server-only'
 import { cache } from 'react'
 import { getDisplayCurrencies } from '../display-currency-server'
 import type { Answer } from './answer'
-import { readCoinBeside, readCommodityBeside } from './beside-reader'
+import { readCoinBeside, readCommodityBeside, readIndexBeside } from './beside-reader'
 import { answered, ask, askAt, foundBy, inTime, notFound, unlessUnknown, unsupportedMoney, withPending, type Found } from './ask'
+import type { CoinCompanies } from './coin-companies'
+import { HOLDERS, readCoinCompanies } from './coin-companies-reader'
 import type { CoinFunds } from './coin-funds'
 import { readCoinFunds } from './coin-funds-reader'
 import type { CompaniesMoved } from './commodity-companies'
 import { readCompaniesAround, readCompaniesMoved } from './commodity-companies-reader'
 import { isPending } from './contract'
 import { listedInstrument } from './listed-funds'
+import type { MarketLinks } from './links'
 import { readCoinYears, readDailyMoves, readDeliveries, readMarketRelated, readMarketStudy, readWorldMarkets } from './market-reader'
-import type { CoinBeside, CoinLinks, CoinPortfolio, CoinYears, CommodityBeside, DailyMoves, Deliveries, MarketKind, MarketRelated, MarketStudy, WorldMarkets } from './markets'
+import type { CoinBeside, CoinPortfolio, CoinYears, CommodityBeside, DailyMoves, Deliveries, MarketKind, MarketRelated, MarketStudy, WorldMarkets } from './markets'
 import { PERIODS } from './moving-reader'
 
 /** Reads what the pages of indexes, coins, commodities and company credit draw: one request for each answer, however many blocks use it. */
@@ -43,11 +46,26 @@ export const marketStudy = ({ id, kind, money, line }: MarketAt): Promise<Answer
 /** Ready with null for one that has nothing around it. */
 export const marketRelated = ({ id, kind, money }: MarketAt): Promise<Answer<MarketRelated | null>> => answered(kind, () => inMoney(money, async (counted) =>
   readMarketRelated(await ask(id, `related${asking(kind, counted, undefined)}`, `backend.${kind}.related`), id, { kind, money: counted })))
-/** The funds that hold a coin, in the reader's money. Ready with null for one that has none, and from a backend that does not know the question. */
-export const coinFunds = cache((id: string, money: string): Promise<Answer<CoinFunds | null>> => answered('crypto', () => inMoney(money, async (counted) => {
+/** One answer for the funds and the companies that hold a coin, asked for once more while a part of it could not be read. Null from a backend that does not know the question. */
+const coinHeld = cache((id: string, money: string): Promise<{ counted: string; sent: unknown } | null> => inMoney(money, async (counted) => {
   const read = () => ask(id, `related${asking('crypto', counted, undefined)}`, 'backend.crypto.funds')
-  return readCoinFunds(await withPending(await read(), read), id, counted)
-}).catch(unlessUnknown)))
+  return { counted, sent: await withPending(await read(), read) }
+}).catch(unlessUnknown))
+/** The funds that hold a coin, in the reader's money. Ready with null for one that has none, and from a backend that does not know the question. */
+export const coinFunds = cache((id: string, money: string): Promise<Answer<CoinFunds | null>> => answered('crypto', async () => {
+  const came = await coinHeld(id, money)
+  return came && readCoinFunds(came.sent, id, came.counted)
+}))
+/** The companies that hold it, each in the money of its report. Ready with null as the funds; not loaded while they cannot be read, which is no sign that there are none. */
+export const coinCompanies = cache(async (id: string, money: string): Promise<Answer<CoinCompanies | null>> => {
+  let unread = false
+  const came = await answered('crypto', async () => {
+    const held = await coinHeld(id, money)
+    unread = held !== null && isPending(held.sent, HOLDERS)
+    return held && readCoinCompanies(held.sent, id)
+  })
+  return unread && came.state === 'ready' && !came.data ? { state: 'failed' } : came
+})
 /** Each row has its own last day, so the day asked for only has to be a late one. */
 export const worldMarkets = cache((): Promise<Answer<WorldMarkets>> => answered('index', async () =>
   readWorldMarkets(await askAt(`/v1/instruments/values?kind=index&figures=${Object.keys(PERIODS).join(',')}&dates=${new Date().toISOString().slice(0, 10)}`, 'backend.index.values'))))
@@ -90,7 +108,9 @@ export const companiesAround = cache((id: string): Promise<Answer<MarketRelated 
 export const companiesMoved = cache((id: string): Promise<Answer<CompaniesMoved | null>> => companiesFrom(id, () => exposure(id), () => ask(id, 'exposure', 'backend.commodity.exposure'), readCompaniesMoved))
 const coinBeside = cache((id: string, money: string): Promise<Answer<CoinBeside | null>> => answered('crypto', () => known(inMoney(money, async (counted) =>
   readCoinBeside(await ask(id, `exposure${asking('crypto', counted, undefined)}`, 'backend.crypto.exposure'), id, counted)))))
-export const coinLinks = (id: string, money: string): Promise<Answer<CoinLinks | null>> => partOf(coinBeside(id, money), 'links')
+export const coinLinks = (id: string, money: string): Promise<Answer<MarketLinks | null>> => partOf(coinBeside(id, money), 'links')
+/** What an index moved with by week. Ready with null from a backend that does not know the question. */
+export const indexLinks = cache((id: string): Promise<Answer<MarketLinks | null>> => answered('index', () => known((async () => readIndexBeside(await ask(id, 'exposure', 'backend.index.exposure'), id))())))
 export const coinPortfolio = (id: string, money: string): Promise<Answer<CoinPortfolio | null>> => partOf(coinBeside(id, money), 'portfolio')
 
 /** What a coin's usual day is read beside: the two largest coins, the shares of large US companies, and a currency. Each is there only when the search list has it. */

@@ -58,6 +58,7 @@ import type { PlatformSession } from '../platform-server'
 import { labRemovals, type LabRemovals } from './removals'
 import { choiceParams, parseRunView, viewRefusal, type RunViewAnswer, type RunViewChoice } from './run-view'
 import { parseRunSettings, runSettingsRefusal, type RunSettingsOutcome } from './run-settings'
+import { linkRefusal, parseOpenedLink, type LinkOutcome } from './draft-link'
 import { parseFeatureUse, type FeatureUse } from './feature-use'
 import type { FeatureBoard } from './feature-board'
 import { featureEvidencePath, featureMapPath, parseEvidenceResponse, parseMapResponse, type EvidenceTarget, type FeatureEvidence, type FeatureMap } from './feature-stats'
@@ -81,6 +82,10 @@ export class BackendSource implements ModelLabSource {
 
   static open(session: PlatformSession): BackendSource {
     return new BackendSource(session)
+  }
+
+  get reader(): string {
+    return this.session.userId
   }
 
   private scoped(path: string): string {
@@ -289,6 +294,18 @@ export class BackendSource implements ModelLabSource {
       return parseRunSettings(await response.json())
     } catch (error) {
       const refused = error instanceof PlatformError ? runSettingsRefusal(error.status, error.detail) : null
+      if (refused) return refused
+      throw toModelLabError(error)
+    }
+  }
+
+  /** Read raw, as `runSettings`: the draft's `hyper` keys keep the catalogue's spelling (`draft-link.ts`). */
+  async openLink(link: string): Promise<LinkOutcome> {
+    try {
+      const response = await this.session.request('/model-lab/drafts/open', { method: 'POST', body: { account_id: this.session.account.id, link } })
+      return parseOpenedLink(await response.json())
+    } catch (error) {
+      const refused = error instanceof PlatformError ? linkRefusal(error.status, error.detail) : null
       if (refused) return refused
       throw toModelLabError(error)
     }

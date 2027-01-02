@@ -6,13 +6,8 @@
  * A plan's name and a row's state are worded in `plan-model.ts`, for every page that shows them.
  * The dialogs and blocks drawn with PromptPanel are worded in `lib/state-copy.ts` (`account.*`).
  */
-import type { AccountSection, AiConnection, AiKey, AiProvider } from './model'
-
-export const PROVIDER_NAMES: Readonly<Record<AiProvider, string>> = {
-  anthropic: 'Anthropic',
-  openai: 'OpenAI',
-  xai: 'xAI',
-}
+import type { ConnectionHere } from '../assistant/connection'
+import type { AccountSection, AiConnection } from './model'
 
 export const ACCOUNT_COPY = {
   sections: {
@@ -33,11 +28,13 @@ export const ACCOUNT_COPY = {
   },
 
   /** Said aloud when a block that did not load is read again and arrives. One that fails again says its own title. */
-  loaded: { plan: 'Plan loaded', devices: 'Devices loaded', watchlist: 'Watchlist loaded', deletion: 'Delete account loaded', apps: 'AI apps loaded', keys: 'API keys loaded' },
+  loaded: { plan: 'Plan loaded', devices: 'Devices loaded', watchlist: 'Watchlist loaded', deletion: 'Delete account loaded', apps: 'AI apps loaded' },
 
   /** Under a form that did not go through. The reader's change is still in the form. */
   failed: 'It didn’t go through. Try again.',
   limited: 'Too many tries. Wait a little, then try again.',
+  /** The answer was lost: it does not say that nothing changed. */
+  unconfirmed: 'This couldn’t be confirmed. The list is being read again.',
 
   name: {
     edit: 'Edit name',
@@ -175,6 +172,8 @@ export const ACCOUNT_COPY = {
     line: 'It closes now. For 30 days you can sign in and keep it. After that your sign-in, watchlist and saved research are deleted.',
     /** The same for an account the Model Lab is open to. */
     lineLab: 'It closes now, and a model still running stops for good. For 30 days you can sign in and keep it. After that your sign-in and everything you saved or made here are deleted: watchlist, alerts, research and models.',
+    /** Where this browser is connected to the reader's AI; what the key does at OpenRouter is said after it. */
+    disconnects: 'This browser disconnects from OpenRouter now.',
     /** Folded under the question: what is not deleted with the account, and why. */
     keeps: 'What is not deleted',
     kept: [
@@ -219,50 +218,40 @@ export const ACCOUNT_COPY = {
   ai: {
     app: {
       title: 'Your AI app',
-      /** The same sentence before the block exists, which is all production shows, and after. The signing in is done in the app. */
+      /** The same sentence before the block exists and after. The signing in is done in the app. */
       line: 'Claude, ChatGPT or another AI app reads Vesconte for you once you sign in from that app. It only reads.',
+      /** In its place while an app can also prepare a test: that saves and runs nothing, and is more than reading. */
+      lineWithTests: 'Claude, ChatGPT or another AI app reads Vesconte for you once you sign in from that app. It can also prepare a Model Lab test. Only you can run it.',
       lastUsed: 'Last used',
       notUsed: 'Not used yet',
-      status: { active: 'Active', blocked: 'Blocked', expired: 'Expired' } satisfies Record<AiConnection['status'], string>,
+      status: { active: 'Active', blocked: 'Blocked', expired: 'Expired', unconfirmed: 'Not confirmed', gone: 'No longer connected' } satisfies Record<AiConnection['status'], string>,
       block: 'Block',
       blocked: '{name} blocked',
       allow: 'Allow again',
       allowed: '{name} allowed again',
+      full: 'Too many apps are active. Block another one first.',
+      goneLine: 'This app is no longer connected to your account.',
     },
     key: {
+      /** Before either side is open. */
       title: 'Your API key',
-      /** Who pays stays in it once a key is saved: that is when it starts to cost money. */
       line: 'Your own API key from Anthropic (Claude), OpenAI (ChatGPT) or xAI (Grok) runs AI answers here. The provider bills you.',
-      /** Read before a key is pasted. Drawn as three rows in the dialog; a page may use them too. */
-      facts: [
-        { key: 'bill', label: 'Billing', line: 'The provider bills you for each answer.' },
-        { key: 'saving', label: 'Saving', line: 'Checked before it is saved, never shown again.' },
-        { key: 'advice', label: 'Best key', line: 'One made only for Vesconte, with a spending limit.' },
-      ],
-      add: 'Add API key',
-      addTitle: 'Add your API key',
-      replace: 'Replace',
-      replaceTitle: 'Replace your {name} API key',
-      provider: 'Provider',
-      field: '{name} API key',
-      show: 'Show',
-      hide: 'Hide',
-      save: 'Check and save',
-      checking: 'Checking',
-      missing: 'Paste your {name} API key.',
-      otherProvider: 'This is an API key from {name}.',
-      notAnApiKey: 'Use an API key, not a sign-in token or admin key.',
-      replaces: 'Replaces the API key ending {last}.',
-      saved: '{name} API key saved',
-      remove: 'Remove',
-      removed: '{name} API key removed',
-      ending: 'API key ending {last}',
-      status: { working: 'Working', refused: 'Refused', 'no-credit': 'No credit left' } satisfies Record<AiKey['status'], string>,
-      statusLine: {
-        working: null,
-        refused: '{name} refused this key. Replace it.',
-        'no-credit': 'Add credit at {name}.',
-      } satisfies Record<AiKey['status'], string | null>,
+      providers: ['Anthropic', 'OpenAI', 'xAI'],
+      /** Once a side is open: the name the panel gives it, and the one provider there is. */
+      open: 'Your own AI',
+      provider: 'OpenRouter',
+      lines: {
+        'being-built': 'Your own OpenRouter key runs AI answers here. You pay OpenRouter for each question.',
+        connect: 'Open Ask, in the corner of a company page, and connect OpenRouter. You pay OpenRouter for each question.',
+        connected: 'Ask, on company pages, uses it. You pay OpenRouter for each question. The key stays in this browser.',
+      },
+      /** In this browser. */
+      status: { none: 'Not connected', connected: 'Connected', ended: 'The connection ended' } satisfies Record<ConnectionHere['status'], string>,
+      until: 'until {date}',
+      /** Where the browser keeps nothing of it. */
+      untilReload: 'until you reload this page',
+      disconnect: 'Disconnect',
+      disconnected: 'OpenRouter disconnected',
     },
   },
 } as const

@@ -1,0 +1,59 @@
+/* The hero runs up under the fixed header by exactly the space the app shell
+   reserves for it (sharedHeaderOffsetClass), so its content starts where every
+   other page's does. */
+.page {
+  --ticker-header-offset: 72px;
+  /* Where what a reader is brought to stops: clear of the site's header, and on a phone of the folded band. */
+  --stop-under: calc(var(--ticker-header-offset) + 1rem);
+  /* The ticker universe (TickerUniverse) paints behind everything in here. */
+  position: relative;
+  isolation: isolate;
+  min-width: 0;
+  margin-top: calc(var(--ticker-header-offset) * -1);
+}
+
+.content {
+  position: relative;
+  width: 100%;
+  /* Spec PRD-78 "Disposição e ecrãs": 20px side margin on phones (14px below
+     340px), 24px from tablet, and a 1400px maximum on wide screens. */
+  max-width: 1400px;
+  margin-inline: auto;
+  padding: 20px 20px 56px;
+}
+
+@media (max-width: 339.98px) {
+  .content {
+    padding-inline: 14px;
+  }
+}
+
+:global(.app-shell:has([data-stock-ticker-layout]) .app-header__inner) {
+  border-bottom-color: transparent;
+  background: transparent;
+}
+
+:global(.app-shell:has([data-stock-ticker-layout]) .app-header:focus-within .app-header__inner) {
+  border-bottom-color: transparent;
+}
+
+@media (min-width: 768px) {
+  .content {
+    padding-inline: 24px;
+  }
+}
+
+/* Phone (PRD-84): the ticker band carries the site header's brand, search and
+   menu, so the site header steps aside on ticker pages. The band sits at the
+   top of the page instead of under the header (BandShell). Its folded height is as
+   many lines as its figures take, so it is measured (SiteChromeMotion): until then,
+   that of three lines. */
+@media (max-width: 767.98px) {
+  .page {
+    --stop-under: var(--band-folded, 8rem);
+  }
+
+  :global(.app-shell:has([data-stock-ticker-layout]) .site-header) {
+    display: none;
+  }
+}

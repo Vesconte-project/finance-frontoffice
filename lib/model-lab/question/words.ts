@@ -145,6 +145,8 @@ function next(s: Statement, answer: Answer): FiveNumber {
   // With too few events it was not measured, and the rest of the answer stands.
   if (s.next?.state === 'measured') {
     const held = drawn(s.next.held_in_100, 'in_100')
+    // For a strong link nobody measured how often there was nothing.
+    if (s.next.held_when_nothing_in_100 === null) return { ...base, value: { number: held, unit: 'times in 100' }, says: `In ${count(s.next.stretches)} stretches of other real series, a link as strong as this kept its direction in the years after ${held} times in 100.` }
     const none = drawn(s.next.held_when_nothing_in_100, 'in_100')
     return { ...base, value: { number: `${held} or ${none}`, unit: 'times in 100' }, says: `In ${count(s.next.stretches)} stretches of other real series, a link kept its direction in the years after ${held} times in 100 when there was one, and ${none} when there was none.` }
   }

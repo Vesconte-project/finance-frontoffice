@@ -25,7 +25,7 @@ import styles from './RankedBars.module.css'
  * Bars share one scale from zero. `max` fixes it, for two lists read together, and `min` its other side.
  *
  * With `onSelect` a row is chosen instead of opened, for a list that leads another chart; the
- * chosen one is marked. Rows then carry no link. Without it, `selected` marks the row the page is of, or the one that holds a value of today.
+ * chosen one is marked. Rows then carry no link, and one without a value is chosen only where it is `selectable`. Without it, `selected` marks the row the page is of, or the one that holds a value of today.
  *
  * `reference` stands one named level across every bar ("Ordinary day"). Rows with a `mini`
  * draw it beside the bar, all on `miniDomain`; `miniLabel` names what it shows, once.
@@ -123,14 +123,14 @@ export default function RankedBars({
               <span className={styles.value}>
                 {row.value === null
                   ? <MissingValue variant="label" reason={row.missing ?? 'Not known'} />
-                  : signed ? formatSignedInstrumentValue(row.value, unit) : formatInstrumentValue(row.value, unit)}
+                  : row.written ?? (signed ? formatSignedInstrumentValue(row.value, unit) : formatInstrumentValue(row.value, unit))}
               </span>
               {row.under ? <span className={styles.under}>{row.under}</span> : null}
             </>
           )
           return (
             <li key={row.key} className={styles.item} data-rest={row.rest ? 'true' : undefined} data-late={late[named.indexOf(row)]} data-after-gap={bothEnds && afterGap(late, named.indexOf(row)) ? '' : undefined}>
-              {onSelect && !row.rest && row.value !== null
+              {onSelect && !row.rest && (row.value !== null || row.selectable)
                 ? <button type="button" className={styles.row} aria-pressed={row.key === selected} onClick={() => onSelect(row.key)}>{body}</button>
                 : row.href
                 ? <Link prefetch={false} href={row.href} className={styles.row} aria-current={row.key === selected || undefined}>{body}</Link>

@@ -1,6 +1,6 @@
 import type { ColumnItem, DotRow } from '../charts-rows'
 import type { CostBlock, MarginPanel, PriceLane } from '../charts-market'
-import type { FallsData, HeatCell, HeatColumn, LaneEvent, ScatterItem } from '../charts-time'
+import type { HeatCell, HeatColumn, LaneEvent, ScatterItem } from '../charts-time'
 import type { Balance, CommodityCompanies, CommodityEconomy, CommodityOverview, CropSupply, EnergySupply, ForecastErrors, LinesView, MetalSupply, Producers, StocksView } from '../commodity'
 import { formatInstrumentDate, formatInstrumentValue } from '../format'
 import { asKnownOn } from '../known'
@@ -10,17 +10,18 @@ import type { ViewChoice, TabChoices } from '../../view-params'
 import { pageHref } from './open'
 import { priceOf } from './companies'
 import { marketFrame } from './country'
-import { beside, changeOver, datesOf, fallsOf, fewerDays, latest, PRICE_CHANGE, rangesFor, standing, trendOver, madeLink } from './derive'
+import { beside, changeOver, latest, PRICE_CHANGE, rangesFor, standing, trendOver, madeLink } from './derive'
 import { EURO_INFLATION, INFLATION_12M as INFLATION, PRICE_INDEX } from './economy'
 import { sharesWhenMoved } from './moved'
 import { DOLLAR_PRICE, GOLD_PRICE, OIL_PRICE as wti } from './prices'
 import { dailySeries, LAST_DAY, LAST_MONTH, monthlySeries, seeded, weeklySeries } from './seed'
 import { FUND } from './shell'
 import { average, monthEnds, monthsAfter, round } from './sums'
+import { timesOf } from './times'
 
 /**
  * Three commodities in one invented world: oil (energy), gold (a precious metal) and wheat (a
- * crop). Oil's price is the shell's own; stocks, balances, falls, seasons and inflation shares
+ * crop). Oil's price is the shell's own; stocks, balances, seasons and inflation shares
  * are worked out from one set of lines, so the tabs cannot disagree.
  * tests/currency-commodity-fixtures.test.ts checks the sums.
  */
@@ -104,20 +105,21 @@ function stocksOf(product: keyof typeof PRODUCTS, order: number): Record<keyof t
   return { gulf: asKnownOn(all.gulf, LAST_DAY), midwest: asKnownOn(all.midwest, LAST_DAY), us: asKnownOn(all.us, LAST_DAY) }
 }
 /** The same week in the five calendar years before. */
-const sameWeek = (points: readonly SeriesPoint[], date: string) => {
-  const year = Number(date.slice(0, 4)), week = weekOf(date)
-  return points.flatMap((point, index) => (Number(point.date.slice(0, 4)) >= year - 5 && Number(point.date.slice(0, 4)) < year && weekOf(point.date) === week ? [{ value: point.value, index }] : []))
+const sameWeekOf = (points: readonly SeriesPoint[]) => {
+  const weeks: { year: number; value: number; index: number }[][] = Array.from({ length: 52 }, () => [])
+  points.forEach(({ date, value }, index) => weeks[weekOf(date)].push({ year: Number(date.slice(0, 4)), value, index }))
+  return (date: string) => { const year = Number(date.slice(0, 4)); return weeks[weekOf(date)].filter((one) => one.year >= year - 5 && one.year < year) }
 }
 function stocksView(points: readonly SeriesPoint[]): StocksView {
   const shown = points.filter((point) => point.date >= '2020')
   const series = [{ key: 'stocks', label: 'In storage', points: shown }]
-  const past = shown.map((point) => ({ date: point.date, same: sameWeek(points, point.date) }))
+  const sameWeek = sameWeekOf(points), past = shown.map((point) => ({ date: point.date, same: sameWeek(point.date) }))
   return {
     series, ranges: rangesFor(series, ['1Y', '3Y', 'All'], { unit: 'percent', tone: 'neutral' }),
     usual: { label: 'Same week, 5 years before', points: past.map(({ date, same }) => ({ date, low: Math.min(...same.map((item) => item.value)), high: Math.max(...same.map((item) => item.value)) })) },
     weeks: points.slice(-26).map((point, index) => {
       const at = points.length - 26 + index
-      const usual = sameWeek(points, point.date).filter((item) => item.index > 0).map((item) => points[item.index].value - points[item.index - 1].value)
+      const usual = sameWeek(point.date).filter((item) => item.index > 0).map((item) => points[item.index].value - points[item.index - 1].value)
       return { key: point.date, label: formatInstrumentDate(point.date).replace(/, \d+$/, ''), name: `Week to ${formatInstrumentDate(point.date)}`, values: [round(point.value - points[at - 1].value, 1)], tick: round(average(usual), 1) }
     }),
   }
@@ -126,25 +128,6 @@ const allStocks = (Object.keys(PRODUCTS) as (keyof typeof PRODUCTS)[]).map((prod
 export const US_CRUDE = allStocks[0][1].us
 
 /* ---------- Overview ---------- */
-
-/** The five deepest falls on daily closes, with fewer days of the older years to draw. */
-const deepest = (points: readonly SeriesPoint[]): FallsData => {
-  const { points: below, falls } = fallsOf(points, { back: 'half' })
-  return { back: 'half', points: fewerDays(below, datesOf(falls), 5), falls }
-}
-
-/** The spans of the returns block, in the days a market is open. */
-const SPANS = [['1W', '1 week', 5], ['1M', '1 month', 21], ['3M', '3 months', 63], ['6M', '6 months', 126], ['1Y', '12 months', 261]] as const
-/** The change over each span, and the size of a middling one over the same span in ten years. */
-function returnsOf(points: readonly SeriesPoint[]): RankedRow[] {
-  const last = latest(points)
-  return SPANS.map(([key, name, days]) => {
-    const change = key === '1W' ? round((last.value / points.filter((point) => point.date <= '2026-12-11').at(-1)!.value - 1) * 100) : changeOver(points, key, PRICE_CHANGE)!.value
-    const recent = points.slice(-2610).filter((point) => point.value > 0)
-    const sizes = recent.slice(days).map((point, index) => Math.abs(point.value / recent[index].value - 1) * 100).sort((a, b) => a - b)
-    return { key, name, value: change, basis: `usually ±${formatInstrumentValue(round(sizes[Math.floor(sizes.length / 2)], 1), PERCENT)}` }
-  })
-}
 
 const bonds = dailySeries('2007-03-01', { seed: 1051, noise: 0.007, through: [['2007-03-01', 71], ['2008-11-03', 69], ['2012-08-01', 92], ['2016-07-08', 101], ['2018-11-08', 97], ['2020-08-05', 113], ['2022-10-20', 86], ['2024-09-16', 96], [LAST_DAY, 99]] })
 const quarterEnds = (points: readonly SeriesPoint[]) => monthEnds(points).filter((point) => Number(point.date.slice(5)) % 3 === 0 && point.date < '2026-12')
@@ -201,8 +184,7 @@ export function oilOverview(grade: Grade): CommodityOverview {
         { key: 'dollar', label: 'Dollar', unit: 'US dollar by trade, index', view: lines(recent(DOLLAR_PRICE), 'US dollar', SHORT, { unit: 'percent', tone: 'neutral' }) },
       ],
     },
-    falls: { asTraded: deepest(price), afterInflation: deepest(real) },
-    returns: returnsOf(price),
+    times: timesOf(price, { id: 'commodity:crude-oil', kind: 'commodity' }),
     withOthers: { shares: quarterDots(price, FUND.series.find((series) => series.key === 'price')!.points), bonds: quarterDots(price, bonds) },
     connections: OIL_LINKS,
     lastYear: trendOver(price, '1Y', PRICE_CHANGE).mini,
@@ -214,7 +196,7 @@ export function oilOverview(grade: Grade): CommodityOverview {
 /* ---------- Overview: the main chart ---------- */
 
 /** Of each week, the lowest and highest of the same week in the five years before, once there are five. */
-const usualWeeks = US_CRUDE.filter((point) => point.date >= '2020').map((point) => { const same = sameWeek(US_CRUDE, point.date).map((item) => item.value); return { date: point.date, low: Math.min(...same), high: Math.max(...same) } })
+const sameWeekOfCrude = sameWeekOf(US_CRUDE), usualWeeks = US_CRUDE.filter((point) => point.date >= '2020').map((point) => { const same = sameWeekOfCrude(point.date).map((item) => item.value); return { date: point.date, low: Math.min(...same), high: Math.max(...same) } })
 const SPARE_OUTPUT = monthlySeries('2010-01', { seed: 1129, noise: 0.18, absolute: true, decimals: 2, through: [['2010-01', 4.4], ['2011-09', 2.4], ['2016-06', 1.3], ['2018-10', 1.6], ['2020-06', 8.8], ['2022-08', 2.1], ['2024-02', 4.6], ['2025-12', 3.4], [LAST_MONTH, 2.9]] })
 const STOCKS_YEARS = US_CRUDE.filter((point) => point.date >= '2021-12-18').map((point) => point.value)
 /** The spare output of the producers' group, and what the first year of futures says against today: above zero, oil now costs more than oil later. */
@@ -329,7 +311,7 @@ const goldTonnes = QUARTERS.map((_, index) => BOUGHT.map(([from, to, stray]) => 
 goldTonnes[5][0] = 251
 goldTonnes[5][4] = 428
 const OUNCES = 32_150.7
-const goldQuarter = (quarter: string) => average(GOLD_PRICE.filter((point) => point.date.slice(0, 7) > monthsAfter(quarter, -3) && point.date.slice(0, 7) <= quarter).map((point) => point.value))
+const goldQuarter = (quarter: string) => { const before = monthsAfter(quarter, -3); return average(GOLD_PRICE.filter(({ date }) => { const month = date.slice(0, 7); return month > before && month <= quarter }).map((point) => point.value)) }
 const buyerItems = (values: readonly (readonly number[])[]): ColumnItem[] => QUARTERS.map((quarter, index) => ({
   key: quarter, label: `Q${Number(quarter.slice(5)) / 3} '${quarter.slice(2, 4)}`, name: quarterName(quarter), values: values[index], total: total(values[index]),
 }))
@@ -343,7 +325,7 @@ const MINES: readonly (readonly [start: number, tonnes: number, built: boolean])
 ]
 export const GOLD_SUPPLY: MetalSupply = {
   buyers: BUYERS,
-  demand: { tonnes: buyerItems(goldTonnes), dollars: buyerItems(goldTonnes.map((values, index) => values.map((value) => Math.round(value * OUNCES * goldQuarter(QUARTERS[index]))))) },
+  demand: { tonnes: buyerItems(goldTonnes), dollars: buyerItems(goldTonnes.map((values, index) => { const price = goldQuarter(QUARTERS[index]); return values.map((value) => Math.round(value * OUNCES * price)) })) },
   producers: producersOf(['output', 'exports', 'reserves'], [
     ['China', 'china', 104, 36, 10.4, 1.1, 4.9], ['Russia', 'russia', 98, 57, 9.3, 2.4, 18.8], ['Australia', 'australia', 134, -25, 8, 9.6, 18.8], ['Canada', 'canada', -108, 56, 5.6, 6.9, 5], ['United States', 'united-states', -104, 40, 4.5, 8.8, 4.7],
     ['Ghana', 'ghana', -1, 8, 4.1, 4.8, 1.6], ['Mexico', 'mexico', -102, 23, 3.7, 2.2, 2.2], ['Indonesia', 'indonesia', 114, -2, 3.5, 2, 5.6], ['Peru', 'peru', -75, -10, 3.4, 3.8, 3.9], ['Uzbekistan', 'uzbekistan', 64, 41, 3.3, 3.1, 2.8], ['South Africa', 'south-africa', 25, -29, 2.8, 5.4, 7.8], ['Brazil', 'brazil', -52, -10, 2.2, 1.4, 3.8], ['Switzerland', 'switzerland', 8, 47, 0, 21.3, 0], ['United Kingdom', 'united-kingdom', -2, 53, 0, 10.7, 0],

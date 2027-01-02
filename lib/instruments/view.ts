@@ -22,10 +22,10 @@ export type InstrumentUnit =
   /** Percentage points. Two decimals, or as many as the source publishes. */
   | { kind: 'points'; decimals?: number; most?: number; /** Published rounded, so that a zero can be a little more or a little less: "about 0 pts". */ about?: true }
   /** A plain number, with what it counts right after it where the name does not say: 417.3M, 2.9M/day. */
-  | { kind: 'index'; decimals?: number; after?: string; sent?: number }
-  | { kind: 'count' }
+  | { kind: 'index'; decimals?: number; /** More decimals for a value that has them: 4.2 beside 45. */ most?: number; after?: string; sent?: number }
+  | { kind: 'count'; /** Of a shortened one, 1.21M: one where nothing is said. */ decimals?: number }
 
-/** A day (`2026-12-18`) or the period a figure is of: a month (`2026-11`), a quarter (`2026-Q2`), a year (`2025`). In one series all are alike, so they sort as text. */
+/** A day (`2026-12-18`) or the period a figure is of: a month (`2026-11`), a quarter (`2026-Q2`), half a year (`2026-S1`), a year (`2025`). In one series all are alike, so they sort as text. */
 export type InstrumentDate = string
 
 /**
@@ -79,6 +79,9 @@ export type InstrumentThrough = { name: string; changes: readonly InstrumentChan
 /** A main value under some choices: `{ for: { currency: 'EUR', known: '2024-12-31' }, value, change }`. */
 export type InstrumentView = { for: Partial<Record<ViewParam, string>> } & Pick<InstrumentIdentity, 'value' | 'change' | 'through'>
 
+/** Whether the reader keeps a listing on the watchlist. `unavailable`: that could not be read. */
+export type Saved = { signedIn: boolean; initialInWatchlist: boolean; unavailable?: boolean }
+
 export type InstrumentIdentity = {
   kind: InstrumentKind
   name: string
@@ -104,6 +107,8 @@ export type InstrumentIdentity = {
    * tells it with no choice to follow, when the figures came too late for the band.
    */
   follows?: PageView | PageViews | 'tab'
+  /** The figures of the band, where the page does not wait for them: it keeps their place until they come. */
+  soon?: Promise<Pick<InstrumentIdentity, 'value' | 'change'>>
   /** The default's figures came too late for the band: it keeps their place. Without it, no value means there is none. */
   late?: boolean
 }
@@ -150,6 +155,8 @@ export type InstrumentSeries = {
   points: readonly SeriesPoint[]
   /** The first periods of another way of counting, oldest first (`recounted.ts`): the line stops before each and starts again on it. One can come after the last point. Left out when there is none. */
   breaks?: readonly InstrumentDate[]
+  /** The first days at an exchange rate of another source, oldest first (`rate-sources.ts`): the line goes on over them. Left out when there is none. */
+  rateBreaks?: readonly InstrumentDate[]
   /** `steps` for a rate that holds until the next decision, `dots` for figures reported apart from each other. A line by default. */
   draw?: 'line' | 'steps' | 'dots'
   /** How its own figures are written, when the source publishes fewer decimals than the line beside it. */
@@ -163,6 +170,8 @@ export type SeriesRange = {
   from: InstrumentDate
   /** "since Apr 12, 2001", where the change does not start when the range's name says. */
   late?: string
+  /** Its two ends have exchange rates of different sources (`rate-sources.ts`): the change says so, and so does a list of them. */
+  acrossRates?: true
   /** The change over the range, one per series that has one. */
   changes: readonly (InstrumentChange & { series: string })[]
   /**
@@ -178,7 +187,7 @@ export type SeriesRange = {
 /** A shaded stretch between two of the chart's own lines, or between a low and a high of its own. */
 export type SeriesArea = { label: string; /** Between two lines that cross: what the stretch means where the second is above the first. */ crossed?: string } & (
   | { between: readonly [upper: string, lower: string] }
-  | { points: readonly { date: InstrumentDate; low: number; high: number }[] }
+  | { points: readonly { date: InstrumentDate; low: number; high: number }[]; /** Each date of the line has one of its own or none: nothing is drawn or read between two dates with one. */ exact?: true }
 )
 
 /** A named stretch of dates shaded behind the lines: a long fall. */
@@ -193,6 +202,10 @@ export type RankedRow = {
   href?: string
   value: number | null
   missing?: string
+  /** The value in words, where it is less exact than the others of the list: "about 24%". */
+  written?: string
+  /** It can be chosen without a value too: a region on a map, whose line has earlier years. */
+  selectable?: true
   /** What the row rests on: "held by QAOIL, 8.2%". */
   basis?: string
   /** What is said of the value, in a line of its own under the row: how far it could be off. */

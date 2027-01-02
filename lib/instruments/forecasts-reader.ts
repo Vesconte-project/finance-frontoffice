@@ -79,7 +79,7 @@ const precise = (unit: InstrumentUnit): InstrumentUnit => (unit.kind === 'percen
 
 function followedIn(value: unknown, where: string): Followed {
   const raw = object(value, where)
-  return { value: number(raw.value, `${where}.value`), says: oneOf<FollowedSays>('level_at_end', 'average', 'change_of_averages')(raw.says, `${where}.says`), early: flag(raw.early, `${where}.early`) }
+  return { value: number(raw.value, `${where}.value`), says: oneOf<FollowedSays>('level_at_end', 'level_after_meeting', 'average', 'change_of_averages')(raw.says, `${where}.says`), early: flag(raw.early, `${where}.early`) }
 }
 
 /** What was expected of the instrument, and what followed. */

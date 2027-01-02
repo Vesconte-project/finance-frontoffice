@@ -4,6 +4,7 @@ import { expect, test, type Page } from '@playwright/test'
 import { clerk, clerkSetup } from '@clerk/testing/playwright'
 import { createClerkClient } from '@clerk/backend'
 import { fixtureId } from '../../lib/model-lab/fixtures/random'
+import { hydrated } from '../fixtures/hydrated'
 
 /*
  * Captures for the Model Lab IA shell's contact sheet (F1.1): the Lab home, a thesis,
@@ -57,7 +58,7 @@ async function preview(page: Page, state: string) {
 }
 
 async function shot(page: Page, name: string, full = true) {
-  await page.waitForLoadState('networkidle').catch(() => undefined)
+  await hydrated(page)
   await page.waitForTimeout(400)
   await page.screenshot({ path: join(out, `${name}.png`), fullPage: full })
   words[name] = await page.evaluate(() => (document.querySelector('main')?.innerText ?? document.body.innerText).split(/\s+/).filter(Boolean).length)

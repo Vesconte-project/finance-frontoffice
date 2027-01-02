@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { useSearchParams } from 'next/navigation'
+import { writeInTurn } from '@/lib/address-turn'
 
 /** How long a slider has to rest before its place is written: a browser refuses an address that changes with every step. */
 const REST_MS = 250
@@ -23,12 +24,7 @@ export function useAddressChoice<T extends string>(name: string, options: readon
   const choose = useCallback((value: T) => {
     setOwn({ value, over: raw })
     clearTimeout(timer.current)
-    const write = () => {
-      const address = new URL(window.location.href)
-      if (value === fallback) address.searchParams.delete(name)
-      else address.searchParams.set(name, value)
-      window.history.replaceState(null, '', address)
-    }
+    const write = () => writeInTurn({ [name]: value === fallback ? null : value }, () => setOwn(null))
     if (rests) timer.current = setTimeout(write, REST_MS)
     else write()
   }, [raw, fallback, name, rests])

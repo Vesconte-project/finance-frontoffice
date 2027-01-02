@@ -1630,6 +1630,16 @@ html.atlas-immersive .atlas-view {
   --chrome-dur: 0.5s;
 }
 
+/* A column beside the page takes its room from the page's width (components/page-room). The header and
+   the company pages measure themselves by the width that is left, never by the window. */
+:root {
+  --page-room: 0px;
+  --page-width: calc(100vw - var(--page-room));
+}
+body {
+  margin-right: var(--page-room);
+}
+
 /* --- Header: hide on scroll-down, reveal on scroll-up + condense to a pill ---
    The shell is a transparent positioning container only — it carries no
    background or divider line, so nothing shows through behind the pill while it
@@ -1637,6 +1647,7 @@ html.atlas-immersive .atlas-view {
    in BOTH states, so condensing is one continuous surface (no grey band). */
 .site-header {
   --site-header-rest-bar-height: 68px;
+  container: site-header / inline-size;
   transition: transform var(--chrome-dur) var(--chrome-ease);
   will-change: transform;
 }
@@ -1730,6 +1741,12 @@ html.chrome-collision .site-header:focus-within {
   background: var(--vesconte-logo) left center / contain no-repeat;
 }
 
+[data-vesconte-mark='symbol'] {
+  width: 100%;
+  aspect-ratio: 1;
+  background-image: var(--vesconte-symbol);
+}
+
 .site-header__brand {
   container: vesconte / inline-size;
   width: 155px;
@@ -1786,7 +1803,7 @@ html[data-scroll-profile='operational'] .site-header[data-internal] .site-header
   /* The search column gives way below ~1100px. Held at 520px, the two side
      columns got ~150px each at 820px, and the signed-in cluster (Today,
      Correlation, account: ~250px) pushed the account trigger off the screen. */
-  --site-header-search-max: min(520px, calc(100vw - 580px));
+  --site-header-search-max: min(520px, calc(var(--page-width) - 580px));
   grid-template-columns: minmax(0, 1fr) minmax(0, var(--site-header-search-max)) minmax(0, 1fr);
 }
 .site-header[data-internal] .site-header__row [data-header-search] {
@@ -1968,7 +1985,7 @@ html.chrome-scrolled .site-header__row:not([data-menu-open]) [data-header-search
 }
 .site-header__context:focus-visible {
   outline: 2px solid var(--accent);
-  outline-offset: -2px;
+  outline-offset: 2px;
 }
 /* After back to top, the page heading that took focus shows the focus ring
    (HeaderContext focusPageTop), also when the press came from a pointer. */
@@ -1977,6 +1994,7 @@ html.chrome-scrolled .site-header__row:not([data-menu-open]) [data-header-search
   outline-offset: 4px;
   border-radius: 4px;
 }
+[data-returned-focus]:focus-visible { outline-offset: 2px; }
 .site-header__context-plate {
   display: inline-flex;
   flex-shrink: 0;
@@ -2000,7 +2018,7 @@ html.chrome-scrolled .site-header__row:not([data-menu-open]) [data-header-search
   flex-shrink: 0;
   color: var(--text-muted);
 }
-@media (max-width: 64rem) {
+@container site-header (width <= 64rem) {
   /* Too narrow for the name beside the search: the plate and the tab say it
      (the button's accessible name keeps the name). */
   [data-header-context='company'] .site-header__context-name {
@@ -2263,7 +2281,7 @@ html.chrome-scrolled .site-header[data-internal] .site-header__row:not([data-men
 .site-header__dropgrid > [data-menu-tile]:last-child:nth-child(even) {
   grid-column: span 2;
 }
-@media (min-width: 768px) and (max-width: 1024px) {
+@container site-header (768px <= width <= 1024px) {
   .site-header__dropgrid {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
@@ -2519,7 +2537,7 @@ html.chrome-scrolled .site-header[data-internal] .site-header__row:not([data-men
   }
   .site-header__search-trigger:focus-visible {
     outline: 2px solid var(--accent);
-    outline-offset: -2px;
+    outline-offset: 2px;
   }
   /* At the top of the homepage, give the hidden search button's space to
      the logo. Restore the button for keyboard focus as well as on scroll. */
@@ -2608,7 +2626,7 @@ html.chrome-scrolled .site-header[data-internal] .site-header__row:not([data-men
   }
   .site-header__search-cancel:focus-visible {
     outline: 2px solid var(--accent);
-    outline-offset: -2px;
+    outline-offset: 2px;
   }
 }
 @media (max-width: 767px) and (prefers-reduced-motion: reduce) {
@@ -3601,6 +3619,8 @@ html.chrome-scrolled .dock-search {
   --text-body: color-mix(in srgb, var(--text) 72%, var(--text-muted));
   --text-small: color-mix(in srgb, var(--text) 80%, var(--text-muted));
   --accent: #2557D6;
+  /* The bars beside the coloured ones: 3 to 1 on a panel and on the page, and in dark as far from the accent as that allows. */
+  --quiet-bar: color-mix(in srgb, var(--text) 50%, var(--surface));
   --up: #0F7B55;
   --down: #C2362B;
   --btn-primary-bg: #2557D6;
@@ -3653,6 +3673,7 @@ html.chrome-scrolled .dock-search {
     --text-body: color-mix(in srgb, var(--text-muted) 85%, var(--text));
     --text-small: color-mix(in srgb, var(--text-muted) 52%, var(--text));
     --accent: #C99A48;
+    --quiet-bar: color-mix(in srgb, var(--text) 40%, var(--surface));
     --up: #6FAF86;
     --down: #D07565;
     --btn-primary-bg: #ECE6DA;
@@ -3698,6 +3719,7 @@ html.chrome-scrolled .dock-search {
     --text-body: color-mix(in srgb, var(--text-muted) 85%, var(--text));
     --text-small: color-mix(in srgb, var(--text-muted) 52%, var(--text));
     --accent: #C99A48;
+    --quiet-bar: color-mix(in srgb, var(--text) 40%, var(--surface));
     --up: #6FAF86;
     --down: #D07565;
     --btn-primary-bg: #ECE6DA;
@@ -3825,6 +3847,8 @@ html.chrome-scrolled .dock-search {
   --signal-bearish: var(--down);
   --signal-neutral: var(--text-muted);
   --signal-warn: var(--text-muted);
+  --font-plex-sans: var(--font-plex-sans-latin), var(--font-plex-sans-symbols), var(--font-plex-sans-complete);
+  --font-plex-mono: var(--font-plex-mono-latin), var(--font-plex-mono-symbols), var(--font-plex-mono-complete);
   --font-display: var(--font-plex-sans);
   --font-body: var(--font-plex-sans);
   --font-mono: var(--font-plex-mono);
@@ -3834,11 +3858,16 @@ html.chrome-scrolled .dock-search {
 html, body { background: var(--bg); color: var(--text); font-family: var(--font-body), sans-serif; }
 body { font-weight: 400; font-variant-numeric: tabular-nums; }
 h1, h2, h3, .marketing-logo-type { font-family: var(--font-display), sans-serif; letter-spacing: -0.01em !important; }
-:is(h1, h2, h3, h4, h5, h6, b, strong, .font-semibold, .font-bold, .font-extrabold, .font-black) { font-weight: 500; }
+/* Weighs less than the weight a component gives its own title, in whatever order the files arrive. */
+:is(h1, h2, h3, h4, h5, h6, b, strong, :where(.font-semibold, .font-bold, .font-extrabold, .font-black)) { font-weight: 500; }
 .marketing-logo-type { font-size: 0.9375rem; font-weight: 500; text-transform: uppercase; letter-spacing: 0.2em !important; color: var(--text); }
 :is(button, input, select, textarea, nav, label) { font-family: var(--font-body), sans-serif; }
 :is(input, textarea)::placeholder { color: var(--text-muted); opacity: 1; }
-:is(a, button, input, select, textarea, [tabindex]):focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+/* Weighs less than the ring a component draws for itself (.name:focus-visible), and more than a plain
+   .name input { outline: none }, so the order in which the files arrive decides neither. */
+html :is(a, button, input, select, textarea, :where([tabindex])):focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+/* A title that asks for no ring: it takes the focus so that it is read, and holds nothing to press. */
+:is(h1, h2, h3).focus\:outline-none:focus-visible { outline: none; }
 
 /* Visual primitives share the same flat material across both themes. */
 :is(.surface-primary, .surface-secondary, .surface-tertiary, .app-shell__atmosphere) {

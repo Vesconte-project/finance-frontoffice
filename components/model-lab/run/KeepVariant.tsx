@@ -68,6 +68,7 @@ export default function KeepVariant({ testId, variantId, guardsHold, kept, check
           disabled={!guardsHold || busy}
           aria-describedby={[guardsHold ? null : `${id}-why`, meanwhile ? `${id}-meanwhile` : null].filter(Boolean).join(' ') || undefined}
           data-keep-variant=""
+          data-in-person=""
         >
           {busy ? 'Keeping…' : 'Keep this variant'}
         </button>

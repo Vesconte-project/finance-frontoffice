@@ -96,7 +96,7 @@ export default function EventTimeline({
     <div className={styles.timeline} data-event-timeline="">
       <div className={styles.main}>
         <div className={styles.controls}>
-          <div className={styles.chips} role="group" aria-label="Kinds of event shown">
+          <div className={styles.chips} role="group" data-one-of="" aria-label="Kinds of event shown">
             <FilterChip label="All" active={shown === 'all'} onClick={() => setShown('all')} trailing={<span className={styles.count}>{counts.total}</span>} />
             {CATEGORIES.filter((category) => counts.byCategory.get(category)).map((category) => (
               <FilterChip
@@ -213,7 +213,7 @@ function Reading({ event, detail, now }: { event: PlacedEvent; detail?: EventDet
       {detail?.facts.length ? (
         <dl className={styles.facts} data-timeline-facts="">
           {detail.facts.map((fact) => (
-            <div key={fact.label}>
+            <div key={fact.label} data-wide={fact.wide}>
               <dt>{fact.label}</dt>
               <dd>{fact.value}</dd>
             </div>

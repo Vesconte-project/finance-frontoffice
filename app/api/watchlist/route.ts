@@ -1,6 +1,7 @@
 import { NextResponse } from 'next/server'
 import { personalFailure } from '@/lib/personal-server'
 import { getViewerUserId } from '@/lib/auth'
+import { fromElsewhere } from '@/lib/own-page'
 import { addTickerToWatchlist, removeTickerFromWatchlist } from '@/lib/watchlist'
 
 function parseTickerFromBody(body: unknown): string | null {
@@ -16,7 +17,10 @@ function parseTickerFromBody(body: unknown): string | null {
 const changed = (ticker: string) =>
   NextResponse.json({ ok: true, ticker, madeAt: new Date().toISOString() }, { headers: { 'Cache-Control': 'private, no-store' } })
 
+const refused = () => NextResponse.json({ error: 'Request refused.' }, { status: 403, headers: { 'Cache-Control': 'private, no-store' } })
+
 export async function POST(request: Request) {
+  if (fromElsewhere(request)) return refused()
   const userId = await getViewerUserId()
   if (!userId) {
     return NextResponse.json({ error: 'Authentication required.' }, { status: 401, headers: { 'Cache-Control': 'private, no-store' } })
@@ -48,6 +52,7 @@ export async function POST(request: Request) {
 }
 
 export async function DELETE(request: Request) {
+  if (fromElsewhere(request)) return refused()
   const userId = await getViewerUserId()
   if (!userId) {
     return NextResponse.json({ error: 'Authentication required.' }, { status: 401, headers: { 'Cache-Control': 'private, no-store' } })

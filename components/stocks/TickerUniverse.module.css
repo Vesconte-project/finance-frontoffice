@@ -1,6 +1,8 @@
 /* Behind everything in the ticker layout (its stacking context), from the top
    of the page under the header. Its height follows the identity band, and the
-   whole viewport while arriving from the homepage. */
+   whole viewport while arriving from the homepage. Down the page it reaches into
+   the window, where the browser would keep it still in place of what is read, and
+   its top never moves: a phone turned and turned back was then somewhere else. */
 .universe {
   position: absolute;
   top: 0;
@@ -10,4 +12,5 @@
   width: 100%;
   height: 300px;
   pointer-events: none;
+  overflow-anchor: none;
 }

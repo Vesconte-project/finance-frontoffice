@@ -1,0 +1,105 @@
+/*
+ * The room at the right of the page for a column of its own (page-room.ts). The column carries
+ * `data-page-room-column` on its outermost element.
+ */
+@media (min-width: 75rem) {
+  html[data-page-room] {
+    --page-room: 390px;
+  }
+}
+
+/* Beside a column the field may be too narrow for a name: its open list is as wide as the names
+   need, and keeps that width until it has faded. */
+html[data-page-room] .site-header[data-internal] [data-header-search] .ticker-search__panel {
+  transition: max-height 280ms var(--motion-ease-soft), opacity 180ms ease, transform 280ms var(--motion-ease-soft), min-width 0s 280ms;
+}
+html[data-page-room] .site-header[data-internal] [data-header-search] .ticker-search__panel[data-open='true'] {
+  min-width: 340px;
+  transition-delay: 0s;
+}
+
+/* The movement: the browser moves pictures of the page before and after, so nothing is laid out on the way. */
+html[data-page-room-moving] {
+  --page-room-time: 560ms;
+  --page-room-ease: cubic-bezier(0.32, 0.08, 0.12, 1);
+}
+
+html[data-page-room-moving] [data-page-room-column] {
+  view-transition-name: page-room-column;
+}
+
+html[data-page-room-moving]::view-transition-group(*) {
+  animation-duration: var(--page-room-time);
+  animation-timing-function: var(--page-room-ease);
+}
+
+/* What stands over the page stays over the parts that come in only after the change, and the column over all. */
+html[data-page-room-moving]::view-transition-group(.page-room-over) {
+  z-index: 1;
+}
+
+html[data-page-room-moving]::view-transition-group(page-room-column) {
+  z-index: 2;
+}
+
+/* The browser moves each part: one that also moved by itself would come late to its place. */
+html[data-page-room-moving] [style*='view-transition-name'] {
+  transition: none;
+}
+
+html[data-page-room-moving]::view-transition-group(.page-room-card) {
+  overflow: clip;
+}
+
+/* One picture gives way to the other while the page moves fastest, and quickly: together they read double. */
+html[data-page-room-moving]::view-transition-old(*),
+html[data-page-room-moving]::view-transition-new(*) {
+  width: auto;
+  height: auto;
+  animation-duration: 50ms;
+  animation-timing-function: linear;
+  animation-delay: 90ms;
+}
+
+/* A part that changed column, or came into view as the page got wider, waits until the others have made room for it. */
+html[data-page-room-moving]::view-transition-new(.page-room-late) {
+  animation-delay: 320ms;
+}
+
+/* Words keep their size and only move; a drawing takes its box's own size all the way. */
+html[data-page-room-moving]::view-transition-old(.page-room-drawing),
+html[data-page-room-moving]::view-transition-new(.page-room-drawing) {
+  width: 100%;
+  height: 100%;
+}
+
+/* The box around the pictures has the card's border: the pictures leave out theirs, which would show inside it. */
+html[data-page-room-moving]::view-transition-old(.page-room-card),
+html[data-page-room-moving]::view-transition-new(.page-room-card) {
+  clip-path: inset(0 2px 2px 0);
+}
+
+/* The page behind the parts keeps its width until the column covers what it gives up. */
+html[data-page-room][data-page-room-moving]::view-transition-old(root),
+html[data-page-room][data-page-room-moving]::view-transition-new(root) {
+  animation-delay: calc(var(--page-room-time) - 50ms);
+}
+
+html[data-page-room-moving]::view-transition-old(page-room-column),
+html[data-page-room-moving]::view-transition-new(page-room-column) {
+  animation: var(--page-room-time) var(--page-room-ease) both page-room-column;
+}
+
+html[data-page-room-moving]::view-transition-old(page-room-column) {
+  animation-direction: reverse;
+}
+
+@keyframes page-room-column {
+  from { transform: translateX(100%); }
+}
+
+/* A wider form of a part is let out as the parts beside it leave. What it draws around its box stays. */
+@keyframes page-room-grow {
+  from { clip-path: inset(-24px var(--page-room-more) -24px -24px); }
+  to { clip-path: inset(-24px 0 -24px -24px); }
+}

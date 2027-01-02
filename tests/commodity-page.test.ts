@@ -5,12 +5,12 @@ import { BEING_BUILT } from '../lib/instruments/being-built'
 import { readCommodityBeside } from '../lib/instruments/beside-reader'
 import type { Answer } from '../lib/instruments/answer'
 import { AnswerError } from '../lib/instruments/contract'
-import { formatInstrumentValue } from '../lib/instruments/format'
+import { formatInstrumentDate, formatInstrumentValue } from '../lib/instruments/format'
 import { forgetListedFunds } from '../lib/instruments/listed-funds'
 import { creditOf, sourcesOf } from '../lib/instruments/indicator'
 import { readDeliveries, readMarketStudy } from '../lib/instruments/market-reader'
 import { deliveries, findMarket, linkedCurrencies, marketStudy, quartersBeside } from '../lib/instruments/market-source'
-import { JOINED, monthlyOf, noChangeWords, periodsOf, pricesChoice, type LinkedCurrencies, type QuartersBeside } from '../lib/instruments/markets'
+import { JOINED, monthlyOf, noChangeWords, earlyNote, periodsOf, pricesChoice, type LinkedCurrencies, type QuartersBeside } from '../lib/instruments/markets'
 import { longWords } from '../lib/instruments/positions'
 import { readPositions } from '../lib/instruments/positions-reader'
 import { positionsOf } from '../lib/instruments/positions-source'
@@ -297,7 +297,7 @@ test('the falls of a price by month are drawn as sent, with their months, and sa
   // Below the high of the fall itself, from its peak to its end.
   assert.deepEqual([drawn.path![0], Math.min(...drawn.path!.map(({ value }) => value)).toFixed(1)], [{ step: 0, value: 0 }, first.change.toFixed(1)])
   // One that goes on says where it stands.
-  const open = (list: readonly { recovered: string | null; now: number | null; path?: unknown }[]) => list.filter(({ recovered }) => recovered === null)
+  const open = (list: readonly { recovered: string | null; now?: number | null; path?: unknown }[]) => list.filter(({ recovered }) => recovered === null)
   assert.ok([falls!, real!.falls!].every((list) => open(list.falls).length === 1 && open(list.falls).every(({ now }) => typeof now === 'number')))
   assert.ok(real!.falls!.falls.every(({ path }) => path))
 })
@@ -436,11 +436,11 @@ test('falls that are not what the contract says did not load, and cost nothing e
 })
 
 test('one that goes on is counted to the last month of its own line, sent or not', () => {
-  const ends = (change?: (answer: Json) => void) => { const { falls, real } = byMonth(OIL, change)!; return [falls!, real!.falls!].map((list) => [...new Set(list.falls.filter(({ recovered }) => !recovered).map(({ until }) => until))]) }
-  assert.deepEqual(ends(), [['2026-11'], ['2026-10']])
-  assert.deepEqual(ends((answer) => { for (const fall of [...answer.falls, ...answer.afterInflation.falls]) delete fall.until }), [['2026-11'], ['2026-10']], 'an older backend')
-  assert.deepEqual(ends((answer) => { for (const fall of answer.falls) if (fall.until) fall.until = '2026-09-01' })[0], ['2026-09'])
-  assert.ok(byMonth(OIL)!.falls!.falls.every(({ recovered, until }) => !recovered || until === undefined))
+  const ends = (change?: (answer: Json) => void) => { const { falls, real } = byMonth(OIL, change)!; return [falls!, real!.falls!].map((list) => [...new Set(list.falls.filter(({ recovered }) => !recovered).map(({ dates }) => dates.split(' to ')[1]))]) }
+  assert.deepEqual(ends(), [['Nov 2026'], ['Oct 2026']])
+  assert.deepEqual(ends((answer) => { for (const fall of [...answer.falls, ...answer.afterInflation.falls]) delete fall.until }), [['Nov 2026'], ['Oct 2026']], 'an older backend')
+  assert.deepEqual(ends((answer) => { for (const fall of answer.falls) if (fall.until) fall.until = '2026-09-01' })[0], ['Sep 2026'])
+  assert.ok(byMonth(OIL)!.falls!.falls.every(({ recovered, dates }) => !recovered || dates.endsWith(formatInstrumentDate(recovered))))
 })
 
 test('the drawn line of 803 months reaches the depth that the list says, in its peak and in its low', () => {
@@ -606,6 +606,17 @@ test('each quarter is the one its last month ends, with the changes of that same
   assert.deepEqual([bonds.quarters.length, bonds.quarters[0].quarter, bonds.quarters[0].own], [raw.own.length - 8, '2017-Q1', raw.own[8]])
 })
 
+test('the newest quarter and month say that they come from an early estimate, and nothing is said without the mark', () => {
+  const marked = beside(OIL, (answer) => { answer.quarters.early = true; answer.currencies[0].early = true; answer.quarters.beside[1].changes[answer.quarters.ends.length - 1] = null })
+  const [shares, bonds] = marked.quarters!.beside
+  assert.deepEqual(shares.quarters.flatMap(({ quarter, early }) => (early ? [quarter] : [])), ['2026-Q3'])
+  // The last one is not among those of the bonds here, and no other takes its mark.
+  assert.ok(bonds.quarters.at(-1)!.quarter === '2026-Q2' && bonds.quarters.every(({ early }) => early === undefined))
+  assert.deepEqual(marked.currencies!.windows.map(({ early }) => early), [true, undefined])
+  for (const change of [() => {}, (answer: Json) => { answer.quarters.early = false; answer.currencies[0].early = false }]) assert.doesNotMatch(JSON.stringify(beside(OIL, change)), /early/)
+  assert.throws(() => beside(OIL, (answer) => { answer.quarters.early = 'yes' }), AnswerError)
+})
+
 test('a quarter without inflation is neither above nor below, and is counted', () => {
   const { quarters } = beside(OIL), [shares] = quarters!.beside
   assert.equal(quarters!.high, 'Qa inflation above 4%')
@@ -703,7 +714,7 @@ test('what it moved beside is one answer for two blocks, and one the backend has
 })
 
 test('a commodity the backend lists has its page, and one it does not list yet keeps the page that waits', async () => {
-  const rows = async (items: unknown[]) => ((await (await withPagesBeingBuilt(new Request('https://x.test/index'), async () => Response.json({ items }))).json()) as { items: Json[] }).items
+  const rows = async (items: unknown[]) => withPagesBeingBuilt(items) as Json[]
   assert.deepEqual((await rows(instrumentCommoditiesRows())).filter(({ id, beingBuilt }) => id.includes(':qa-') && beingBuilt), [])
   assert.equal((await rows([])).find(({ id }) => id === 'commodity:crude-oil')?.beingBuilt, true)
 })
@@ -744,6 +755,17 @@ test('after inflation the line says the same of its months as the price does', (
   assert.deepEqual(line(HOGS), ['average of the month, in Nov 2026 US$ a hundredweight', 'Hogs in live weight, sold by US producers, cash price'])
 })
 
+test('a price by month whose title is the name of the page says no more than what it is, after inflation too', () => {
+  const about = (title: string) => {
+    const one = monthOf(HOGS, (answer) => { answer.title = title; ofMonth(answer).title = title }), months = one.byMonth!
+    assert.ok(months.state === 'ready')
+    return [one.name, one.chapter!.about, months.data!.real!.line!.about]
+  }
+  assert.deepEqual(about('Lean hogs, average of the month'), ['Lean hogs', undefined, undefined])
+  assert.deepEqual(about('LEAN HOGS, average of the month'), ['Lean hogs', undefined, undefined])
+  assert.deepEqual(about('Lean hogs, US, average of the month'), ['Lean hogs', 'Lean hogs, US', 'Lean hogs, US'])
+})
+
 test('what a month is of is said whole, in the words of the contract, or refused', () => {
   const refused: ((line: Json, answer: Json) => void)[] = [
     (line) => { delete line.average }, (line) => { delete line.priceOf }, (line) => { line.average = null }, (line) => { line.priceOf = null },
@@ -761,6 +783,23 @@ test('a price that has had one month so far has its value, and nothing to compar
   // Of a day, or with a change from nowhere, it is no such answer.
   assert.throws(() => monthOf('commodity:qa-month', (answer) => { answer.value.date = '2026-11-03' }), AnswerError)
   assert.throws(() => monthOf('commodity:qa-month', (answer) => { answer.change = { value: 1 } }), AnswerError)
+})
+
+test('a month that its source marks as an early estimate says so in the words of an indicator, and one without the mark says nothing', () => {
+  const marked = (id: string, change: (answer: Json) => void = () => {}) => monthOf(id, (answer) => { answer.value.early = true; change(answer) }), words = 'The price in Nov 2026 is an early estimate.'
+  for (const id of [HOGS, PALLADIUM, 'commodity:qa-month']) {
+    const one = marked(id), plain = monthOf(id), months = [one, plain].map(({ byMonth }) => { assert.ok(byMonth.state === 'ready'); return byMonth.data })
+    assert.deepEqual([one.value!.dateLabel, plain.value!.dateLabel], ['Early estimate', 'Month'], id)
+    assert.deepEqual([one.early, months[0]!.early], [true, true], id)
+    for (const without of [plain, months[1]!, periodsOf(plain).traded!]) assert.ok(!('early' in without), id)
+    assert.deepEqual([one, plain].map((own) => earlyNote(periodsOf(own).traded!, own.value!.date)), [words, null], id)
+  }
+  // The line after inflation can end before that month: then none of its figures is of it.
+  assert.equal(earlyNote({ early: true, to: '2026-11' }, '2026-10'), null)
+  assert.equal(earlyNote({ early: true, to: '2026-11' }, '2026-11'), words)
+  // Never sent as anything but true; what is no yes or no is no such answer.
+  assert.ok(!('early' in monthOf(HOGS, (answer) => { answer.value.early = false })))
+  assert.throws(() => monthOf(HOGS, (answer) => { answer.value.early = 'yes' }), AnswerError)
 })
 
 test('a front contract by month is beside nothing, says so, and a word nobody knows is of that answer alone', async () => {

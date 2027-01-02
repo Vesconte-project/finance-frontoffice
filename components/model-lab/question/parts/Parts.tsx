@@ -2,7 +2,7 @@
 
 import { ChevronRight } from 'lucide-react'
 import { useEffect, useRef, useState, useSyncExternalStore, type CSSProperties, type ReactNode } from 'react'
-import HashTarget from '@/components/model-lab/results/HashTarget'
+import HashArrival from '@/components/arrival/HashArrival'
 import { finalLine } from '@/lib/model-lab/question/final-words'
 import { moreParts, PARTS, PART_TEXT, PART_WORDS, partHint, LAB, type PartId } from '@/lib/model-lab/question/words'
 import type { PartsProps } from '@/lib/model-lab/question/types'
@@ -101,7 +101,7 @@ export default function Parts({ answer, finalTest, triesTable }: PartsProps) {
         </button>
       </div>
       {/* An address that names a part brings it into view, also when it comes from another page. */}
-      <HashTarget />
+      <HashArrival />
     </section>
   )
 }

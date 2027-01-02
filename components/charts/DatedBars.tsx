@@ -1,7 +1,6 @@
 'use client'
 
-import { useState, type ReactNode } from 'react'
-import { motion, useReducedMotion } from 'framer-motion'
+import { useLayoutEffect, useRef, useState, type ReactNode } from 'react'
 import Link from 'next/link'
 import DateSlider, { dateInForce } from '@/components/charts/DateSlider'
 import ShowAll from '@/components/instruments/ShowAll'
@@ -12,10 +11,39 @@ import { lateRows } from '@/lib/instruments/rows'
 import type { InstrumentDate } from '@/lib/instruments/view'
 import styles from './DatedBars.module.css'
 
-const MARKS = { entered: 'New', gone: 'Not listed today' } as const
+const MARKS = { entered: 'New', gone: 'Not in the latest list' } as const
 
 function Name({ row, children }: { row: { href?: string; kind?: string }; children: ReactNode }) {
   return row.href && !row.kind ? <Link prefetch={false} href={row.href} className={styles.link}>{children}</Link> : <span className={styles.link}>{children}</span>
+}
+
+const MOVE = { duration: 320, easing: 'cubic-bezier(0.4, 0, 0.2, 1)' } as const
+type Stood = { top: number; width: number; moves: readonly Animation[] }
+
+/**
+ * Slides each row from where it stood to its new rank, and its bar from the length it had. A row that is still on its way
+ * goes on from where it is. One that was not there, or was hidden, is simply in its place. The browser's own animations
+ * and not a transition of the stylesheet: React moves a row in the page, and that ends its transitions.
+ */
+function useSlides(drawn: DatedFrame | undefined) {
+  const list = useRef<HTMLOListElement>(null), stood = useRef(new Map<string, Stood>())
+  useLayoutEffect(() => {
+    const still = window.matchMedia('(prefers-reduced-motion: reduce)').matches, before = stood.current, now = new Map<string, Stood>()
+    for (const row of list.current?.querySelectorAll<HTMLElement>('[data-row]') ?? []) {
+      const bar = row.querySelector<HTMLElement>('[data-bar]'), was = before.get(row.dataset.row!)
+      if (!bar || !row.offsetParent) continue
+      // Where the reader sees them, before what moves them is taken away.
+      const moving = was?.moves.some((move) => move.playState === 'running'), shift = moving ? new DOMMatrix(getComputedStyle(row).transform).m42 : 0, seen = moving ? bar.getBoundingClientRect().width : was?.width
+      was?.moves.forEach((move) => move.cancel())
+      const top = row.offsetTop - list.current!.offsetTop, { width } = bar.getBoundingClientRect(), by = was ? was.top + shift - top : 0
+      now.set(row.dataset.row!, { top, width, moves: still || !was ? [] : [
+        ...(Math.abs(by) < 1 ? [] : [row.animate([{ transform: `translateY(${by}px)` }, { transform: 'none' }], MOVE)]),
+        ...(Math.abs(seen! - width) < 1 ? [] : [bar.animate([{ width: `${seen}px` }, { width: `${width}px` }], MOVE)]),
+      ] })
+    }
+    stood.current = now
+  }, [drawn])
+  return list
 }
 
 /**
@@ -43,18 +71,16 @@ export default function DatedBars({ frames, unit, ariaLabel, dateLabel, date, de
   /** Off when another chart beside it carries the date. */
   slider?: boolean
 }) {
-  const still = useReducedMotion()
   const dates = frames.map((frame) => frame.date)
   const [own, setOwn] = useState(defaultDate ?? dates.at(-1) ?? '')
   const shown = dateInForce(dates, date ?? own)
-  const frame = frames.find((item) => item.date === shown)
+  const frame = frames.find((item) => item.date === shown), list = useSlides(frame)
   if (!frame || frame.rows.length === 0) return <MissingValue variant="label" subject={ariaLabel} reason="Not known" />
 
   const latest = dates.at(-1) === shown
   const max = Math.max(...frames.flatMap((item) => item.rows.map((row) => row.value)))
   const width = (value: number) => `${(value / max) * 100}%`
   const ticked = !latest && frame.rows.some((row) => typeof row.latest === 'number')
-  const move = still ? { duration: 0 } : { duration: 0.32, ease: [0.4, 0, 0.2, 1] as const }
   const markOf = (row: DatedRow) => (row.mark && !(latest && row.mark === 'gone') ? row.fate ?? MARKS[row.mark] : null)
   const named = frame.rows.filter((row) => !row.kind)
   const late = lateRows(named.length)
@@ -72,16 +98,16 @@ export default function DatedBars({ frames, unit, ariaLabel, dateLabel, date, de
       </div>
       {ticked ? <p className={styles.key}><i aria-hidden="true" />{formatInstrumentDate(dates.at(-1)!)}</p> : null}
       <ShowAll late={late}>
-        <ol className={styles.list} aria-label={`${ariaLabel}, ${formatInstrumentDate(frame.date)}`}>
+        <ol ref={list} className={styles.list} aria-label={`${ariaLabel}, ${formatInstrumentDate(frame.date)}`}>
           {frame.rows.map((row) => (
-            <motion.li key={row.key} layout={still ? false : 'position'} transition={move} className={styles.item} data-kind={row.kind} data-late={row.kind ? undefined : late[named.indexOf(row)]} data-mark={markOf(row) ? row.mark : undefined}>
+            <li key={row.key} data-row={row.key} className={styles.item} data-kind={row.kind} data-late={row.kind ? undefined : late[named.indexOf(row)]} data-mark={markOf(row) ? row.mark : undefined}>
               <Name row={row}>
                 <span className={styles.name}>
                   {row.name}
                   {markOf(row) ? <span className={styles.mark}>{markOf(row)}</span> : null}
                 </span>
                 <span className={styles.track} aria-hidden="true">
-                  <motion.i className={styles.bar} initial={false} animate={{ width: width(row.value) }} transition={move} />
+                  <i className={styles.bar} data-bar="" style={{ width: width(row.value) }} />
                   {ticked && typeof row.latest === 'number' ? <i className={styles.tick} style={{ left: width(row.latest) }} /> : null}
                 </span>
                 <span className={styles.value}>
@@ -89,7 +115,7 @@ export default function DatedBars({ frames, unit, ariaLabel, dateLabel, date, de
                   {ticked && typeof row.latest === 'number' ? <span className="sr-only">, {formatInstrumentValue(row.latest, unit)} on {formatInstrumentDate(dates.at(-1)!)}</span> : null}
                 </span>
               </Name>
-            </motion.li>
+            </li>
           ))}
         </ol>
       </ShowAll>

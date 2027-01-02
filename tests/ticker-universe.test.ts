@@ -6,6 +6,7 @@ import {
   projectUniverse,
   type ProjectedNode,
 } from '../lib/ticker-universe'
+import { restAfter } from '../lib/idle-frame'
 import { flyToTicker, planCamera, provideUniverse, REST_ZOOM } from '../lib/universe-flight'
 
 function seeded(seed: number) {
@@ -86,4 +87,11 @@ test('a search asks the homepage for its network only while it is mounted', () =
   release()
   flyToTicker('AAPL')
   assert.deepEqual(asked, ['JPM'], 'nothing is asked once the homepage is gone')
+})
+
+test('the picture keeps its pace on a quick machine, and leaves a slow one to the page', () => {
+  for (const took of [0, 4, 16]) assert.equal(restAfter(took), 20)
+  // A fifth of the time at most, until the page is so busy that the picture would stop.
+  for (const took of [17, 30, 50]) assert.equal(restAfter(took), took * 5)
+  for (const took of [60, 250, 9000]) assert.equal(restAfter(took), 250)
 })

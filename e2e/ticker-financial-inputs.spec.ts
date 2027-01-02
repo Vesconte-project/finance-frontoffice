@@ -1,4 +1,4 @@
-import { expect, test, type Page, type TestInfo } from '@playwright/test'
+import { expect, test, type Page, type TestInfo } from './fixtures/test'
 
 test.use({ hasTouch: true })
 
@@ -181,8 +181,8 @@ test('a multiple shows its value of now, or why it has none beside its past char
 })
 
 test('a fund that paid nothing in the last year says so, and a figure without a value says why',async({page},info)=>{
-  await page.goto('/stocks/QAFUND/fundamentals')
-  const terms=page.locator('#distributions')
+  await page.goto('/funds/QAFUND/income')
+  const terms=page.locator('#distributions').filter({visible:true})
   await expect(terms.getByText('No dividend in the last year',{exact:true})).toHaveCount(2)
   await expect(terms).toContainText('Our source gives no figure now')
   for (const width of [320,390,1440]) {
@@ -193,8 +193,8 @@ test('a fund that paid nothing in the last year says so, and a figure without a 
 })
 
 test('a fund writes each figure by its unit, and no number is cut in two lines',async({page},info)=>{
-  await page.goto('/stocks/QAYIELD/fundamentals')
-  const figures=page.locator('#distributions dl > div')
+  await page.goto('/funds/QAYIELD/income')
+  const figures=page.locator('#distributions').filter({visible:true}).locator('dl > div')
   for (const width of [320,390,820,1440]) {
     await page.setViewportSize({width,height:900})
     await expect(figures).toHaveText(['Dividend Rate$1.04','Dividend Yield12.00%','Payout Ratio250.00%','Trailing Annual Dividend Rate$1.04'])

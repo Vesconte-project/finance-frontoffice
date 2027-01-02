@@ -1,5 +1,6 @@
 import Link from 'next/link'
 import { Check } from 'lucide-react'
+import ChoiceLink from '@/components/ui/ChoiceLink'
 import FamilyMark from '@/components/model-lab/frame/FamilyMark'
 import { MeasureValue, RunStrip } from '@/components/model-lab/home/RunStrip'
 import { BeingBuiltCell, BeingBuiltHead } from '@/components/ui/BeingBuilt'
@@ -26,13 +27,16 @@ export type ThesisFacts = Readonly<{
   family: string
   stocks: string | null
   onlyHref: string | null
+  /** The address that `onlyHref` was made from. */
+  from?: string
   /** Runs and kept runs of the thesis, when the read holds all of them; null: only what this page holds is known. */
   total?: Readonly<{ runs: number; kept: number }> | null
   /** The thesis's newest two finished single runs, compared. */
   compareHref?: string | null
 }>
 
-const CELL = 'px-2 py-0.5 sm:px-3'
+// 4 px each side on a phone: with the day of another year ("Dec 30, 2026") a row still ends, Open included, inside 390 px.
+const CELL = 'px-1 py-0.5 sm:px-3'
 const NUMBER = `${CELL} text-right font-mono text-[13px] tabular-nums`
 const WIDE = 'hidden md:table-cell'
 
@@ -182,21 +186,21 @@ export default function RunsTable({
         <thead className="text-caption text-content-secondary">
           <tr className="border-b border-[var(--line-strong)]">
             {pick ? <th scope="col" className="w-9 py-2 pl-2 sm:pl-3"><span className="sr-only">Pick</span></th> : null}
-            <th scope="col" className="px-2 sm:px-3 py-2 text-left font-normal">Date</th>
-            <th scope="col" className="px-2 sm:px-3 py-2 text-left font-normal">Run</th>
-            <th scope="col" className={cn('px-2 sm:px-3 py-2 text-left font-normal', WIDE)}>
+            <th scope="col" className="px-1 sm:px-3 py-2 text-left font-normal">Date</th>
+            <th scope="col" className="px-1 sm:px-3 py-2 text-left font-normal">Run</th>
+            <th scope="col" className={cn('px-1 sm:px-3 py-2 text-left font-normal', WIDE)}>
               {groups.some((g) => g.runs.some((r) => r.unavailable.models === NOT_SERVED)) ? <BeingBuiltHead element="runs.model-head">Model</BeingBuiltHead> : 'Model'}
             </th>
-            <th scope="col" className={cn('px-2 sm:px-3 py-2 text-left font-normal', WIDE)}>Horizon</th>
+            <th scope="col" className={cn('px-1 sm:px-3 py-2 text-left font-normal', WIDE)}>Horizon</th>
             <th scope="col" className={cn('px-3 py-1 font-normal', WIDE)}>{scaled ? <AxisHead measure={measure} /> : <span className="sr-only">No scale</span>}</th>
-            <th scope="col" className="whitespace-nowrap px-2 sm:px-3 py-2 text-left font-normal" {...boardElement('runs.measure')}>
+            <th scope="col" className="whitespace-nowrap px-1 sm:px-3 py-2 text-left font-normal" {...boardElement('runs.measure')}>
               {/* A phone has no room for the measure's whole name: its first word, the whole name for assistive technology. */}
               <span className="sm:hidden" aria-hidden="true">{measure.kind === 'points' ? 'Points' : 'Return'}</span>
               <span className="max-sm:sr-only">{measure.title}</span>
             </th>
-            <th scope="col" className={cn('px-2 sm:px-3 py-2 text-right font-normal', WIDE)}>Coins</th>
-            <th scope="col" className="px-2 sm:px-3 py-2 text-center font-normal">Kept</th>
-            <th scope="col" className="px-2 sm:px-3 py-2"><span className="sr-only">Open</span></th>
+            <th scope="col" className={cn('px-1 sm:px-3 py-2 text-right font-normal', WIDE)}>Coins</th>
+            <th scope="col" className="px-1 sm:px-3 py-2 text-center font-normal">Kept</th>
+            <th scope="col" className="px-1 sm:px-3 py-2"><span className="sr-only">Open</span></th>
           </tr>
         </thead>
         {flat ? (
@@ -212,8 +216,8 @@ export default function RunsTable({
               <tbody key={group.thesisId} data-thesis-group={group.thesisId}>
                 <tr className={cn('border-t border-[var(--line-strong)]', !phoneHeads && 'max-md:hidden')}>
                   <th scope="rowgroup" colSpan={columns} className="px-3 pb-0 pt-0.5 text-left font-normal sm:pt-1.5" {...boardElement('runs.group-head')}>
-                    {/* One line on a phone (FV-35 length): the title truncates, counts and the links keep their width. */}
-                    <span className="flex flex-nowrap items-center gap-x-3 gap-y-1 sm:flex-wrap">
+                    {/* One line on a phone (FV-35 length): the title truncates, counts and the links keep their width. A title asks for no width of the table, which ends where its frame does. */}
+                    <span className="flex flex-nowrap max-sm:[contain:inline-size] items-center gap-x-3 gap-y-1 sm:flex-wrap">
                       <Link href={labHref.thesis(group.thesisId)} title={group.title} className="min-w-0 max-w-full overflow-hidden text-[15px] font-medium text-content-primary underline-offset-2 hover:underline">
                         <FamilyMark family={fact?.family ?? 'Other'} held={held} className="max-w-full">{group.title}</FamilyMark>
                       </Link>
@@ -223,9 +227,9 @@ export default function RunsTable({
                       </span>
                       <span className="ml-auto flex shrink-0 items-center gap-4">
                         {fact?.onlyHref ? (
-                          <Link href={fact.onlyHref} aria-label={`Show all runs of ${group.title}`} className="inline-flex min-h-6 items-center whitespace-nowrap text-label-sm text-content-primary underline underline-offset-2" data-show-all="">
+                          <ChoiceLink chooses="thesis" from={fact.from} href={fact.onlyHref} aria-label={`Show all runs of ${group.title}`} className="inline-flex min-h-6 items-center whitespace-nowrap text-label-sm text-content-primary underline underline-offset-2" data-show-all="">
                             Show all{total ? ` ${total.runs}` : ''}
-                          </Link>
+                          </ChoiceLink>
                         ) : null}
                         {fact?.compareHref ? (
                           <Link href={fact.compareHref} aria-label={`Compare the latest two runs of ${group.title}`} className="hidden min-h-6 items-center whitespace-nowrap text-label-sm text-content-primary underline underline-offset-2 sm:inline-flex" data-thesis-compare="">

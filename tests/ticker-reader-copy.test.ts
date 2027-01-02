@@ -6,10 +6,14 @@ import { readRepoFile, ts, visibleStrings, walk } from './copy-scan'
 const TICKER_SURFACES = [
   ...walk('components/stocks', /\.tsx$/),
   ...walk('app/(app)/stocks/[ticker]', /\.tsx$/),
+  ...walk('components/instruments/pages', /company(-(overview|fundamentals|financials|valuation|rankings|events|relationships|business|ownership|ai-research|methodology))?\.tsx$/),
+  'components/instruments/CompanyBand.tsx',
   // Shared components the ticker tabs render.
   'components/atlas/CompanyAtlasPlace.tsx',
   'components/atlas/RelationshipOrbit.tsx',
   'components/charts/TemporalLineChart.tsx',
+  'components/charts/price/PriceChart.tsx',
+  'components/charts/price/usePriceHistory.ts',
   'components/ui/BeingBuilt.tsx',
 ]
 
@@ -35,8 +39,8 @@ test('the scan covers every ticker tab and the shared research primitives', () =
     'components/ui/BeingBuilt.tsx',
     'components/stocks/research/ResearchChapter.tsx',
     'components/stocks/research/ChartFrame.tsx',
-    'app/(app)/stocks/[ticker]/page.tsx',
-    'app/(app)/stocks/[ticker]/relationships/page.tsx',
+    'components/instruments/pages/company-overview.tsx',
+    'components/instruments/pages/company-relationships.tsx',
     'components/atlas/CompanyAtlasPlace.tsx',
     'components/atlas/RelationshipOrbit.tsx',
   ]) assert.ok(TICKER_SURFACES.includes(file), `${file} is not scanned`)
@@ -84,7 +88,7 @@ test('a block waiting for data shows the badge and a sentence, never a value', (
     'components/stocks/StockBusinessResearch.tsx',
     'components/stocks/StockEventsResearch.tsx',
     'components/stocks/StockAiResearch.tsx',
-    'app/(app)/stocks/[ticker]/relationships/page.tsx',
+    'components/instruments/pages/company-relationships.tsx',
   ]) {
     assert.match(readRepoFile(file), /from '@\/components\/stocks\/research\/BeingBuilt'/, `${file} uses the shared Being built block`)
   }

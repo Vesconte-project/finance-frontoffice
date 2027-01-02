@@ -49,5 +49,5 @@ export default function Known({ ask, facts, price, coins, canRun, short, childre
 }
 
 export function RunButton({ onRun, starting, busy }: Readonly<{ onRun: () => void; starting: boolean; busy: boolean }>) {
-  return <button type="button" className={`${buttonClass()} ${styles.runButton}`} aria-disabled={starting || busy || undefined} aria-busy={starting || undefined} onClick={onRun}>{LAB.run}</button>
+  return <button type="button" data-in-person="" className={`${buttonClass()} ${styles.runButton}`} aria-disabled={starting || busy || undefined} aria-busy={starting || undefined} onClick={onRun}>{LAB.run}</button>
 }

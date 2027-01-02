@@ -13,8 +13,9 @@ import { yieldOn } from './instrument-rates.mjs'
  * - `country:qa-place-3`, `country:qa-place-4`   no such answer, and a failure, one second late
  * - `country:egypt`, `country:romania`   the figures are not ready, and the reader's limit, one second late
  * - `country:qa-bent`     not what the contract says
+ * - `country:qa-homes`      as Qa North, for its property companies; `-few` four, one of them of property; `-none` none; `-late` and `-none-late` the same after the page; `-down` a failure
  * - every other country   a backend without the answer
- * Beside government bonds the list has only those with a dividend yield above the bond's (`over`):
+ * Beside government bonds the list has only those with a dividend yield above the bond's (`over`), and the profits over the price are counted (`profitYields`):
  * - `yields:qa-land`, `yields:euro-area`, `yields:qa-under`   260, the last beside a yield under zero
  * - `yields:united-states`   5,700
  * - `yields:qa-turned`   the same 260 at first, and another copy with fewer of them for every page of the list
@@ -93,11 +94,20 @@ function answerOf(id, name, rows, query) {
   }
 }
 
-const NAMES = { 'qa-north': 'Qa North', 'qa-south': 'Qa South', 'qa-century': 'Qa Century', nigeria: 'Qa Nigeria', iceland: 'Qa Iceland', vietnam: 'Qa Vietnam', 'qa-place-1': 'Qa Place 1', 'qa-place-2': 'Qa Place 2', 'qa-place-5': 'Qa Place 5' }
-const ROWS = { 'qa-north': NORTH, 'qa-south': THREE, 'qa-century': LOSING, nigeria: NORTH, iceland: [], vietnam: MOST, 'qa-place-1': THREE, 'qa-place-2': [], 'qa-place-5': many(10, 'QP') }
-const LATE = new Set(['vietnam', 'qa-place-1', 'qa-place-2', 'qa-place-5'])
+const NAMES = { 'qa-north': 'Qa North', 'qa-south': 'Qa South', 'qa-century': 'Qa Century', nigeria: 'Qa Nigeria', iceland: 'Qa Iceland', vietnam: 'Qa Vietnam', 'qa-place-1': 'Qa Place 1', 'qa-place-2': 'Qa Place 2', 'qa-place-5': 'Qa Place 5', 'qa-homes': 'Qa Homes', 'qa-homes-few': 'Qa Few Homes', 'qa-homes-none': 'Qa No Homes', 'qa-homes-late': 'Qa Late Homes', portugal: 'Qa Late Whole Homes', 'qa-homes-none-late': 'Qa Late No Homes' }
+const ROWS = { 'qa-north': NORTH, 'qa-south': THREE, 'qa-century': LOSING, nigeria: NORTH, iceland: [], vietnam: MOST, 'qa-place-1': THREE, 'qa-place-2': [], 'qa-place-5': many(10, 'QP'), 'qa-homes': NORTH, 'qa-homes-few': many(4, 'QF'), 'qa-homes-none': [], 'qa-homes-late': NORTH, portugal: NORTH, 'qa-homes-none-late': [] }
+const LATE = new Set(['vietnam', 'qa-place-1', 'qa-place-2', 'qa-place-5', 'qa-homes-late', 'portugal', 'qa-homes-none-late'])
 
 const BESIDE = { 'qa-land': NORTH, 'euro-area': NORTH, 'qa-under': NORTH, 'qa-turned': NORTH, 'united-states': MOST, 'qa-few': THREE, 'qa-old': NORTH, 'qa-long': MOST, 'qa-long-few': THREE, 'qa-long-none': [] }
+/** The profits of `rows` over their price, beside `value`. A loss is the lowest, and in no bar. */
+function profitsOf(rows, value) {
+  const all = rows.flatMap((row) => (row.priceToEarnings === null ? [] : [Number((100 / row.priceToEarnings).toPrecision(5))])).sort((a, b) => a - b), losses = rows.filter((row) => row.without.priceToEarnings === 'loss').length
+  const ranked = [...Array(losses).fill(-Infinity), ...all], few = ranked.length < 5, last = Math.floor(Math.max(10, value ?? 0)) + 1, middle = few ? -Infinity : (ranked[Math.floor((ranked.length - 1) / 2)] + ranked[Math.floor(ranked.length / 2)]) / 2
+  return {
+    companies: value === null || few ? null : all.filter((one) => one > value).length, of: all.length, losses, middle: middle === -Infinity ? null : six(middle), without: without(reasons(rows, 'priceToEarnings'), 'loss'),
+    bins: few ? [] : Array.from({ length: last + 1 }, (_, step) => ({ from: step, to: step === last ? null : step + 1, companies: all.filter((one) => Math.min(Math.floor(one), last) === step).length })), missing: value === null ? 'no_yield' : few ? 'few_companies' : null,
+  }
+}
 const STEP = 0.5, YIELD_DAY = '2026-12-22', LINES = ['1m', '3m', '6m', '1y', '2y', '3y', '5y', '7y', '10y', '20y', '30y']
 /** Beside one line of a curve. Only the list is of the companies above it. */
 function besideOf(id, name, rows, query) {
@@ -106,7 +116,7 @@ function besideOf(id, name, rows, query) {
   if (!asked.has('sort')) asked.set('sort', 'dividendYield')
   const whole = answerOf(id, name, rows, asked), { list } = answerOf(id, name, value === null ? rows : above, asked)
   return {
-    ...whole, instrument: { id, kind: 'yields', name }, version: `copy-1-${line}`, list,
+    ...whole, instrument: { id, kind: 'yields', name }, version: `copy-1-${line}`, list, profitYields: profitsOf(rows, value),
     over: {
       line, value, date: value === null ? null : YIELD_DAY, companies: value === null || few ? null : above.length, of: paid.length, paidNothing: paid.filter((row) => row.dividendYield === 0).length, without: reasons(rows, 'dividendYield'),
       bins: few ? [] : Array.from({ length: last + 1 }, (_, step) => ({ from: step * STEP, to: step === last ? null : (step + 1) * STEP, companies: paid.filter((row) => Math.min(Math.floor(percent(row) / STEP), last) === step).length })),
@@ -135,6 +145,7 @@ export function instrumentMarketCompaniesFixture(path, query) {
   if (!slug) return null
   const id = `country:${slug}`
   if (slug === 'qa-place-3') return { ...NONE, delayMs: SOON_MS }
+  if (slug === 'qa-homes-down') return { status: 500, body: { detail: 'fixture failure' } }
   if (slug === 'qa-place-4') return { status: 500, body: { detail: 'fixture failure' }, delayMs: SOON_MS }
   if (slug === 'egypt') return { ...UNREADY, delayMs: SOON_MS }
   if (slug === 'romania') return { ...LIMIT, delayMs: SOON_MS }
@@ -143,11 +154,12 @@ export function instrumentMarketCompaniesFixture(path, query) {
   if (!ROWS[slug]) return NONE
   if (slug === 'qa-north' && ((query.get('sector') === 'Energy' && query.get('page') === '1') || query.get('sort') === 'priceToEarnings')) return UNREADY
   const every = query.get('set') === 'listed' && ROWS[slug].length > 100 ? [...ROWS[slug], ...ELSEWHERE] : ROWS[slug]
-  // Only the first answer is late: what a reader asks for after it is not.
+  // Only the first answer is late: what a reader asks for after it is not. That of the property companies is of their sector.
+  const opening = !query.has('sort') || ((slug.startsWith('qa-homes') || slug === 'portugal') && query.get('sector') === 'Real Estate' && query.get('sort') === 'value' && query.get('page') === '0')
   const code = query.get('currency') ?? 'USD'
   if (RATES[code] === undefined) return { status: 422, body: { detail: 'No such currency.' } }
   const answer = answerOf(id, NAMES[slug], every, query)
   // Parts of an amount and the days are the same in any money.
   if (RATES[code] === null) return { status: 200, body: { ...answerOf(id, NAMES[slug], every.map(unrated), query), currency: code, asOf: answer.asOf, priceToProfit: answer.priceToProfit, dividendYield: answer.dividendYield } }
-  return { status: 200, body: slug === 'qa-century' ? first(answer) : inMoney(answer, code), delayMs: LATE.has(slug) && !query.has('sort') ? LATE_MS : 0 }
+  return { status: 200, body: slug === 'qa-century' ? first(answer) : inMoney(answer, code), delayMs: LATE.has(slug) && opening ? LATE_MS : 0 }
 }

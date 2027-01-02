@@ -1,6 +1,6 @@
-import { expect, test, type Page } from '@playwright/test'
+import { expect, test, type Page } from './fixtures/test'
 import { writeFigure } from '../lib/companies/format'
-import { ANSWER, PHONE, orderOf, sideways } from './fixtures/companies-page'
+import { ANSWER, PHONE, fromAnother, orderOf, sideways } from './fixtures/companies-page'
 import { KEPT, NAMES, RANKING, SAVED, columns, companyOf, list, names, openWatchlist, order, row, show, valueOf } from './fixtures/watchlist-page'
 
 /*
@@ -24,7 +24,7 @@ async function holdChanges(page: Page) {
   })
   return { sent, end: (answer?: string) => held.shift()!(answer) }
 }
-const star = (page: Page, act: 'Add to' | 'Remove from') => page.locator('[data-ticker-chrome="ready"]').getByRole('button', { name: `${act} watchlist`, exact: true })
+const star = (page: Page, act: 'Add to' | 'Remove from') => page.locator('[data-ticker-hero]').getByRole('button', { name: `${act} watchlist`, exact: true })
 /** The star of a reader who has saved these: a session needs Clerk, so what the page says of the reader is changed on its way. */
 async function withStar(page: Page, saved: Set<string>) {
   await page.route('**/api/watchlist', async (route) => {
@@ -33,7 +33,7 @@ async function withStar(page: Page, saved: Set<string>) {
     else saved.delete(ticker)
     await route.fulfill({ json: { ok: true } })
   })
-  await page.route(/\/stocks\/[^/?]+\?_rsc/, async (route) => {
+  await page.route(/\/(stocks|funds)\/[^/?]+\?_rsc/, async (route) => {
     const response = await route.fetch()
     const isSaved = saved.has(new URL(route.request().url()).pathname.split('/')[2]!)
     const body = (await response.text()).replace('"signedIn":false,"initialInWatchlist":false', `"signedIn":true,"initialInWatchlist":${isSaved}`)
@@ -73,7 +73,6 @@ test('the first visit has the figures of the ranking this browser keeps, A to Z,
 
   const stage = page.locator('[data-watchlist-stage]')
   await expect(stage).toHaveAttribute('data-analytics-ignore', '')
-  await expect(stage).toHaveClass(/(^| )ph-no-capture( |$)/)
   await show(page, 'Market cap').click()
   await order(page, 'Your ranking').click()
   await button(page, 'Remove P/E').click()
@@ -406,7 +405,7 @@ test('a star pressed just before the reader came back changes the list once it i
   // One the site has no figures for goes by the name the list has.
   saved.add('QAFND')
   await openWatchlist(page, { sample: 'unusual' })
-  await goTo(page, '/stocks/QAFND')
+  await goTo(page, '/funds/QAFND')
   await star(page, 'Remove from').click()
   await page.goBack()
   await expect(row(page, 'QAFND')).toBeVisible()
@@ -936,3 +935,43 @@ test.describe('on a phone', () => {
     await expect(heading).not.toHaveCSS('box-shadow', 'none')
   })
 })
+
+for (const width of [1440, 768, 390, 320]) {
+  test(`at ${width} wide, the note under the list keeps its height when the figures come`, async ({ page }) => {
+    const figures = Promise.withResolvers<void>()
+    await page.route('**/api/companies/figures', async (route) => {
+      await figures.promise
+      await route.fulfill({ json: ANSWER })
+    })
+    await page.setViewportSize({ width, height: 844 })
+    await page.emulateMedia({ reducedMotion: 'reduce' })
+    await page.goto('/qa/watchlist?list=many')
+    const note = page.locator('[data-watchlist-stage] p').filter({ hasText: 'We own shares in at least one company shown on this site.' })
+    const height = () => note.evaluate((element) => element.getBoundingClientRect().height)
+    await expect(page.locator('[data-watchlist-stage] [data-figures="loading"]')).toBeVisible()
+    await expect(note, 'only room, no words').not.toContainText('Figures from')
+    const before = await height()
+    figures.resolve()
+    await expect(note).toContainText('Figures from company filings and Yahoo Finance.')
+    expect(await height()).toBe(before)
+  })
+}
+
+for (const viewport of [{ width: 1440, height: 900 }, PHONE]) {
+  test(`at ${viewport.width} wide, the note under the list names the sources of the answer, once it is here`, async ({ page }) => {
+    const note = page.locator('[data-watchlist-stage] p').filter({ hasText: 'We own shares in at least one company shown on this site.' })
+    await page.setViewportSize(viewport)
+    await openWatchlist(page)
+    await expect(note).toHaveText(/We own shares in at least one company shown on this site\. Figures from company filings and Yahoo Finance\.$/)
+
+    await page.route('**/api/companies/figures', (route) => route.fulfill({ json: fromAnother(ANSWER) }))
+    await page.reload()
+    await expect(note).toHaveText(/ Figures from Another source and company filings\.$/)
+    expect(await sideways(page)).toBe(0)
+
+    await page.route('**/api/companies/figures', (route) => route.fulfill({ status: 503, json: { error: 'backend_unavailable' } }))
+    await page.reload()
+    await expect(page.locator('[data-figures-failed]')).toBeVisible()
+    await expect(note, 'no figure is here to have a source').not.toContainText('Figures from')
+  })
+}

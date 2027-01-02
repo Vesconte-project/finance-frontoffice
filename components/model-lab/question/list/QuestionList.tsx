@@ -5,6 +5,7 @@ import { useRouter } from 'next/navigation'
 import { useEffect, useRef, useState } from 'react'
 import LabPath from '@/components/model-lab/LabPath'
 import { buttonClass } from '@/components/ui/Button'
+import { BareSelect } from '@/components/ui/Select'
 import StatePrompt from '@/components/ui/StatePrompt'
 import { describeError } from '@/lib/model-lab/client'
 import { labHref } from '@/lib/model-lab/ia'
@@ -69,14 +70,14 @@ export default function QuestionList({ first }: QuestionListProps) {
         <section aria-label="Your runs" className="min-w-0 rounded-md border border-[var(--line)] bg-[var(--surface)] px-5 py-4 sm:px-6" aria-busy={busy || undefined}>
           <div className="flex flex-wrap items-center gap-2.5 border-b border-[var(--line)] pb-4">
             <input type="search" value={filter.q} maxLength={100} onChange={(event) => change({ q: event.target.value })} aria-label="Find a question" placeholder="Find a question" className={`${FIELD} min-w-0 flex-1 basis-52`} />
-            <select value={filter.type} onChange={(event) => (event.target.value === 'money' ? router.push(labHref.runs('money')) : change({ type: event.target.value }))} aria-label="Kind" className={FIELD}>
+            <BareSelect value={filter.type} onChange={(event) => (event.target.value === 'money' ? router.push(labHref.runs('money')) : change({ type: event.target.value }))} aria-label="Kind" className={FIELD}>
               <option value="">Every kind</option>
               {TYPES.map((t) => <option key={t} value={t}>{TYPE_WORDS[t]}</option>)}
-            </select>
-            <select value={filter.state} onChange={(event) => change({ state: event.target.value })} aria-label="State" className={FIELD}>
+            </BareSelect>
+            <BareSelect value={filter.state} onChange={(event) => change({ state: event.target.value })} aria-label="State" className={FIELD}>
               <option value="">Every state</option>
               {ROW_STATES.map((s) => <option key={s} value={s}>{RUN_STATE_WORDS[s]}</option>)}
-            </select>
+            </BareSelect>
             <label className="inline-flex min-h-11 items-center gap-2 text-body-sm text-content-primary"><input type="checkbox" checked={filter.kept} onChange={(event) => change({ kept: event.target.checked })} className="h-4 w-4 accent-[var(--accent)]" />Kept only</label>
           </div>
           <p role="status" className="pt-3 text-caption text-content-muted">{busy ? 'Reading' : `${count(read.total)} ${read.total === 1 ? 'run' : 'runs'}, the newest first`}</p>

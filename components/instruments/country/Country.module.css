@@ -325,7 +325,7 @@ a.changeItem:focus-visible {
 /* Where the focus goes when nothing is compared any more. */
 .set:focus-visible {
   outline: 2px solid var(--accent);
-  outline-offset: 4px;
+  outline-offset: 2px;
 }
 
 /* Five sets stand on one line of the narrowest phone. */

@@ -3,6 +3,7 @@
 import { useEffect } from 'react'
 import { usePathname } from 'next/navigation'
 import { useScrollRuntime } from '@/components/motion/ScrollRuntime'
+import { PLACE_KEPT_EVENT } from '@/components/page-room/place-kept'
 
 /**
  * Headless controller for the marketing site chrome.
@@ -20,11 +21,13 @@ import { useScrollRuntime } from '@/components/motion/ScrollRuntime'
  *   chrome-scroll-down  last meaningful scroll delta was downward
  *   chrome-scroll-up    last meaningful scroll delta was upward
  *
- * One length goes with chrome-scrolled: --band-open, the height the band of a
+ * Two lengths go with chrome-scrolled: --band-folded, the height the band has
+ * once it is folded, under which what a reader is brought to stops on a phone
+ * (InstrumentFrame.module.css), and --band-open, the height the band of a
  * ticker or an instrument has just before it folds. The band keeps that room in
- * the page while it is folded (StockTickerChrome.module.css), so the page under
+ * the page while it is folded (BandShell.module.css), so the page under
  * it stays where it is, also when it was scrolled before this script was awake.
- * It is read under chrome-measuring, without transitions: for a moment the band
+ * Both are read under chrome-measuring, without transitions: for a moment the band
  * still has the height of the page before. A page that is scrolled as it starts,
  * or that is turned, stays under it until the band is folded again: the fold plays
  * only for a reader who scrolls.
@@ -50,14 +53,21 @@ function setScrolled(root: HTMLElement, scrolled: boolean, placed = false) {
     if (band) {
       root.classList.add('chrome-measuring')
       root.style.setProperty('--band-open', `${band.getBoundingClientRect().height}px`)
-      if (placed) {
+      // Only a phone folds it. The section keeps its open height: what is folded is its content.
+      if (placed || window.matchMedia('(max-width: 767.98px)').matches) {
         root.classList.add('chrome-scrolled')
+        root.style.setProperty('--band-folded', `${band.firstElementChild!.getBoundingClientRect().height}px`)
+      }
+      if (!placed) {
+        // Open again, and read so, for the fold to play from there.
+        root.classList.remove('chrome-scrolled')
         band.getBoundingClientRect()
       }
       root.classList.remove('chrome-measuring')
     } else {
       // The next page with a band must not open at the height of an earlier one.
       root.style.removeProperty('--band-open')
+      root.style.removeProperty('--band-folded')
     }
   }
   root.classList.toggle('chrome-scrolled', scrolled)
@@ -90,7 +100,9 @@ export default function SiteChromeMotion() {
           ? FOLD_BY_PROFILE.narrative
           : FOLD_BY_PROFILE[profile === 'operational' ? 'operational' : 'standard']
         if (shouldMeasureHeader) {
-          headerHeight = header?.getBoundingClientRect().height ?? 0
+          // The bar alone: an open menu makes the header taller, and closes again.
+          const heightOf = (element?: Element | null) => element?.getBoundingClientRect().height ?? 0
+          headerHeight = heightOf(header) - heightOf(header?.querySelector('.site-header__dropdowns'))
           shouldMeasureHeader = false
         }
         // The ticker navigation can arrive after Suspense resolves, and the
@@ -128,12 +140,17 @@ export default function SiteChromeMotion() {
       onScroll()
     }
 
+    // The page put back in its place is not the reader going up or down.
+    const onPlaceKept = () => { lastY = window.scrollY }
+
     const unsubscribe = runtime.subscribeScroll(onScroll)
+    window.addEventListener(PLACE_KEPT_EVENT, onPlaceKept)
     window.addEventListener('resize', onResize)
 
     return () => {
       unsubscribe()
       window.removeEventListener('resize', onResize)
+      window.removeEventListener(PLACE_KEPT_EVENT, onPlaceKept)
       root.classList.remove(
         'chrome-scrolled',
         'chrome-past-fold',

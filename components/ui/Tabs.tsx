@@ -1,4 +1,5 @@
-import Link from 'next/link'
+import ChoiceLink from '@/components/ui/ChoiceLink'
+import type { Chosen } from '@/lib/added-choice'
 import { cn } from '@/lib/utils'
 
 export type TabItem = {
@@ -8,11 +9,13 @@ export type TabItem = {
   disabled?: boolean
 }
 
-/** `ticker`: the company page's tab row (StockResearchNav): ink labels, a 2px accent rail under the current one. */
+/** `ticker`: the company page's tab row (ResearchTabBar): ink labels, a 2px accent rail under the current one. */
 type TabsVariant = 'pill' | 'underline' | 'ticker'
 
 type TabsProps = {
   items: TabItem[]
+  /** The names of the address that a tab with one chooses (`ChoiceLink`). */
+  chooses: Chosen
   activeKey: string
   className?: string
   variant?: TabsVariant
@@ -59,6 +62,7 @@ function tickerClass(active: boolean, disabled: boolean): string {
 
 export default function Tabs({
   items,
+  chooses,
   activeKey,
   className,
   variant = 'pill',
@@ -90,9 +94,9 @@ export default function Tabs({
 
           if (item.href && !item.disabled) {
             return (
-              <Link key={item.key} href={item.href} className={sharedClass} aria-current={active ? 'page' : undefined}>
+              <ChoiceLink key={item.key} chooses={chooses} href={item.href} className={sharedClass} aria-current={active ? 'page' : undefined}>
                 {item.label}
-              </Link>
+              </ChoiceLink>
             )
           }
 

@@ -1,5 +1,5 @@
 /**
- * finance-backend `docs/model-lab-capabilities.rich-example.json` at commit d35c8f2 (`context.comparisons`, the view of a finished run),
+ * finance-backend `docs/model-lab-capabilities.rich-example.json` at commit c201cd1f (`start` and the reasons of a refused link),
  * copied as served: the layout example (`"example": true`), never served; for layout tests only.
  * The backend file is the source of truth; this copy is never sent. Re-copy it whenever the export changes:
  *   git -C <finance-backend> show <commit>:docs/model-lab-capabilities.rich-example.json, pasted after `= ` below.
@@ -3928,6 +3928,126 @@ export const CAPABILITIES_RICH: unknown = {
     "sha256": "703977efafd62d1e39ac5aef4286cc0878c01daa4db165773b4135950a597ffa",
     "version": 1
   },
+  "start": {
+    "diagnostics": {
+      "decay": true,
+      "lookahead": true,
+      "robust": true,
+      "scout": false
+    },
+    "families": [
+      "Momentum",
+      "Volatility",
+      "Liquidity"
+    ],
+    "hyper": {
+      "catalogue": 1,
+      "preset": "prudent",
+      "values": {}
+    },
+    "rigor": "standard",
+    "values": {
+      "alpha": [
+        1
+      ],
+      "bench": [
+        "market"
+      ],
+      "calib": [
+        "none"
+      ],
+      "cash": [
+        "scale"
+      ],
+      "conf": [
+        55
+      ],
+      "cool": [
+        0
+      ],
+      "cost": [
+        5
+      ],
+      "decay": [
+        "ignore"
+      ],
+      "direction": [
+        "long_only"
+      ],
+      "embargo": [
+        5
+      ],
+      "exec": [
+        "next_close"
+      ],
+      "exitgap": [
+        50
+      ],
+      "gain": [
+        5
+      ],
+      "history": [
+        3
+      ],
+      "horizon": [
+        10
+      ],
+      "label": [
+        "outperform"
+      ],
+      "lag": [
+        1
+      ],
+      "loss": [
+        3
+      ],
+      "margin": [
+        0
+      ],
+      "maxexp": [
+        100
+      ],
+      "minhold": [
+        0
+      ],
+      "model": [
+        "gbm"
+      ],
+      "pmode": [
+        "target"
+      ],
+      "portfolio": [
+        "every_signal"
+      ],
+      "regime": [
+        "any"
+      ],
+      "sizing": [
+        "constant"
+      ],
+      "slip": [
+        2
+      ],
+      "smooth": [
+        5
+      ],
+      "test": [
+        63
+      ],
+      "topn": [
+        5
+      ],
+      "train": [
+        504
+      ],
+      "trees": [
+        300
+      ],
+      "window": [
+        "rolling"
+      ]
+    }
+  },
   "universes": [
     {
       "availability": {
@@ -4335,6 +4455,12 @@ export const CAPABILITIES_RICH: unknown = {
         "results_expired",
         "run_not_completed"
       ],
+      "refused_link": [
+        "link_damaged",
+        "link_out_of_date",
+        "too_many_tests",
+        "unknown_symbol"
+      ],
       "refused_proposal": [
         "check_policy_unreadable",
         "consent_text_outdated",
@@ -4365,7 +4491,11 @@ export const CAPABILITIES_RICH: unknown = {
         "unsupported_idle_rate"
       ],
       "stopped": [
+        "another_manifest",
+        "another_name",
         "backtest_failed",
+        "broken_block",
+        "broken_header",
         "cancelled",
         "dataset_download_failed",
         "dataset_verification_failed",
@@ -4374,6 +4504,7 @@ export const CAPABILITIES_RICH: unknown = {
         "evidence_prices_unmatched",
         "evidence_time_limit",
         "features_failed",
+        "file_of_no_publication",
         "internal_error",
         "look_ahead_check_failed",
         "machine_ran_out",
@@ -4383,13 +4514,18 @@ export const CAPABILITIES_RICH: unknown = {
         "no_periods_planned",
         "no_test_days",
         "no_usable_inputs",
+        "not_complete",
         "not_enough_time",
         "not_recorded",
+        "not_your_forecast",
         "other_error",
         "outcome_missing_in_learning",
         "outcome_seen_once",
         "periods_differ",
         "policy_rejected",
+        "question_memory_limit",
+        "question_refused",
+        "question_time_limit",
         "request_refused",
         "results_invalid",
         "scratch_unavailable",
@@ -4398,7 +4534,8 @@ export const CAPABILITIES_RICH: unknown = {
         "strategy_failed",
         "timeout",
         "training_failed",
-        "unknown"
+        "unknown",
+        "unknown_definition"
       ]
     }
   }

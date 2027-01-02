@@ -19,6 +19,9 @@ const RATES = {
   KRW: { from: '2019-01-01', gaps: [['2026-06-01', '2026-06-30']], usdPerUnit: (day) => 0.00072 + 0.00002 * Math.sin(dayNumber(day) / 120) },
 }
 
+// Pence, a hundredth of a pound: the backend counts the amount in pounds first.
+RATES.GBp = { from: '2010-01-01', usdPerUnit: () => 0.0125 }
+
 const LIST = [
   { code: 'USD', latestRateDate: null, status: 'ok' },
   { code: 'EUR', latestRateDate: '2026-09-30', status: 'ok' },

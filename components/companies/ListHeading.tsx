@@ -1,5 +1,6 @@
 import { ChevronDown } from 'lucide-react'
 import { useEffect, useRef, type CSSProperties } from 'react'
+import { BareSelect } from '@/components/ui/Select'
 import type { ChosenFigure, Choice, Phase } from '@/lib/companies/choice'
 import { rulesOf } from '@/lib/companies/choice'
 import { lettersOf } from '@/lib/companies/field'
@@ -81,10 +82,10 @@ function LetterChoice() {
   const { catalogue, actions } = useShared()
   return (
     <span className={styles.letterChoice}>
-      <select aria-label="Go to letter" value="" onChange={(event) => actions.toLetter(event.target.value)}>
+      <BareSelect aria-label="Go to letter" value="" onChange={(event) => actions.toLetter(event.target.value)}>
         <option value="">Letter</option>
         {lettersOf(catalogue.companies.map(({ name }) => name)).map((letter) => <option key={letter}>{letter}</option>)}
-      </select>
+      </BareSelect>
       <ChevronDown aria-hidden="true" />
     </span>
   )

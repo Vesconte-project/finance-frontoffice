@@ -173,7 +173,7 @@ const statement = obj({
   luck: orNull(obj({ alone_in_100: num, counted_in_100: num, tries: num, directions: num, cases: num })),
   range: orNull(obj({ alone: lowHigh, counted: lowHigh, right_in_100: num })),
   // Null with too few events: the rest of the answer stands.
-  next: orNull(either(obj({ state: oneOf(['measured']), held_in_100: num, held_when_nothing_in_100: num, stretches: num }), obj({ state: oneOf(['not_measured_for_this_kind']) }))),
+  next: orNull(either(obj({ state: oneOf(['measured']), held_in_100: num, held_when_nothing_in_100: orNull(num), stretches: num }), obj({ state: oneOf(['not_measured_for_this_kind']) }))),
   cases_missing: orNull(either(obj({ state: oneOf(['counted']), rows_more: num, years_more: num, years_seen: num, shown_in_100: num, smallest_seen: orNull(num) }), obj({ state: oneOf(['no_gain']) }))),
   one_case: orNull(obj({ best: day, without_it: num, one_more_like_the_worst: num })),
 })

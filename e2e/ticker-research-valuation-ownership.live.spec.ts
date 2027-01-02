@@ -1,4 +1,4 @@
-import { expect, test, type Page, type TestInfo } from '@playwright/test'
+import { expect, test, type Page, type TestInfo } from './fixtures/test'
 
 const runLiveTickerQa = process.env.RUN_TICKER_LIVE_QA === '1'
 
@@ -58,8 +58,8 @@ test.describe('ticker valuation and ownership Phase 2 slice', () => {
     await capture(page, testInfo, 'phase2-ownership-aapl-long-mobile')
 
     await page.goto('/stocks/QQQ/ownership')
-    await expect(page.getByRole('heading', { name: 'Fund structure', exact: true })).toBeVisible()
-    await expect(page.getByText(/company measures such as insider ownership/)).toBeVisible()
+    // A fund has no owners of a company: the address leads to its own page.
+    await expect(page).toHaveURL(/\/funds\/QQQ$/)
     await expect(page.getByText('Insider', { exact: true })).toHaveCount(0)
     await expectNoHorizontalOverflow(page)
     await capture(page, testInfo, 'phase2-ownership-qqq-fund-structure')

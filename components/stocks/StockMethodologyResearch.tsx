@@ -7,18 +7,16 @@ import styles from './AiMethodologyResearch.module.css'
 
 /**
  * Methodology, one research chapter per subject (Spec PRD-78, global rules):
- * short labels, no numbering and no summary sentences. A fund is not scored,
- * so its page does not define the score.
+ * short labels, no numbering and no summary sentences.
  */
 export default function StockMethodologyResearch({ data }: { data: StockResearchData }) {
-  const isFund = data.kind === 'fund'
   const disclosures = researchDisclosure().href
   return (
     <ResearchViewShell data={data} title="Methodology" showHeader={false}>
       <div className={styles.methodology}>
-        <ResearchChapter id="evidence" label={isFund ? 'Signal and technical readings' : 'Score, signal and technical readings'}>
+        <ResearchChapter id="evidence" label="Score, signal and technical readings">
           <div className={styles.definitionList}>
-            {isFund ? null : <div><strong>Score</strong><p>The Vesconte scorecard summary, built from its defined evidence axes.</p></div>}
+            <div><strong>Score</strong><p>The Vesconte scorecard summary, built from its defined evidence axes.</p></div>
             <div><strong>Signal</strong><p>A model state reported for an asset, with the date and horizon supplied by the product data.</p></div>
             <div><strong>Technical readings</strong><p>Calculated from the price history, each with its period.</p></div>
           </div>
@@ -65,7 +63,7 @@ export default function StockMethodologyResearch({ data }: { data: StockResearch
 
         <ResearchChapter id="assets" label="Equities and funds" band>
           <p className={styles.sectionCopy}>
-            The language and applicable evidence adapt to {isFund ? 'funds and ETFs' : 'equities'}. Corporate fundamentals, ownership and earnings do not automatically apply to ETFs or funds.
+            The language and applicable evidence adapt to equities. Corporate fundamentals, ownership and earnings do not automatically apply to ETFs or funds.
           </p>
         </ResearchChapter>
 

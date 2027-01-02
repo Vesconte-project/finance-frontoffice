@@ -4,7 +4,7 @@ import { whyNoYears, yearsScale, yearsWords, type BondFund, type BondFundGroups 
 import { readBondFunds } from '../lib/instruments/bond-funds-reader'
 import { bondFunds } from '../lib/instruments/bond-funds-source'
 import { AnswerError } from '../lib/instruments/contract'
-import { lineScale, listedWords, sizeWords, whyNoMoney } from '../lib/instruments/held-funds'
+import { lineScale, listedWords, sizeProvider, sizeWords, whyNoMoney } from '../lib/instruments/held-funds'
 // The answers of the stub backend.
 const { instrumentBondFundsFixture } = require('../../e2e/fixtures/instrument-bond-funds.mjs') as { instrumentBondFundsFixture: (path: string) => { status: number; body: unknown } | null } // eslint-disable-line @typescript-eslint/no-require-imports
 
@@ -21,7 +21,7 @@ const refused = (change: (body: Json) => void, id = HELD) => assert.throws(() =>
 test('a fund has its years with the day of its list, its cost, its size and its year', () => {
   const fund = fundOf('QHXLG'), { change, line, ...rest } = fund
   assert.deepEqual(rest, {
-    key: 'QHXLG', name: 'Qa Longest Government Bond Exchange-Traded Fund of the Whole Market', href: '/stocks/QHXLG', says: null, date: '2026-08-31', years: { average: 26, from: 22, to: 29.2 }, why: null,
+    key: 'QHXLG', name: 'Qa Longest Government Bond Exchange-Traded Fund of the Whole Market', href: '/funds/QHXLG', says: null, date: '2026-08-31', years: { average: 26, from: 22, to: 29.2 }, why: null,
     cost: { value: 0.15, waived: false }, size: { value: 48_200_000_000 / 4 ** 1.6, currency: 'USD', date: '2026-08-31', source: 'filings' }, without: {},
   })
   const own = sent(HELD).peers.find((row: Json) => row.instrument.id === 'QHXLG')
@@ -67,9 +67,9 @@ test('each reason for no years has its words, and one without words here is said
 test('those of company credit say which companies they lend to, and only one with a page is a link', () => {
   const [{ title, funds }, ...more] = groupsOf(LOANS)
   assert.deepEqual([title, more.length], [null, 0])
-  assert.deepEqual(funds.map(({ says, href }) => [says, href]), [['Safer companies', '/stocks/QLSAF'], ['Riskier companies', null]])
+  assert.deepEqual(funds.map(({ says, href }) => [says, href]), [['Safer companies', '/funds/QLSAF'], ['Riskier companies', null]])
   // Of a government's bonds every page opens, and the answer does not say it.
-  assert.equal(fundOf('QHBIL').href, '/stocks/QHBIL')
+  assert.equal(fundOf('QHBIL').href, '/funds/QHBIL')
   const [, none] = groupsOf('credit:qa-loans-new')[0].funds
   assert.deepEqual([none.why, none.date, none.cost, none.size], ['no_list', null, null, null])
 })
@@ -162,7 +162,10 @@ test('a list that reaches the most that are sent says that they are the largest'
 test('a size says whose figure it is, and one of a backend that does not say it is of a filed list', () => {
   assert.deepEqual([fundOf('QHNEW').size!.source, fundOf('QHXLG').size!.source], ['yahoo', 'filings'])
   assert.equal(fundOf('QHNEW', HELD, (body) => { for (const row of body.peers) delete row.netAssets.source }).size!.source, 'filings')
-  refused((body) => { body.peers[0].netAssets.source = 'unheard_of' })
+  const from = (source: unknown) => fundOf('QHNEW', HELD, (body) => { for (const row of body.peers) if (row.netAssets) row.netAssets.source = source }).size!.source
+  assert.deepEqual([from('Another source'), from(null)], ['Another source', null])
+  assert.deepEqual(['filings', 'yahoo', 'Another source', null].map(sizeProvider), [null, 'Yahoo', 'Another source', 'Source not known'])
+  refused((body) => { body.peers[0].netAssets.source = ' ' })
   const filed = { date: '2026-09-30', source: 'filings' } as const, older = { ...filed, date: '2026-08-31' }, yahoo = { date: '2026-12-23', source: 'yahoo' } as const
   assert.equal(sizeWords([]), null)
   assert.equal(sizeWords([filed]), 'Size is the net assets of every share class, as of Sep 30, 2026.')
@@ -170,6 +173,9 @@ test('a size says whose figure it is, and one of a backend that does not say it 
   assert.equal(sizeWords([yahoo]), 'Size is Yahoo’s figure, as of Dec 23, 2026.')
   assert.equal(sizeWords([filed, yahoo]), 'Size is the net assets of every share class, as of Sep 30, 2026. Where it says Yahoo, size is Yahoo’s figure, as of Dec 23, 2026.')
   assert.equal(sizeWords([{ ...filed, of: 'QA' }, { ...yahoo, of: 'QB' }, { ...yahoo, of: 'QC' }]), 'Size is the net assets of every share class, as of Sep 30, 2026. The size of QB and QC is Yahoo’s figure, as of Dec 23, 2026.')
+  const other = { ...yahoo, source: 'Another source' }
+  assert.equal(sizeWords([other]), 'Size is the figure of Another source, as of Dec 23, 2026.')
+  assert.equal(sizeWords([yahoo, other, { ...yahoo, source: null }]), 'Where it says Yahoo, size is Yahoo’s figure, as of Dec 23, 2026. Where it says Another source, size is the figure of Another source, as of Dec 23, 2026. Where it says Source not known, size is the figure of a source whose name is not available now, as of Dec 23, 2026.')
 })
 
 test('sizes that could not be read leave the years as they are, and a missing size may exist', () => {

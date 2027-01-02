@@ -1,6 +1,7 @@
 import { mkdirSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
-import { expect, test } from '@playwright/test'
+import { expect, test } from './fixtures/test'
+import { serveSearch } from './fixtures/search'
 
 const phase = process.env.VISUAL_IDENTITY_PHASE
 
@@ -12,11 +13,7 @@ for (const colorScheme of ['light', 'dark'] as const) {
     mkdirSync(directory, { recursive: true })
     await page.emulateMedia({ colorScheme, reducedMotion: 'reduce' })
     await page.setViewportSize({ width: 1440, height: 900 })
-    await page.route('**/api/tickers/index', (route) => route.fulfill({
-      status: 200,
-      contentType: 'application/json',
-      body: JSON.stringify({ items: [] }),
-    }))
+    await serveSearch(page, [])
 
     await page.goto('/', { waitUntil: 'load' })
     await expect(page.locator('main')).toBeVisible()

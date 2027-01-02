@@ -3,13 +3,17 @@
 import { useEffect, useId, useRef, useState } from 'react'
 import Link from 'next/link'
 import { Download } from 'lucide-react'
+import { BareSelect } from '@/components/ui/Select'
 import Button, { buttonClass } from '@/components/ui/Button'
 import Dialog from '@/components/ui/Dialog'
 import StatePrompt from '@/components/ui/StatePrompt'
 import styles from './StockDataExportButton.module.css'
+import { companyHref } from '@/lib/instruments/href'
 
-export default function StockDataExportButton({ ticker, signedIn, appearance = 'icon' }: {
+export default function StockDataExportButton({ ticker, page = companyHref(ticker), signedIn, appearance = 'icon' }: {
   ticker: string
+  /** Where signing in leads back to, when it is no company's page. */
+  page?: string
   signedIn: boolean
   /** `row` is the full-width line in the phone menu (PRD-84). */
   appearance?: 'icon' | 'row'
@@ -71,7 +75,7 @@ export default function StockDataExportButton({ ticker, signedIn, appearance = '
       if (!attempt.signal.aborted) setMessage(error instanceof Error ? error.message : 'Export failed. Try again.')
     } finally { if (!attempt.signal.aborted) setPending(false) }
   }
-  const signInHref = `/sign-in?redirect_url=${encodeURIComponent(`/stocks/${ticker}`)}`
+  const signInHref = `/sign-in?redirect_url=${encodeURIComponent(page)}`
   // Signed out, or refused for the plan: the Pro prompt. An empty file: the empty prompt.
   const state = !signedIn || recovery === 'upgrade' ? 'pro-only' : recovery === 'no-rows' ? 'no-rows' : null
   return <>
@@ -122,19 +126,19 @@ export default function StockDataExportButton({ ticker, signedIn, appearance = '
           <p id={`${id}-description`}>Prices or financial statements, as CSV.</p>
           <form onSubmit={download} className={styles.form}>
             <label htmlFor={`${id}-data`}>Data</label>
-            <select id={`${id}-data`} value={dataset} disabled={pending} onChange={event => { setDataset(event.target.value); clear() }}>
+            <BareSelect id={`${id}-data`} value={dataset} disabled={pending} onChange={event => { setDataset(event.target.value); clear() }}>
               <option value="prices">Daily adjusted prices · last year</option>
               <option value="fundamentals">Financial statements</option>
-            </select>
+            </BareSelect>
             {dataset === 'fundamentals' ? <>
               <label htmlFor={`${id}-statement`}>Statement</label>
-              <select id={`${id}-statement`} value={statement} disabled={pending} onChange={event => { setStatement(event.target.value); clear() }}>
+              <BareSelect id={`${id}-statement`} value={statement} disabled={pending} onChange={event => { setStatement(event.target.value); clear() }}>
                 <option value="income_statement">Income statement</option><option value="balance_sheet">Balance sheet</option><option value="cash_flow">Cash flow</option>
-              </select>
+              </BareSelect>
               <label htmlFor={`${id}-period`}>Periods</label>
-              <select id={`${id}-period`} value={period} disabled={pending} onChange={event => { setPeriod(event.target.value); clear() }}>
+              <BareSelect id={`${id}-period`} value={period} disabled={pending} onChange={event => { setPeriod(event.target.value); clear() }}>
                 <option value="annual">Annual</option><option value="quarterly">Quarterly</option>
-              </select>
+              </BareSelect>
             </> : null}
             <p className={styles.note}>{dataset === 'prices'
               ? 'Adjusted for splits and dividends, in the listing’s quote units.'

@@ -2,15 +2,21 @@ import 'server-only'
 import { cache } from 'react'
 import { fetchBackendJson } from '../backend'
 import { currencyUnit } from '../currency'
+import { exchangeDisplayName } from '../exchange-names'
+import { getStockResearchData } from '../stock-research'
 import { withCurrencyQuery } from '../display-currency'
 import { resolveDisplayCurrency } from '../display-currency-server'
 import { ready, type Answer } from './answer'
-import { answered, ask, BAND_MS, failure, later, notFound, PENDING_MS, readPath, TIMEOUT_MS, unsupportedMoney, withPending } from './ask'
-import { readIncome, readMembers, readMoves, readOverlap, readRelated, readRows, readStudy, readThrough, type FundMembers, type FundStudy } from './fund-reader'
-import type { FundIncome, FundMapSoon, FundMoves, FundOverlap, FundRows, FundThrough, RelatedFunds } from './fund'
+import { answered, ask, failure, later, notFound, PENDING_MS, readPath, TIMEOUT_MS, unsupportedMoney, withPending } from './ask'
+import { isSeenThrough, listBefore, readChanges, readIncome, readMembers, readMoves, readOverlap, readRelated, readRows, readStudy, readThrough, type FundMembers, type FundStudy } from './fund-reader'
+import { fundAboutOf, NOTHING_SAID, type FundAbout } from './fund-about'
+import type { FundIncome, FundMapSoon, FundMoves, FundOverlap, FundRows, FundThrough, ListChanges, RelatedFunds } from './fund'
 import { hadPart, hadRead, listedFund, sawPart, sawRead, type FundRead, type ListedFund } from './listed-funds'
 
-/** Reads what a fund's page draws, one request for each answer however many blocks use it. */
+/** Reads what a fund's page draws, and an index's of the fund it is seen through, by the id of either: one request for each answer however many blocks use it. */
+
+/** Nothing is held of it. An index has no list too where the backend does not know the question of an index yet. */
+const noneHeld = (id: string, error: unknown) => notFound(error) || (isSeenThrough(id) && unsupportedMoney(error))
 
 const fetched = (symbol: string, end: string, context: string) => ask(symbol, end, `backend.fund.${context}`)
 
@@ -37,22 +43,23 @@ async function added(symbol: string, read: FundRead, money: string | null): Prom
 /** What it holds now; `data` is null when no list of it is held, or nobody knows the ticker. */
 export const fundMembers = cache(async (symbol: string): Promise<Answer<FundMembers | null>> => {
   try {
-    const members = readMembers(await fetched(symbol, 'members', 'members'), symbol, today())
+    const members = readMembers(await first(symbol, 'members', 'members'), symbol, today())
     sawPart(symbol, 'list', members !== null)
     if (members) sawPart(symbol, 'spread', members.river !== null)
     return ready(members)
   } catch (error) {
-    if (!notFound(error)) return failure('fund', error)
+    if (!noneHeld(symbol, error)) return failure('fund', error)
     sawPart(symbol, 'list', false)
     return ready(null)
   }
 })
 
 /** Its map: from what came, and again when the issuers of its bonds have been added up. The first one stays when they do not come. */
-export const fundMap = cache(async (symbol: string): Promise<Answer<FundMapSoon>> => {
+export const fundMap = cache(async (symbol: string): Promise<Answer<FundMapSoon | null>> => {
   const members = await fundMembers(symbol)
-  // A list that was here when the page was found and is not any more did not load.
-  if (members.state !== 'ready' || !members.data) return members.state === 'ready' ? { state: 'failed' } : members
+  if (members.state !== 'ready') return members
+  // No list of it is held, which is no failure.
+  if (!members.data) return ready(null)
   const { map, later: more } = members.data
   const read = async () => { await later(PENDING_MS); return readMembers(await fetched(symbol, 'members', 'members'), symbol, today())?.map ?? map }
   return ready({ map, next: more ? read().catch(() => map) : null })
@@ -60,8 +67,54 @@ export const fundMap = cache(async (symbol: string): Promise<Answer<FundMapSoon>
 
 const answer = <T,>(read: () => Promise<T>) => answered('fund', read)
 
-export const fundThrough = cache((symbol: string): Promise<Answer<FundThrough>> =>
-  answer(async () => readThrough(await fetched(symbol, 'members/history', 'history'), symbol)))
+/** What is said of it besides its list and its prices. */
+export const fundAbout = cache((symbol: string, line: string | null): Promise<Answer<FundAbout>> => answer(async () => {
+  try {
+    const data = await getStockResearchData(symbol, null, 'fund')
+    return fundAboutOf(data, line, exchangeDisplayName(data.summary.asset?.exchange ?? null))
+  } catch (error) {
+    // Nothing is said of it, which is no failure.
+    if (notFound(error)) return { ...NOTHING_SAID, facts: line ? [{ label: 'Type', value: line }] : [] }
+    throw error
+  }
+}))
+
+/** What it held on every date. Null only for an index that no fund's list is held of. */
+export const fundThrough = cache((symbol: string): Promise<Answer<FundThrough | null>> => answer(async () => {
+  try {
+    return readThrough(await fetched(symbol, 'members/history', 'history'), symbol, today())
+  } catch (error) {
+    if (isSeenThrough(symbol) && noneHeld(symbol, error)) return null
+    throw error
+  }
+}))
+
+/** Whether it is known that no list of it is held: a list that did not load is not that. */
+const isWithoutList = async (symbol: string) => { const members = await fundMembers(symbol); return members.state === 'ready' && members.data === null }
+
+/** An answer that rests on the list, or null for a fund without one, of which the backend may say that there is no such answer. */
+export const fromList = async <T,>(symbol: string, answer: Promise<Answer<T>>): Promise<Answer<T | null>> => {
+  const came = await answer
+  return (came.state !== 'ready' || came.data === null) && await isWithoutList(symbol) ? ready(null) : came
+}
+
+/** What is in its newest list and not in the one before, and the other way round: both are read whole. */
+export const fundChanges = cache((symbol: string): Promise<Answer<ListChanges | null>> => answer(async () => {
+  let newest: unknown
+  try {
+    newest = await first(symbol, 'members', 'members')
+  } catch (error) {
+    if (noneHeld(symbol, error)) return null
+    throw error
+  }
+  const lists = listBefore(newest, symbol)
+  if (!lists) return null
+  const page = (date: string, number: number) => fetched(symbol, `members?date=${date}&page=${number}`, 'changes')
+  const rest = (date: string, pages: number) => Promise.all(Array.from({ length: pages - 1 }, (_, index) => page(date, index + 1)))
+  const before = async (date: string) => { const start = await page(date, 0); return [start, ...await rest(date, listBefore(start, symbol)?.pages ?? 1)] }
+  const [now, then] = await Promise.all([rest(lists.date, lists.pages), lists.before ? before(lists.before) : []])
+  return readChanges([newest, ...now], then, symbol, today())
+}))
 
 export const fundOverlap = cache((symbol: string): Promise<Answer<FundOverlap | null>> =>
   answer(async () => readOverlap(await fetched(symbol, 'overlap', 'overlap'), symbol)))
@@ -143,7 +196,8 @@ export async function moneyAsked(asked: string | undefined, traded: string | nul
 
 export type FoundFund = {
   fund: ListedFund
-  band: FundStudy['band']
+  /** What the band says of its price: nothing waits for it. Without figures it says none. */
+  band: Promise<FundStudy['band']>
   /** The tabs that only some funds have: whether this one does, or the answer that will say so, which nothing waits for. */
   has: Record<FundRead, boolean | Promise<boolean>>
 }
@@ -157,20 +211,23 @@ export type FoundFund = {
  */
 export async function findFund(symbol: string): Promise<FoundFund | null> {
   const fund = await listedFund(symbol)
-  if (!fund || hadPart(fund.symbol, 'list') === false) return null
+  if (!fund) return null
   const study = answer(async () => readStudy(await first(fund.symbol, 'study', 'study'), fund.symbol, false))
-  const { symbol: code } = fund, soon = later(BAND_MS).then(() => null)
-  if (hadPart(code, 'list') === undefined) {
-    const members = await fundMembers(fund.symbol)
-    if (members.state === 'ready' && !members.data) return null
-  }
+  const { symbol: code } = fund, band = study.then((known) => (known.state === 'ready' ? known.data.band : { value: null, change: null }))
   /** Read when nobody has lately; the tab then draws the same answer. */
   const has = (read: FundRead, had: () => boolean | undefined, ask: () => Promise<unknown>) => {
     const known = () => (hadRead(read) ? had() : hadRead(read))
     return known() ?? ask().then(() => known() !== false)
   }
-  const exposure = has('exposure', () => hadPart(code, 'spread') || hadPart(code, 'moves'), () => fundMoves(code, null, currencyUnit(fund.currency)?.currency ?? null))
-  const income = has('income', () => hadPart(code, 'payouts'), () => fundIncome(code, null))
-  const known = await Promise.race([study, soon])
-  return { fund, band: known?.state === 'ready' ? known.data.band : { value: null, change: null }, has: { exposure, income } }
+  // A list in more than one sector or country is enough for its tab. Its links can take seconds: they are asked for here only where the list is not enough.
+  const moves = () => has('exposure', () => hadPart(code, 'moves'), () => fundMoves(code, null, currencyUnit(fund.currency)?.currency ?? null))
+  // Without a list the tab has what the fund's source says of its holdings and sectors, or the places of both.
+  const list = () => (hadPart(code, 'list') === false ? true : hadPart(code, 'spread'))
+  const spread = list() ?? fundMembers(code).then(() => list() ?? true)
+  const exposure = typeof spread === 'boolean' ? spread || moves() : spread.then((any) => any || moves())
+  const paid = has('income', () => hadPart(code, 'payouts'), () => fundIncome(code, null))
+  // What its source says of its distributions is there too, also where no payout is known.
+  const says = () => fundAbout(code, fund.line).then((about) => about.state !== 'ready' || about.data.distributions.length > 0)
+  const income = paid === true || (paid === false ? says() : paid.then((any) => any || says()))
+  return { fund, band, has: { exposure, income } }
 }

@@ -124,7 +124,7 @@ export default function WatchPage({ list, readAt, drawing, failed }: {
                 <section className={styles.tree} data-list-columns="" aria-label={YOUR_COMPANIES}>
                   <List state={state} view={view} chosen={chosen} size={size} catalogue={catalogue} places={places} read={read} />
                 </section>
-                <Note figures={chosen} order={view.order} />
+                <Note figures={chosen} order={view.order} sources={failed ? [] : catalogue?.sources ?? null} />
               </div>
             </>
           )}

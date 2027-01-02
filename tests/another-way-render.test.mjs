@@ -23,7 +23,8 @@ const STANDINS = {
   '@/components/charts/ChartTable': { default: ({ rows }) => { table = rows(); return null } },
   '@/components/motion/ScrollRuntime': { useScrollRuntime: () => ({ runtime: {}, reducedMotion: true }) },
   'next/link': { default: ({ href, className, children }) => React.createElement('a', { href, className }, children) },
-  'next/dynamic': { default: () => () => null },
+  // A block comes with the code of its tab: here it is in hand by the time a page is drawn.
+  'next/dynamic': { default: (fetch) => { const box = {}; void fetch().then((Block) => { box.Block = Block }); return (props) => React.createElement(box.Block, props) } },
   'next/navigation': { usePathname: () => '/', useRouter: () => ({ refresh() {} }), useSearchParams: () => new URLSearchParams(address) },
 }
 let address = ''
@@ -55,6 +56,12 @@ const PERCENT = { kind: 'percent', decimals: 1 }, year = (first, last, step = 1)
 const series = (key, breaks, points = year(2000, 2025)) => ({ key, label: key, points, ...(breaks ? { breaks } : {}) })
 const chart = (list, props = {}) => html(SeriesChart, { ariaLabel: 'Two lines', unit: PERCENT, series: list, ...props })
 const hero = (view) => html(Hero, { id: 'study', label: 'Rate', view: { unit: PERCENT, measures: [], ranges: [{ key: 'All', from: '2000', changes: [] }], ...view }, level: true })
+
+test('missing stretches of one line for one reason are said together, days apart from each other by more than the comma in a date', () => {
+  const missing = (dates, gaps) => textOf(/<ul[^>]*aria-label="Missing dates".*?<\/ul>/.exec(chart([series('Rate', null, dates.map((date, at) => ({ date, value: 10 + at })))], { headline: 'none', gaps: gaps.map(([from, to]) => ({ from, to, reason: 'No trading' })) }))[0]).trim()
+  assert.equal(missing(['2020-12-02', '2020-12-07', '2021-03-01', '2021-03-03'], [['2020-12-03', '2020-12-04'], ['2021-03-02', '2021-03-02']]), 'Dec 3, 2020 to Dec 4, 2020; Mar 2, 2021: no trading')
+  assert.equal(missing(['2019', '2021', '2023'], [['2020', '2020'], ['2022', '2022']]), '2020, 2022: no trading')
+})
 
 test('the line over columns stops at a new way of its own, and the columns do not', () => {
   const Columns = load('components/charts/Columns.tsx').default, items = Array.from({ length: 10 }, (_, at) => ({ key: `${at}`, label: `${2010 + at}`, values: [30 + at], line: 10 + at }))
@@ -139,20 +146,20 @@ test('a reading in force says nothing between the new way and its first figure',
 
 test('a range over a new way of counting has no change, and says the value as it stands', () => {
   const { readCurrencyStudy } = load('lib/instruments/currency-reader.ts'), { chapter } = readCurrencyStudy(sent('currency:qa-anew/study', 'currency=USD'), 'currency:qa-anew', { code: 'QAA', money: 'USD' })
-  const drawn = (range) => { address = `range=${range}`; return html(Hero, { id: 'study', label: 'Qa anew', view: chapter.view, context: chapter.context, defaultRange: range }) }
+  // It opens on the last of its ranges.
+  const drawn = (range) => { const { ranges } = chapter.view; return html(Hero, { id: 'study', label: 'Qa anew', view: { ...chapter.view, ranges: ranges.slice(0, ranges.findIndex(({ key }) => key === range) + 1) }, context: chapter.context }) }, said = (text) => textOf(text).split('Key readings')[0]
   const long = drawn('5Y'), short = drawn('1Y')
-  address = ''
-  assert.match(textOf(short).slice(0, 400), /[+−]\d+\.\d+%/)
-  assert.doesNotMatch(textOf(long).slice(0, 400), /[+−]\d|0\.0+%/)
-  assert.match(textOf(long).slice(0, 400), /0\.95/)
+  assert.match(said(short), /[+−]\d+\.\d+%/)
+  assert.doesNotMatch(said(long), /[+−]\d|0\.0+%/)
+  assert.match(said(long), /0\.95/)
 })
 
 test('an indicator and the prices in shops with no figure for it say so in the place of the chart', () => {
-  const { readIndicatorStudy } = load('lib/instruments/indicator-reader.ts'), { Overview } = load('components/instruments/pages/indicator-tabs.tsx')
+  const { readIndicatorStudy } = load('lib/instruments/indicator-reader.ts'), { Overview } = load('components/instruments/blocks/indicator-tabs.tsx')
   const nothing = ready({ rows: [], next: null, unit: PERCENT, sources: [] }), study = ready(readIndicatorStudy(sent('macro:qa-anew-only/study'), 'macro:qa-anew-only'))
   const page = textOf(html(Overview, { name: 'Qa Anew', label: 'Inflation rate', page: '/', here: '/', option: 'today', study, releases: nothing, countries: ready(null), links: ready({ links: [] }), tab: false }))
   assert.match(page, /Inflation rate.*Counted in another way since Mar 2026/)
-  const { ConsumerPricesBlock } = load('components/instruments/pages/consumer-prices.tsx'), { readConsumerPrices } = load('lib/instruments/consumer-prices-reader.ts'), id = 'commodity:qa-anew-only'
+  const { ConsumerPricesBlock } = load('components/instruments/blocks/consumer-prices.tsx'), { readConsumerPrices } = load('lib/instruments/consumer-prices-reader.ts'), id = 'commodity:qa-anew-only'
   const shops = textOf(html(ConsumerPricesBlock, { title: 'Shops and the market', name: 'Qa anew only', came: { state: 'ready', data: readConsumerPrices(sent(`${id}/study`, 'line=consumer_prices_euro_area'), id) }, waiting: 'WAITS' }))
   assert.match(shops, /Shops and the market.*Counted in another way since Mar 2026/)
   for (const text of [page, shops]) assert.doesNotMatch(text, /Being built|WAITS|Not reported|No figure for/)

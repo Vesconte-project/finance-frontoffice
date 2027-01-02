@@ -1,4 +1,4 @@
-import { expect, test } from '@playwright/test'
+import { expect, test } from './fixtures/test'
 
 // The backend summary of QAS holds a rating and price targets of other firms. The site shows neither.
 // No price of QAS comes near these targets, so one of them on a page can only be the target.

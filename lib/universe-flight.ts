@@ -264,7 +264,7 @@ const REST_KEY = 'vesconte.ticker-identity-node-2'
 
 export function rememberRest(rest: RestNode) {
   try {
-    window.sessionStorage.setItem(REST_KEY, JSON.stringify({ width: document.documentElement.clientWidth, ...rest }))
+    window.sessionStorage.setItem(REST_KEY, JSON.stringify({ width: document.body.clientWidth, ...rest }))
   } catch {
     // A private window or blocked storage: the estimate below stands in.
   }
@@ -278,7 +278,7 @@ function predictedRest(palette: Palette): RestNode {
   } catch {
     // Fall through to the estimate.
   }
-  // The identity band's geometry (StockTickerLayout, StockTickerChrome,
+  // The identity band's geometry (InstrumentFrame, BandShell,
   // StockTickerIdentity): a 1400px column with 24px gutters (20px on phones).
   if (width < 768) return { x: 34, y: 37, bandBottom: 114, outer: 14, ring: 2, tone: palette.accent }
   const column = Math.max(0, (width - Math.min(width, 1400)) / 2)

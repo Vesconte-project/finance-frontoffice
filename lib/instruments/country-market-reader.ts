@@ -1,8 +1,8 @@
 import 'server-only'
 import { ready } from './answer'
-import { apart, day, each, headOf, maybe, number, object, oneOf, orNull, refuse, sourcesIn, unitOf, words, type Raw } from './contract'
+import { apart, count, day, each, headOf, maybe, number, object, oneOf, orNull, refuse, sourcesIn, unitOf, words, type Raw } from './contract'
 import { returnPartsIn } from './return-parts-reader'
-import { changeShade, WITHOUT_MARKET, type CountriesMarket, type CountryMarket, type DayStep, type LargestDays, type MarketMissing } from './countries'
+import { changeShade, WITHOUT_MARKET, type CountriesMarket, type CountryMarket, type DayStep, type DecisionDays, type LargestDays, type MarketMissing } from './countries'
 import type { CountryBubble } from './country'
 import { placeOf, REGIONS } from './country-places'
 import { instrumentHref } from './href'
@@ -45,7 +45,7 @@ const called = ({ name, fund }: { name: string; fund: boolean }) => (fund ? `Fun
 
 const FIGURES = { market: 'Stock market', parts: 'Return by source', below_high: 'Below high', usual_day: 'Daily move' }
 
-const NOTHING = { follows: null, basis: null, money: null, own: null, context: null, counted: null, apart: null, value: null, change: null, view: null, days: ready(null), parts: ready(null), sources: [] }
+const NOTHING = { follows: null, basis: null, money: null, own: null, context: null, counted: null, apart: null, value: null, change: null, view: null, days: ready(null), decisions: ready(null), parts: ready(null), sources: [] }
 /** One whose fund has a price that is not right: the backend works nothing out from it. */
 export const UNPRICED: CountryMarket = { ...NOTHING, missing: 'price_wrong' }
 export const NOBODY_AROUND: MarketRelated = { connections: [], held: 0, line: null, counted: '', sources: [] }
@@ -61,6 +61,20 @@ function daysIn(raw: Raw): LargestDays {
   return { since, holes, best: side('best'), worst: side('worst'), sources: sourcesIn(raw.sources ?? [], { largest_days: 'Largest daily moves' }) }
 }
 
+/** How far it moved on the days its central bank decided, and on the others since the first of them. */
+function decisionsIn(raw: Raw): DecisionDays {
+  const found = object(raw.decisionDays, 'decisionDays'), since = day(found.since, 'decisionDays.since')
+  const usual = (key: 'decisions' | 'others') => {
+    const where = `decisionDays.${key}`, one = object(found[key], where), size = number(one.usual, `${where}.usual`), days = count(one.days, `${where}.days`)
+    return size >= 0 && days > 0 ? { usual: size, days, without: count(one.without, `${where}.without`) } : refuse(where)
+  }
+  const largest = each((item, where): DayStep => {
+    const one = object(item, where), from = day(one.from, `${where}.from`), to = day(one.to, `${where}.to`)
+    return from < to && to >= since ? { from, to, value: number(one.value, `${where}.value`) } : refuse(where)
+  })(found.largest, 'decisionDays.largest')
+  return { since, decisions: usual('decisions'), others: usual('others'), largest, sources: sourcesIn(raw.sources ?? [], { decision_days: 'Moves on rate decisions', meetings: 'Rate decision dates' }) }
+}
+
 /** `asked` is the money the reader chose, or null for the market's own. */
 export function readCountryMarket(payload: unknown, id: string, asked: string | null): CountryMarket | null {
   const { raw } = headOf(payload, id, 'country'), missing = missingIn(raw.missing, 'missing')
@@ -73,7 +87,7 @@ export function readCountryMarket(payload: unknown, id: string, asked: string | 
   if (asked && money !== asked) refuse('currency')
   const converted = asked !== null && own !== asked, inMoney = money ? `in ${moneyWords(money)}` : '', context: ChangeBasis = converted ? `${basis}, in ${moneyWords(asked)}` : basis
   const head = { missing, follows: follow, basis, money, own, context, counted: converted ? `In ${moneyWords(asked)}` : null }
-  if (missing) return { ...head, apart: null, value: null, change: null, view: null, days: ready(null), parts: returnPartsIn('country', raw), sources: [] }
+  if (missing) return { ...head, apart: null, value: null, change: null, view: null, days: ready(null), decisions: ready(null), parts: returnPartsIn('country', raw), sources: [] }
   if (object(raw.value, 'value').says !== LINE) refuse('value.says')
   const sent = object(raw.unit, 'unit'), level = oneOf('index', 'money')(sent.kind, 'unit.kind') === 'index', unit: InstrumentUnit = level ? { kind: 'index', decimals: 2 } : unitOf(sent, 'unit') ?? refuse('unit')
   const named = wordsOf(context), read = chapterOf(raw, {
@@ -82,7 +96,7 @@ export function readCountryMarket(payload: unknown, id: string, asked: string | 
   })
   return {
     ...head, view: read.view, change: read.change, value: { value: read.value, unit, dateLabel: 'Close', date: read.now }, sources: sourcesIn(raw.sources ?? [], FIGURES),
-    days: raw.largestDays === undefined ? ready(null) : apart('country', () => daysIn(raw)), parts: returnPartsIn('country', raw),
+    days: raw.largestDays === undefined ? ready(null) : apart('country', () => daysIn(raw)), decisions: raw.decisionDays === undefined ? ready(null) : apart('country', () => decisionsIn(raw)), parts: returnPartsIn('country', raw),
     apart: [
       ...(of?.fund ? [own ? `The price of a fund in ${moneyWords(own)}, not the country’s own index.` : 'The price of a fund, not the country’s own index. Its currency is not known.'] : []),
       ...(converted ? [`The change includes that of ${own ? `the ${oneOfMoney(own)}` : 'its own currency'} against the ${oneOfMoney(asked)}.`, ...(level ? ['The latest level is the published one, the ones before it are converted.'] : [])] : []),
@@ -120,7 +134,7 @@ export function readCountriesMarket(payload: unknown, money: string, listed: rea
   const bubbles = lands.flatMap(([id, name]): CountryBubble[] => {
     const place = placeOf(slugOf(id)), own = found.get(id)
     return place ? [{
-      key: slugOf(id), name, href: instrumentHref('country', slugOf(id)), code: place.code, region: place.region, longitude: place.longitude, latitude: place.latitude, marked: own?.marked ?? false, ...(own?.row.date ? { date: own.row.date } : {}), ...(own?.row.says ? { says: own.row.says } : {}), ...(own?.row.late ? { late: own.row.late } : {}),
+      key: slugOf(id), name, href: instrumentHref('country', slugOf(id)), code: place.code, region: place.region, longitude: place.longitude, latitude: place.latitude, marked: own?.marked ?? false, ...(own?.row.date ? { date: own.row.date } : {}), ...(own?.row.says ? { says: own.row.says } : {}), ...(own?.row.late ? { late: own.row.late } : {}), ...(own?.row.acrossRates ? { acrossRates: own.row.acrossRates } : {}),
       sizes: Object.fromEntries(SIZES.map(([key]) => [key, [size(id, key)]])), shades: Object.fromEntries(periods.map((period) => [period, [own?.row.changes[period] ?? null]])),
       missing: Object.fromEntries(periods.flatMap((period) => (own && own.row.changes[period] !== null ? [] : [[period, own ? own.row.why ?? NOT_OLD : WITHOUT_MARKET.no_figures]]))),
     }] : []

@@ -106,14 +106,13 @@
 .availability a, .linkRow a { color: var(--color-accent); font-size: 12px; font-weight: 500; text-decoration: none; }
 .availability a:hover, .availability a:focus-visible, .linkRow a:hover, .linkRow a:focus-visible { text-decoration: underline; text-underline-offset: 3px; }
 
-.methodology { grid-template-columns: minmax(150px, .24fr) minmax(0, 1fr); gap: 48px; align-items: start; }
 .index { position: sticky; top: 108px; display: grid; gap: 14px; }
 .index nav { display: grid; gap: 8px; }
 .index a { color: var(--color-text-muted); font-size: 11px; line-height: 1.35; text-decoration: none; }
 .index a:hover, .index a:focus-visible { color: var(--color-accent); }
 .editorial { min-width: 0; max-width: 780px; }
 .intro { max-width: 680px; margin: 0 0 34px; color: var(--color-text-primary); font-size: clamp(1.2rem, 2.1vw, 1.65rem); line-height: 1.4; letter-spacing: normal; }
-.methodSection { display: grid; grid-template-columns: 38px minmax(0, 1fr); gap: 20px; padding: 26px 0; border-top: 1px solid var(--research-line); scroll-margin-top: 108px; }
+.methodSection { display: grid; grid-template-columns: 38px minmax(0, 1fr); gap: 20px; padding: 26px 0; border-top: 1px solid var(--research-line); scroll-margin-top: max(var(--stop-under, 0px), 108px); }
 .sectionLabel { color: var(--color-text-muted); font-size: 11px; font-variant-numeric: tabular-nums; }
 .methodSection h2 { margin: 0; color: var(--color-text-primary); font-size: clamp(1.2rem, 2vw, 1.55rem); letter-spacing: normal; }
 .sectionCopy { max-width: 650px; margin: 9px 0 0; color: var(--color-text-muted); font-size: 12px; line-height: 1.55; }
@@ -128,12 +127,11 @@
 .linkRow { display: flex; flex-wrap: wrap; gap: 16px; margin-top: 16px; }
 
 @media (max-width: 760px) {
-  .context, .preview, .responseGrid, .methodology { grid-template-columns: 1fr; }
+  .context, .preview, .responseGrid { grid-template-columns: 1fr; }
   .contextFacts { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; }
   .contextFacts dd { overflow-wrap: anywhere; white-space: normal; }
   .sources { padding-top: 22px; padding-left: 0; border-top: 1px solid var(--research-line); border-left: 0; }
   .availability { grid-template-columns: 1fr; gap: 8px; }
-  .methodology { gap: 24px; }
   .index { position: static; overflow-x: auto; padding-bottom: 4px; }
   .index nav { display: flex; gap: 15px; min-width: max-content; }
   .methodSection { grid-template-columns: 28px minmax(0, 1fr); gap: 12px; }

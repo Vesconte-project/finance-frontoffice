@@ -1,9 +1,9 @@
 'use client'
 
-import { createContext, useContext, useEffect, useMemo, useState, type ReactNode } from 'react'
-import gsap from 'gsap'
-import { ScrollTrigger } from 'gsap/ScrollTrigger'
+import { createContext, useContext, useEffect, useMemo, useSyncExternalStore, type ReactNode } from 'react'
 import Lenis from 'lenis'
+import { PLACE_KEPT_EVENT } from '@/components/page-room/place-kept'
+import type { SceneTools } from './scroll-scenes'
 import { scrollMotionTokens, type ScrollExperienceProfile } from './scroll-tokens'
 
 type ScrollFrame = {
@@ -13,11 +13,7 @@ type ScrollFrame = {
   velocity: number
 }
 
-type ScrollSceneContext = {
-  gsap: typeof gsap
-  lenis: Lenis
-  ScrollTrigger: typeof ScrollTrigger
-}
+type ScrollSceneContext = SceneTools & { lenis: Lenis }
 
 type SceneSetup = (context: ScrollSceneContext) => void | (() => void)
 type SceneRegistration = {
@@ -26,7 +22,13 @@ type SceneRegistration = {
 }
 
 class ScrollRuntimeController {
-  private context: ScrollSceneContext | null = null
+  private lenis: Lenis | null = null
+  /** Of the scenes that are on the page. While there are any their clock moves the page too, so that both move in one frame. */
+  private tools: SceneTools | null = null
+  private registered = false
+  private stopClock = () => {}
+  /** Starts the clock again for a page that was still. */
+  private wake = () => {}
   private defaultProfile: ScrollExperienceProfile
   private lockIds = new Set<number>()
   private nextId = 1
@@ -39,11 +41,12 @@ class ScrollRuntimeController {
     this.defaultProfile = defaultProfile
   }
 
-  activate(context: ScrollSceneContext) {
+  activate(lenis: Lenis) {
     this.deactivate()
-    this.context = context
+    this.lenis = lenis
+    this.startClock()
     this.scenes.forEach((registration) => this.runScene(registration))
-    if (this.lockIds.size > 0) context.lenis.stop()
+    if (this.lockIds.size > 0) lenis.stop()
     this.requestRefresh()
   }
 
@@ -56,19 +59,32 @@ class ScrollRuntimeController {
       registration.cleanup?.()
       registration.cleanup = null
     })
-    this.context = null
+    this.stopClock()
+    this.lenis = null
   }
 
-  registerScene(setup: SceneSetup) {
+  registerScene(tools: SceneTools, setup: SceneSetup) {
+    if (!this.tools) {
+      this.tools = tools
+      if (this.registered) tools.ScrollTrigger.enable()
+      else tools.gsap.registerPlugin(tools.ScrollTrigger)
+      this.registered = true
+      this.startClock()
+    }
     const id = this.nextId++
     const registration: SceneRegistration = { cleanup: null, setup }
     this.scenes.set(id, registration)
-    if (this.context) this.runScene(registration)
+    this.runScene(registration)
 
     return () => {
       registration.cleanup?.()
       registration.cleanup = null
       this.scenes.delete(id)
+      if (this.scenes.size || !this.tools) return
+      // The last one has left: its library asks for a frame after another until it is told to stop.
+      this.tools.ScrollTrigger.disable(false)
+      this.tools = null
+      this.startClock()
     }
   }
 
@@ -79,6 +95,7 @@ class ScrollRuntimeController {
   }
 
   emitScroll(frame: ScrollFrame) {
+    if (this.lenis) this.tools?.ScrollTrigger.update()
     this.scrollListeners.forEach((listener) => listener(frame))
   }
 
@@ -93,8 +110,11 @@ class ScrollRuntimeController {
    * `locked` is true: for what keeps the content still, not for what moves the reader.
    */
   scrollTo(top: number, { smooth, locked = false }: { smooth: boolean; locked?: boolean }) {
-    const lenis = this.context?.lenis
-    if (lenis) lenis.scrollTo(top, { immediate: !smooth, force: locked })
+    const { lenis } = this
+    if (lenis) {
+      this.wake()
+      lenis.scrollTo(top, { immediate: !smooth, force: locked })
+    }
     else window.scrollTo({ top, behavior: smooth ? 'smooth' : 'auto' })
   }
 
@@ -102,13 +122,13 @@ class ScrollRuntimeController {
     const id = this.nextId++
     let released = false
     this.lockIds.add(id)
-    this.context?.lenis.stop()
+    this.lenis?.stop()
 
     return () => {
       if (released) return
       released = true
       this.lockIds.delete(id)
-      if (this.lockIds.size === 0) this.context?.lenis.start()
+      if (this.lockIds.size === 0) this.lenis?.start()
     }
   }
 
@@ -124,10 +144,10 @@ class ScrollRuntimeController {
   }
 
   requestRefresh() {
-    if (!this.context || this.refreshFrame) return
+    if (!this.lenis || !this.tools || this.refreshFrame) return
     this.refreshFrame = window.requestAnimationFrame(() => {
       this.refreshFrame = 0
-      this.context?.ScrollTrigger.refresh()
+      this.tools?.ScrollTrigger.refresh()
     })
   }
 
@@ -149,18 +169,58 @@ class ScrollRuntimeController {
   }
 
   private runScene(registration: SceneRegistration) {
-    if (!this.context) return
+    if (!this.lenis || !this.tools) return
     registration.cleanup?.()
-    registration.cleanup = registration.setup(this.context) ?? null
+    registration.cleanup = registration.setup({ ...this.tools, lenis: this.lenis }) ?? null
+  }
+
+  /** While the page is still no frame is asked for: each one is work for the browser, and the view a reader chose is drawn between them. */
+  private startClock() {
+    this.stopClock()
+    const { lenis } = this
+    if (!lenis) return
+    const move = () => lenis.raf(performance.now())
+    if (this.tools) {
+      const { ticker } = this.tools.gsap
+      ticker.add(move)
+      ticker.lagSmoothing(0)
+      this.wake = () => {}
+      this.stopClock = () => {
+        ticker.remove(move)
+        ticker.lagSmoothing(500, 33)
+      }
+      return
+    }
+    let frame = 0
+    const next = () => {
+      move()
+      frame = lenis.isScrolling === 'smooth' ? window.requestAnimationFrame(next) : 0
+    }
+    this.wake = () => {
+      if (frame) return
+      // The time it stood still is no part of the movement that begins.
+      move()
+      frame = window.requestAnimationFrame(next)
+    }
+    const stopListening = lenis.on('virtual-scroll', this.wake)
+    this.stopClock = () => {
+      stopListening()
+      window.cancelAnimationFrame(frame)
+      this.wake = () => {}
+    }
   }
 }
 
-type ScrollRuntimeContextValue = {
-  reducedMotion: boolean
-  runtime: ScrollRuntimeController
-}
+// Holds only what never changes. The provider is over every page, and a value that changes there while a part of the page
+// is still coming from the server makes React draw that part again by itself, so for a moment it is there twice.
+const ScrollRuntimeContext = createContext<ScrollRuntimeController | null>(null)
 
-const ScrollRuntimeContext = createContext<ScrollRuntimeContextValue | null>(null)
+const REDUCED_MOTION = '(prefers-reduced-motion: reduce)'
+const watchReducedMotion = (changed: () => void) => {
+  const media = window.matchMedia(REDUCED_MOTION)
+  media.addEventListener('change', changed)
+  return () => media.removeEventListener('change', changed)
+}
 
 type ScrollRuntimeProviderProps = {
   children: ReactNode
@@ -172,17 +232,15 @@ export function ScrollRuntimeProvider({
   defaultProfile = 'standard',
 }: ScrollRuntimeProviderProps) {
   const runtime = useMemo(() => new ScrollRuntimeController(defaultProfile), [defaultProfile])
-  const [reducedMotion, setReducedMotion] = useState(false)
 
   useEffect(() => {
-    const media = window.matchMedia('(prefers-reduced-motion: reduce)')
+    const media = window.matchMedia(REDUCED_MOTION)
     const root = document.documentElement
     let cleanupMode = () => {}
 
     const applyMode = () => {
       runtime.deactivate()
       cleanupMode()
-      setReducedMotion(media.matches)
       runtime.syncProfileAttribute()
 
       if (media.matches) {
@@ -204,7 +262,6 @@ export function ScrollRuntimeProvider({
         return
       }
 
-      gsap.registerPlugin(ScrollTrigger)
       const lenis = new Lenis({
         lerp: scrollMotionTokens.engine.lerp,
         overscroll: false,
@@ -212,7 +269,6 @@ export function ScrollRuntimeProvider({
         stopInertiaOnNavigate: true,
       })
       const onLenisScroll = (event: Lenis) => {
-        ScrollTrigger.update()
         runtime.emitScroll({
           direction: event.direction,
           progress: event.progress,
@@ -220,19 +276,19 @@ export function ScrollRuntimeProvider({
           velocity: event.velocity,
         })
       }
-      const ticker = (time: number) => lenis.raf(time * 1000)
+
+      // The page was laid out again under the reader and put back: a wheel turn still settling would undo it.
+      const onPlaceKept = () => lenis.scrollTo(window.scrollY, { immediate: true, force: true })
 
       lenis.on('scroll', onLenisScroll)
-      gsap.ticker.add(ticker)
-      gsap.ticker.lagSmoothing(0)
+      window.addEventListener(PLACE_KEPT_EVENT, onPlaceKept)
       root.dataset.scrollRuntime = 'smooth'
-      runtime.activate({ gsap, lenis, ScrollTrigger })
+      runtime.activate(lenis)
       runtime.emitNativeScroll()
 
       cleanupMode = () => {
         lenis.off('scroll', onLenisScroll)
-        gsap.ticker.remove(ticker)
-        gsap.ticker.lagSmoothing(500, 33)
+        window.removeEventListener(PLACE_KEPT_EVENT, onPlaceKept)
         lenis.destroy()
       }
     }
@@ -249,9 +305,7 @@ export function ScrollRuntimeProvider({
     }
   }, [runtime])
 
-  const value = useMemo(() => ({ reducedMotion, runtime }), [reducedMotion, runtime])
-
-  return <ScrollRuntimeContext.Provider value={value}>{children}</ScrollRuntimeContext.Provider>
+  return <ScrollRuntimeContext.Provider value={runtime}>{children}</ScrollRuntimeContext.Provider>
 }
 
 export function ScrollExperience({
@@ -268,8 +322,10 @@ export function ScrollExperience({
   return children
 }
 
+/** The page's scroll, and whether the reader asked for less motion: false in what the server draws, and right once it is live. */
 export function useScrollRuntime() {
-  const context = useContext(ScrollRuntimeContext)
-  if (!context) throw new Error('useScrollRuntime must be used within ScrollRuntimeProvider')
-  return context
+  const runtime = useContext(ScrollRuntimeContext)
+  if (!runtime) throw new Error('useScrollRuntime must be used within ScrollRuntimeProvider')
+  const reducedMotion = useSyncExternalStore(watchReducedMotion, () => window.matchMedia(REDUCED_MOTION).matches, () => false)
+  return { reducedMotion, runtime }
 }

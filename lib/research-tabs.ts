@@ -1,7 +1,6 @@
 /**
- * The tabs of a research page that is not a company's: each one lives at
- * `basePath/key`, except the first, which is the page's own address.
- * Company tabs keep their own addresses in `components/stocks/stock-nav-config.ts`.
+ * The tabs of a research page: each one lives at `basePath/key`, except the first, which is
+ * the page's own address.
  */
 export type ResearchTab = { key: string; label: string }
 
@@ -23,4 +22,20 @@ export function tabKeyFromPath(items: readonly ResearchTab[], basePath: string, 
 export function tabsInRow<T extends ResearchTab>(items: readonly T[], said: (key: string) => boolean | undefined, here: string): readonly T[] {
   const waiting = items.findIndex(({ key }) => key !== here && said(key) === undefined)
   return items.filter(({ key }, place) => key === here || (said(key) && (waiting < 0 || place < waiting)))
+}
+
+/**
+ * ResearchTabSwipe reports a sideways swipe's progress on `window` under this
+ * name, so the tab bar's rail can follow the finger: -1 is the tab before
+ * `from`, 1 the one after, 0 `from` itself, and null means the rail rests on the
+ * current tab again. `from` is the tab the gesture started on (an index into
+ * the tabs); it differs from the current tab while swipes
+ * follow one another faster than tabs arrive. Absent, it is the current tab.
+ */
+export const TAB_SWIPE_EVENT = 'vesconte:ticker-tab-swipe'
+export type TabSwipeDetail = {
+  progress: number | null
+  from?: number
+  /** Set once a swipe commits: the tab now on its way, so the bar can select it at once. */
+  committed?: number
 }

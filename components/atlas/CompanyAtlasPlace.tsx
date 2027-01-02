@@ -8,6 +8,7 @@ import RelationshipOrbit from './RelationshipOrbit'
 import { OrbitFocusProvider, OrbitReading, type OrbitZone } from './OrbitFocus'
 import styles from './CompanyAtlasPlace.module.css'
 import { formatFullDay } from '@/lib/format-date'
+import { companyHref } from '@/lib/instruments/href'
 
 function formatWeek(iso: string): string {
   return formatFullDay(iso) ?? iso
@@ -27,15 +28,18 @@ const SILHOUETTE = [0.82, 0.64, 0.71]
 export default function CompanyAtlasPlace({
   panel,
   hues,
+  page,
 }: {
   panel: AtlasCompanyPanel
   /** Atlas colour per region id, the same the market atlas gives it. */
   hues: Record<string, number>
+  /** The page it is on, to come back to, when that is not the company's Relationships. */
+  page?: string
 }) {
   const region = readable(panel.zoneLabel ?? panel.zoneId)
   const ties = [...panel.neighbours].sort((a, b) => b.correlation - a.correlation || a.symbol.localeCompare(b.symbol))
   const hidden = Math.max(0, panel.neighbourCount - ties.length)
-  const back = `/stocks/${encodeURIComponent(panel.symbol)}/relationships`
+  const back = page ?? companyHref(panel.symbol, 'relationships')
   const signUpHref = `/sign-up?redirect_url=${encodeURIComponent(back)}`
   const signInHref = `/sign-in?redirect_url=${encodeURIComponent(back)}`
 
@@ -106,7 +110,7 @@ export default function CompanyAtlasPlace({
           <ol className={styles.neighbours} aria-label={`Companies that move most with ${panel.symbol}`}>
             {ties.map((neighbour) => (
               <li key={neighbour.symbol} style={swatch(neighbour.zoneId)}>
-                <Link prefetch={false} href={`/stocks/${encodeURIComponent(neighbour.symbol)}/relationships`}>
+                <Link prefetch={false} href={companyHref(neighbour.symbol, 'relationships')}>
                   <i className={styles.swatch} aria-hidden="true" />
                   <b>{neighbour.symbol}</b>
                   {neighbour.name ? <span>{neighbour.name}</span> : null}

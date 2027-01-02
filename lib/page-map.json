@@ -1,0 +1,406 @@
+{
+  "version": 1,
+  "sha256": "29f7654f49d0933f2cbabd211d5cf0c2fd7665f9f6e617ce156d37dd30b55ef2",
+  "destinations": [
+    {
+      "id": "overview.price",
+      "tab": "overview",
+      "chapter": "price",
+      "fund": {
+        "tab": "overview",
+        "chapter": "study"
+      },
+      "label": "Price",
+      "kinds": [
+        "equity",
+        "fund"
+      ]
+    },
+    {
+      "id": "overview.technicals",
+      "tab": "overview",
+      "chapter": "signals",
+      "fund": {
+        "tab": "overview",
+        "chapter": "signals"
+      },
+      "label": "Technicals",
+      "kinds": [
+        "equity",
+        "fund"
+      ]
+    },
+    {
+      "id": "fundamentals.revenue",
+      "tab": "fundamentals",
+      "chapter": "revenue",
+      "label": "Revenue",
+      "kinds": [
+        "equity"
+      ]
+    },
+    {
+      "id": "fundamentals.operating-margin",
+      "tab": "fundamentals",
+      "chapter": "operating-margin",
+      "label": "Operating margin",
+      "kinds": [
+        "equity"
+      ]
+    },
+    {
+      "id": "fundamentals.cash-and-debt",
+      "tab": "fundamentals",
+      "chapter": "cash-and-debt",
+      "label": "Cash and debt",
+      "kinds": [
+        "equity"
+      ]
+    },
+    {
+      "id": "fundamentals.free-cash-flow",
+      "tab": "fundamentals",
+      "chapter": "free-cash-flow",
+      "label": "Free cash flow",
+      "kinds": [
+        "equity"
+      ]
+    },
+    {
+      "id": "fundamentals.dividends",
+      "tab": "fundamentals",
+      "chapter": "dividends",
+      "label": "Dividends",
+      "kinds": [
+        "equity"
+      ]
+    },
+    {
+      "id": "fundamentals.portfolio",
+      "tab": "overview",
+      "chapter": "fund",
+      "label": "Portfolio",
+      "kinds": [
+        "fund"
+      ]
+    },
+    {
+      "id": "fundamentals.exposure",
+      "tab": "exposure",
+      "chapter": "exposure",
+      "label": "Exposure",
+      "kinds": [
+        "fund"
+      ]
+    },
+    {
+      "id": "fundamentals.distributions",
+      "tab": "income",
+      "chapter": "distributions",
+      "label": "Distributions",
+      "kinds": [
+        "fund"
+      ]
+    },
+    {
+      "id": "fundamentals.risk",
+      "tab": "returns",
+      "chapter": "risk",
+      "label": "Risk",
+      "kinds": [
+        "fund"
+      ]
+    },
+    {
+      "id": "financials.sales-flow",
+      "tab": "financials",
+      "chapter": "sales-flow",
+      "label": "Where each dollar of sales goes",
+      "kinds": [
+        "equity"
+      ]
+    },
+    {
+      "id": "financials.fund-financials",
+      "tab": "overview",
+      "chapter": "fund",
+      "label": "Fund figures",
+      "kinds": [
+        "fund"
+      ]
+    },
+    {
+      "id": "valuation.multiples",
+      "tab": "valuation",
+      "chapter": "multiples",
+      "fund": {
+        "tab": "overview",
+        "chapter": "multiples"
+      },
+      "label": "Multiples over time",
+      "kinds": [
+        "equity",
+        "fund"
+      ]
+    },
+    {
+      "id": "valuation.price-assumes",
+      "tab": "valuation",
+      "chapter": "price-assumes",
+      "label": "What the price assumes",
+      "kinds": [
+        "equity"
+      ]
+    },
+    {
+      "id": "rankings.standings",
+      "tab": "rankings",
+      "chapter": "standings",
+      "label": "Where it stands",
+      "kinds": [
+        "equity"
+      ]
+    },
+    {
+      "id": "events.timeline",
+      "tab": "events",
+      "chapter": "timeline",
+      "fund": {
+        "tab": "income",
+        "chapter": "payout-dates"
+      },
+      "label": "Events on the price",
+      "kinds": [
+        "equity",
+        "fund"
+      ]
+    },
+    {
+      "id": "events.next-event",
+      "tab": "events",
+      "chapter": "next-event",
+      "label": "Next earnings",
+      "kinds": [
+        "equity"
+      ]
+    },
+    {
+      "id": "events.reported-against-estimate",
+      "tab": "events",
+      "chapter": "reported-against-estimate",
+      "label": "Reported against estimate",
+      "kinds": [
+        "equity"
+      ]
+    },
+    {
+      "id": "events.falls",
+      "tab": "events",
+      "chapter": "falls",
+      "fund": {
+        "tab": "overview",
+        "chapter": "falls"
+      },
+      "label": "Falls of 20% or more",
+      "kinds": [
+        "equity",
+        "fund"
+      ]
+    },
+    {
+      "id": "events.returns",
+      "tab": "events",
+      "chapter": "returns",
+      "fund": {
+        "tab": "overview",
+        "chapter": "returns"
+      },
+      "label": "Returns by period",
+      "kinds": [
+        "equity",
+        "fund"
+      ]
+    },
+    {
+      "id": "events.documents",
+      "tab": "events",
+      "chapter": "documents",
+      "fund": {
+        "tab": "overview",
+        "chapter": "documents"
+      },
+      "label": "Filings and documents",
+      "kinds": [
+        "equity",
+        "fund"
+      ]
+    },
+    {
+      "id": "relationships.related-companies",
+      "tab": "relationships",
+      "chapter": "related-companies",
+      "fund": {
+        "tab": "overview",
+        "chapter": "related-companies"
+      },
+      "label": "Moves most with",
+      "kinds": [
+        "equity",
+        "fund"
+      ]
+    },
+    {
+      "id": "business.how-it-works",
+      "tab": "business",
+      "chapter": "how-it-works",
+      "label": "How the business works",
+      "kinds": [
+        "equity"
+      ]
+    },
+    {
+      "id": "business.what-it-holds",
+      "tab": "holdings",
+      "chapter": "all",
+      "label": "What the fund holds",
+      "kinds": [
+        "fund"
+      ]
+    },
+    {
+      "id": "business.exposure",
+      "tab": "exposure",
+      "chapter": "exposure",
+      "label": "Sector exposure",
+      "kinds": [
+        "fund"
+      ]
+    },
+    {
+      "id": "business.distributions-risk",
+      "tab": "returns",
+      "chapter": "risk",
+      "label": "Distributions and risk",
+      "kinds": [
+        "fund"
+      ]
+    },
+    {
+      "id": "ownership.who-owns",
+      "tab": "ownership",
+      "chapter": "who-owns",
+      "label": "Who owns the shares",
+      "kinds": [
+        "equity"
+      ]
+    },
+    {
+      "id": "ownership.insiders",
+      "tab": "ownership",
+      "chapter": "insiders",
+      "label": "What insiders bought and sold",
+      "kinds": [
+        "equity"
+      ]
+    },
+    {
+      "id": "ownership.buybacks",
+      "tab": "ownership",
+      "chapter": "buybacks",
+      "label": "Buybacks",
+      "kinds": [
+        "equity"
+      ]
+    },
+    {
+      "id": "ownership.shares-outstanding",
+      "tab": "ownership",
+      "chapter": "shares-outstanding",
+      "label": "Shares outstanding",
+      "kinds": [
+        "equity"
+      ]
+    },
+    {
+      "id": "ownership.price-pays-for",
+      "tab": "ownership",
+      "chapter": "price-pays-for",
+      "label": "What the price pays for",
+      "kinds": [
+        "equity"
+      ]
+    },
+    {
+      "id": "ownership.price-got-here",
+      "tab": "ownership",
+      "chapter": "price-got-here",
+      "label": "How the price got here",
+      "kinds": [
+        "equity"
+      ]
+    },
+    {
+      "id": "methodology.evidence",
+      "tab": "methodology",
+      "chapter": "evidence",
+      "label": "Score, signal and technical readings",
+      "kinds": [
+        "equity"
+      ]
+    },
+    {
+      "id": "methodology.relationships",
+      "tab": "methodology",
+      "chapter": "relationships",
+      "label": "How relationships are measured",
+      "kinds": [
+        "equity"
+      ]
+    },
+    {
+      "id": "methodology.data",
+      "tab": "methodology",
+      "chapter": "data",
+      "label": "Data and timestamps",
+      "kinds": [
+        "equity"
+      ]
+    },
+    {
+      "id": "methodology.coverage",
+      "tab": "methodology",
+      "chapter": "coverage",
+      "label": "Coverage states",
+      "kinds": [
+        "equity"
+      ]
+    },
+    {
+      "id": "methodology.limits",
+      "tab": "methodology",
+      "chapter": "limits",
+      "label": "Limitations",
+      "kinds": [
+        "equity"
+      ]
+    },
+    {
+      "id": "methodology.assets",
+      "tab": "methodology",
+      "chapter": "assets",
+      "label": "Equities and funds",
+      "kinds": [
+        "equity"
+      ]
+    },
+    {
+      "id": "methodology.disclosures",
+      "tab": "methodology",
+      "chapter": "disclosures",
+      "label": "Disclosures",
+      "kinds": [
+        "equity"
+      ]
+    }
+  ]
+}

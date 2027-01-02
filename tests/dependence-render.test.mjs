@@ -41,7 +41,7 @@ function load(file) {
   runInNewContext(code, { exports, require, process: { env: { NODE_ENV: 'production' } }, console, Intl, URL, URLSearchParams, setTimeout, clearTimeout, Promise }, { filename: file })
   return exports
 }
-const read = load('lib/instruments/dependence-reader.ts'), { ForeignCompaniesBlock: Foreign, SellersBlock: Sellers, DebtChapter: Debt } = load('components/instruments/pages/companies.tsx'), DependsOn = load('components/stocks/WhatItDependsOn.tsx').default
+const read = load('lib/instruments/dependence-reader.ts'), { ForeignCompaniesBlock: Foreign, SellersBlock: Sellers, DebtChapter: Debt } = load('components/instruments/blocks/companies.tsx'), DependsOn = load('components/stocks/WhatItDependsOn.tsx').default
 const sent = (at) => { const url = new URL(`/v1/instruments/${at}`, 'https://x.test'); return structuredClone(instrumentCompaniesFixture(url.pathname, url.searchParams).body) }
 const textOf = (html) => html.replace(/<[^>]+>/g, ' ').replace(/&#x27;/g, "'").replace(/&amp;/g, '&').replace(/\u00a0/g, ' ').replace(/\s+/g, ' ').trim()
 const WAITING = React.createElement('p', null, 'The whole block waits.')
@@ -201,18 +201,16 @@ test('until figures come, and when they do not, a block is laid out over the pla
 
 /* ---- The page of a company asks ---- */
 
-test('a company page asks at once for what the company depends on, and a fund draws none of it', async () => {
+test('a company page asks at once for what the company depends on', async () => {
   const steps = [], answer = Promise.resolve({ state: 'ready', data: null })
-  const { default: Page } = load('app/(app)/stocks/[ticker]/business/page.tsx')
-  for (const [kind, has] of [['company', true], ['fund', false]]) {
-    steps.length = 0
-    Object.assign(ASKED, {
-      depends: (ticker) => { steps.push(`depends ${ticker}`); return answer },
-      research: async () => { steps.push('research'); await 0; steps.push('research came'); return { kind } },
-    })
-    const element = await Page({ params: Promise.resolve({ ticker: 'qaq' }), searchParams: Promise.resolve({}) })
-    assert.deepEqual(steps, ['depends QAQ', 'research', 'research came'], kind)
-    assert.equal(element.props.data.kind, kind)
-    assert.equal(element.props.dependsOn?.answer, has ? answer : undefined, kind)
-  }
+  const { default: Page } = load('components/instruments/pages/company-business.tsx')
+  const research = { kind: 'company' }
+  Object.assign(ASKED, {
+    depends: (ticker) => { steps.push(`depends ${ticker}`); return answer },
+    research: async () => { steps.push('research'); await 0; steps.push('research came'); return research },
+  })
+  const element = await Page({ ticker: 'QAQ', searchParams: Promise.resolve({}) })
+  assert.deepEqual(steps, ['depends QAQ', 'research', 'research came'])
+  assert.equal(element.props.data, research)
+  assert.equal(element.props.dependsOn.answer, answer)
 })

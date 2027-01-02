@@ -1,6 +1,6 @@
 /*
  * The face: the ticker page's segmented-control language (the 1D…ALL range selector,
- * tuned in StockTickerLayout.module.css): a capsule track on the surface, and
+ * tuned in InstrumentFrame.module.css): a capsule track on the surface, and
  * the chosen option as one solid pill. A traded price — the listing's own
  * currency — fills with the accent; a converted price fills with ink and reads
  * "≈". The colour carries the meaning the dialog used to explain in prose;
@@ -178,7 +178,7 @@
 
 .infoButton:focus-visible {
   outline: 2px solid var(--accent);
-  outline-offset: 1px;
+  outline-offset: 2px;
 }
 
 .tooltip {

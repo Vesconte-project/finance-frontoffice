@@ -1,0 +1,5 @@
+export { CorrelationBlock } from '@/components/instruments/blocks/yield-correlation'
+export { BondFundsBlock } from '@/components/instruments/blocks/bond-funds'
+export { AboveBondsBlock, HigherYieldsBlock } from '@/components/instruments/blocks/above-bonds'
+export { ProfitYieldsBlock } from '@/components/instruments/blocks/profit-yields'
+export { Here } from './here'

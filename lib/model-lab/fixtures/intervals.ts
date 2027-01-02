@@ -73,6 +73,45 @@ function interval(point: number | null, why: string | undefined, samples: readon
   return { point, interval90: [lower, upper], pointUnavailable: null, intervalUnavailable: null }
 }
 
+/** What the resamples give: the net return, the excess over the benchmark and the Sharpe of each. */
+type Samples = readonly [net: readonly number[], excess: readonly number[], sharpe: readonly number[]]
+const NO_SAMPLES: Samples = [[], [], []]
+
+/**
+ * The resamples of each daily line with its benchmark, drawn once: the seed is fixed and a run's lines do not change, and a set of
+ * variants drew them again at every page, for longer than all the rest of the page took.
+ */
+const DRAWN = new WeakMap<readonly number[], Map<readonly number[] | null, Samples>>()
+
+function resampled(net: readonly number[], bench: readonly number[] | null, line: readonly number[], benchLine: readonly number[] | null | undefined, block: number): Samples {
+  const ofLine = DRAWN.get(line) ?? new Map<readonly number[] | null, Samples>()
+  DRAWN.set(line, ofLine)
+  const beside = bench && benchLine ? benchLine : null
+  const drawn = ofLine.get(beside)
+  if (drawn) return drawn
+  const samples: [number[], number[], number[]] = [[], [], []]
+  const r = rng(SEED)
+  const n = net.length
+  for (let k = 0; k < RESAMPLES; k++) {
+    const a: number[] = []
+    const b: number[] = []
+    let at = Math.floor(r() * n)
+    for (let i = 0; i < n; i++) {
+      // A new block starts with probability 1/block; blocks wrap around the end.
+      if (i > 0 && r() < 1 / block) at = Math.floor(r() * n)
+      else if (i > 0) at = (at + 1) % n
+      a.push(net[at])
+      if (bench) b.push(bench[at])
+    }
+    samples[0].push(compound(a))
+    if (bench) samples[1].push(compound(a) - compound(b))
+    const s = sharpeOf(a)
+    if (s !== null) samples[2].push(s)
+  }
+  ofLine.set(beside, samples)
+  return samples
+}
+
 /** One variant's intervals; `horizon` is the label horizon in days, when the run recorded it. */
 export function intervalsOf(results: TestResults, v: Variant, horizon: number | null): PerformanceIntervals {
   const net = v.series ? returnsOf(v.series) : null
@@ -90,27 +129,7 @@ export function intervalsOf(results: TestResults, v: Variant, horizon: number | 
   }
   const eligibility = !net ? (v.unavailable.series ?? 'daily_series_not_exported') : net.length < MIN_DAYS ? 'too_few_trading_days' : net.length > MAX_DAYS ? 'trading_day_limit_exceeded' : null
   const block = net ? Math.ceil(Math.cbrt(net.length)) : null
-  const samples: [number[], number[], number[]] = [[], [], []]
-  if (net && !eligibility && block) {
-    const r = rng(SEED)
-    const n = net.length
-    for (let k = 0; k < RESAMPLES; k++) {
-      const a: number[] = []
-      const b: number[] = []
-      let at = Math.floor(r() * n)
-      for (let i = 0; i < n; i++) {
-        // A new block starts with probability 1/block; blocks wrap around the end.
-        if (i > 0 && r() < 1 / block) at = Math.floor(r() * n)
-        else if (i > 0) at = (at + 1) % n
-        a.push(net[at])
-        if (bench) b.push(bench[at])
-      }
-      samples[0].push(compound(a))
-      if (bench) samples[1].push(compound(a) - compound(b))
-      const s = sharpeOf(a)
-      if (s !== null) samples[2].push(s)
-    }
-  }
+  const samples = net && !eligibility && block ? resampled(net, bench, v.series!, benchLine, block) : NO_SAMPLES
   const netCentre = net ? compound(net) : null
   const excessCentre = net && bench ? compound(net) - compound(bench) : null
   const sharpeCentre = net ? sharpeOf(net) : null

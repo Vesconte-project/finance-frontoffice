@@ -1,6 +1,7 @@
 'use client'
 import { useAuth, OrganizationSwitcher } from '@clerk/nextjs'
 import { useEffect, useMemo, useRef, useState } from 'react'
+import { BareSelect } from '@/components/ui/Select'
 import Button from '@/components/ui/Button'
 import Input from '@/components/ui/Input'
 import RunAuditEvidence from './RunAuditEvidence'
@@ -172,18 +173,18 @@ export default function NativeComparison() {
         {current.access.research_actions && typeof current.access.research_actions.remaining_units === 'number' &&
           <p>{current.access.research_actions.remaining_units} comparisons available in this billing period.</p>}
         {current.access.can_manage_billing && <div className="flex flex-wrap gap-3">
-          {research === 'plan' && !isProAccess(current.access) && <Button disabled={busy} onClick={() => void action(() => billing('checkout'))}>Subscribe to Pro</Button>}
-          <Button variant="secondary" disabled={busy} onClick={() => void action(() => billing('portal'))}>Manage subscription</Button>
+          {research === 'plan' && !isProAccess(current.access) && <Button data-in-person="" disabled={busy} onClick={() => void action(() => billing('checkout'))}>Subscribe to Pro</Button>}
+          <Button data-in-person="" variant="secondary" disabled={busy} onClick={() => void action(() => billing('portal'))}>Manage subscription</Button>
         </div>}
       </section>
       <form className="max-w-2xl space-y-5" onSubmit={event => { event.preventDefault(); void action(submit) }}>
         <div><label htmlFor="native-comparison-name" className="mb-2 block">Comparison name</label>
           <Input id="native-comparison-name" value={name} maxLength={60} pattern="[a-z][a-z0-9_]{0,59}" required onChange={event => setName(event.target.value)} /></div>
         {['Baseline', 'Forest'].map((label, i) => <fieldset className="space-y-3" key={label}><legend className="font-medium">{label} variant</legend>
-          <label className="block">Model<select className="mt-2 block w-full rounded-md border border-current p-3" value={models[i]} onChange={event => setModels(values => values.map((value, j) => j === i ? event.target.value : value))}>
-            <option value="logistic_regression">Logistic regression</option><option value="random_forest_classifier">Random forest classifier</option></select></label>
-          <label className="block">Probability threshold<select className="mt-2 block w-full rounded-md border border-current p-3" value={thresholds[i]} onChange={event => setThresholds(values => values.map((value, j) => j === i ? Number(event.target.value) : value))}>
-            <option value={0.5}>0.5</option><option value={0.6}>0.6</option></select></label>
+          <label className="block">Model<BareSelect className="mt-2 block w-full rounded-md border border-current p-3" value={models[i]} onChange={event => setModels(values => values.map((value, j) => j === i ? event.target.value : value))}>
+            <option value="logistic_regression">Logistic regression</option><option value="random_forest_classifier">Random forest classifier</option></BareSelect></label>
+          <label className="block">Probability threshold<BareSelect className="mt-2 block w-full rounded-md border border-current p-3" value={thresholds[i]} onChange={event => setThresholds(values => values.map((value, j) => j === i ? Number(event.target.value) : value))}>
+            <option value={0.5}>0.5</option><option value={0.6}>0.6</option></BareSelect></label>
         </fieldset>)}
         <Button type="submit" disabled={busy || current.access.research_actions?.can_create !== true}>Submit synthetic comparison</Button>
         {researchOpen && current.access.research_actions?.can_create !== true && <p role="status">New comparisons are unavailable under the current account limits. Refresh for an updated balance.</p>}
@@ -194,7 +195,7 @@ export default function NativeComparison() {
           <p>{job.name} · {job.status}</p><p className="break-all text-sm text-content-secondary">{new Date(job.created_at).toLocaleString()} · {job.id}</p>
           <div className="flex flex-wrap gap-3">
             <Button variant="secondary" disabled={busy || job.status !== 'completed' || !researchOpen} onClick={() => void action(() => inspect(job.id))}>Inspect comparison</Button>
-            {['queued', 'running'].includes(job.status) && <Button variant="ghost" disabled={busy} onClick={() => void action(async () => {
+            {['queued', 'running'].includes(job.status) && <Button data-in-person="" variant="ghost" disabled={busy} onClick={() => void action(async () => {
               await request(`/research/jobs/${job.id}/cancel?account_id=${current.account.id}`, { method: 'POST' }); await refresh()
             })}>Cancel comparison</Button>}
           </div>
@@ -210,7 +211,7 @@ export default function NativeComparison() {
         <div><h3 className="mb-3 font-medium">Execution events</h3><ol className="space-y-2">{evidence.value.events.map((event, i) => <li key={i}>{event.event_type.replaceAll('_', ' ')} · {new Date(event.created_at).toLocaleString()}</li>)}</ol></div>
         <div><h3 className="mb-3 font-medium">Artefacts</h3><ul className="space-y-4">{evidence.value.artifacts.map(artifact => <li key={artifact.id} className="space-y-2">
           <p>{artifact.kind.replaceAll('_', ' ')} · {artifact.size_bytes.toLocaleString()} bytes</p><p className="break-all text-xs">SHA-256: {artifact.sha256}</p>
-          <Button variant="secondary" disabled={busy} onClick={() => void action(() => download(artifact.id, artifact.requires_revalidation, artifact.kind))}>Download artefact</Button>
+          <Button data-in-person="" variant="secondary" disabled={busy} onClick={() => void action(() => download(artifact.id, artifact.requires_revalidation, artifact.kind))}>Download artefact</Button>
         </li>)}</ul></div>
       </section>}
     </>}

@@ -23,7 +23,7 @@ import { SP500, SP500_CHOICES, SP500_MEMBERS_IN } from '@/lib/instruments/exampl
 
 function Overview({ index, currency }: { index: IndexOverview; currency: string }) {
   return (
-    <InstrumentPage lead={<InstrumentHero label="Growth" view={index.study[currency]} context={`${index.through} with dividends, in ${MONEY_NAMES[currency]}`} defaultRange="10Y" />}>
+    <InstrumentPage lead={<InstrumentHero label="Growth" view={index.study[currency]} context={`${index.through} with dividends, in ${MONEY_NAMES[currency]}`} />}>
       <ResearchChapter id="moved" label="Return breakdown" measure={MEASURE.revenue}>
         <InstrumentPanel><SpanMoves {...index.moves[currency]} /></InstrumentPanel>
       </ResearchChapter>

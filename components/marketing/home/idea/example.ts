@@ -2,7 +2,7 @@
 export const STOCKS = ['Eastvane', 'Abernale', 'Harrowdene', 'Inverlock', 'Kestrelholm', 'Lindqvale', 'Brindlow', 'Corvanda'] as const
 export type Stock = (typeof STOCKS)[number]
 
-/** What can be chosen, in the words of the lab (/lab/new): the name in the list and the phrase in the sentence. */
+/** What can be chosen, in the words of the lab (/lab/new/money): the name in the list and the phrase in the sentence. */
 export const MODELS = [
   { key: 'logistic', name: 'Logistic regression', says: 'logistic-regression' },
   { key: 'neighbours', name: 'Nearest neighbours', says: 'nearest-neighbours' },

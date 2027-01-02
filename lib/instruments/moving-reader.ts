@@ -1,11 +1,12 @@
 import 'server-only'
 import type { DensityRow } from './charts-market'
-import { breaksOf, count, day, each, flag, holesOf, inPeriods, lateIn, lateStart, maybe, monthly, number, object, oneOf, orNull, overPeriod, periodOf, points, readingOf, refuse, rhythmOf, sinceDay, usualWords, words, type Raw } from './contract'
+import { acrossRates, breaksOf, count, day, each, flag, holesOf, inPeriods, lateIn, lateStart, maybe, monthly, number, object, oneOf, orNull, overPeriod, periodOf, points, rateBreaksOf, readingOf, refuse, rhythmOf, sinceDay, usualWords, words, type Raw } from './contract'
 import { formatInstrumentDate, listed } from './format'
 import { companyHref, instrumentHref } from './href'
 import type { InstrumentKind } from './kinds'
 import { linkIn } from './links-reader'
 import type { WorldRow } from './markets'
+import { ACROSS_RATES } from './rate-sources'
 import type { StudyMeasure, StudyView } from './study'
 import type { ChangeBasis, Connection, InstrumentChange, InstrumentDate, InstrumentUnit, SeriesPoint, SeriesRange } from './view'
 
@@ -35,13 +36,13 @@ export type Counting = {
   /** The figures are of whole months, each sent by its first day. */
   months?: boolean
 }
-export type Dated = { change: InstrumentChange; from: InstrumentDate; to: InstrumentDate; by: readonly string[] | null }
+export type Dated = { change: InstrumentChange; from: InstrumentDate; to: InstrumentDate; /** Whose its two ends are, where that is not the same: "from Federal Reserve and ECB figures". */ whose: string | null }
 export const dateIn = (months: boolean | undefined) => (value: unknown, where: string): InstrumentDate => { const read = day(value, where); return !months ? read : read.endsWith('-01') ? read.slice(0, 7) : refuse(where) }
 
 export function changeOf(value: unknown, where: string, period: (from: InstrumentDate, to: InstrumentDate) => string, { naming, unit = 'percent', basis, months }: Counting): Dated {
-  const raw = object(value, where), from = dateIn(months)(raw.from, `${where}.from`), to = dateIn(months)(raw.to, `${where}.to`), by = both(raw.sources, `${where}.sources`), counts = basis?.(raw, where)
+  const raw = object(value, where), from = dateIn(months)(raw.from, `${where}.from`), to = dateIn(months)(raw.to, `${where}.to`), by = both(raw.sources, `${where}.sources`), whose = by ? naming(by) : acrossRates(raw, where) ? ACROSS_RATES : null, counts = basis?.(raw, where)
   oneOf(unit)(raw.unit, `${where}.unit`)
-  return { from, to, by, change: { value: number(raw.value, `${where}.value`), unit, tone: unit === 'percent' ? 'price' : 'neutral', period: [period(from, to), ...(by ? [naming(by)] : [])].join(', '), ...(counts ? { basis: counts } : {}) } }
+  return { from, to, whose, change: { value: number(raw.value, `${where}.value`), unit, tone: unit === 'percent' ? 'price' : 'neutral', period: [period(from, to), ...(whose ? [whose] : [])].join(', '), ...(counts ? { basis: counts } : {}) } }
 }
 
 /* ---------- /study ---------- */
@@ -52,7 +53,7 @@ export const dailyMove = (counted?: string): Reading => ({ label: 'Daily move', 
 
 export const rangesOf = (counting: Counting, now: InstrumentDate) => each((item, where): SeriesRange => {
   const range = object(item, where), key = words(range.key, `${where}.key`), first = dateIn(counting.months)(range.from, `${where}.from`)
-  return { key, from: first, ...lateIn(key, first, now), changes: each((change, at) => ({ ...changeOf(change, at, (from, to) => overPeriod(key, from, to), counting).change, series: words(object(change, at).series, `${at}.series`) }))(range.changes, `${where}.changes`) }
+  return { key, from: first, ...lateIn(key, first, now), ...(each(object)(range.changes, `${where}.changes`).some((change) => acrossRates(change, `${where}.changes`)) ? { acrossRates: true } : {}), changes: each((change, at) => ({ ...changeOf(change, at, (from, to) => overPeriod(key, from, to), counting).change, series: words(object(change, at).series, `${at}.series`) }))(range.changes, `${where}.changes`) }
 })
 
 /** The readings beside the chart, by the words the page has for each. */
@@ -91,7 +92,7 @@ export function chapterOf(raw: Raw, { kind, writes, label, wordsOf, ...counting 
   if (!ranges.length) refuse('ranges')
   return {
     now, line, value: number(said.value, 'value.value'), change: orNull((item, where) => changeOf(item, where, sinceDay, counting).change)(raw.change, 'change'),
-    view: { series: [{ key: words(one.key, 'series[0].key'), label, points: line, ...breaksOf(one, 'series[0]', counting.months ? 'month' : 'day') }], unit: asSent(writes), ranges, ...measuresOf(raw.measures, kind, now, wordsOf), gaps: holesOf(one.holes, 'series[0].holes', counting.months ? 'month' : 'day', NOTHING_THEN[kind] ?? 'No prices') },
+    view: { series: [{ key: words(one.key, 'series[0].key'), label, points: line, ...breaksOf(one, 'series[0]', counting.months ? 'month' : 'day'), ...rateBreaksOf(raw) }], unit: asSent(writes), ranges, ...measuresOf(raw.measures, kind, now, wordsOf), gaps: holesOf(one.holes, 'series[0].holes', counting.months ? 'month' : 'day', NOTHING_THEN[kind] ?? 'No prices') },
   }
 }
 
@@ -126,7 +127,7 @@ export const outlinesOf = (windows: readonly LevelBins[], now: number) => window
 
 /** The periods a change is measured over, by the backend's name of each. */
 export const PERIODS = { change_1d: '1D', change_1w: '1W', change_1m: '1M', change_1y: '1Y', change_5y: '5Y' } as const
-export type Newest = { date: InstrumentDate; value: number; by: readonly string[] | null; /** "since Apr 12, 2001", where it does not start when its period does. */ late: string | null }
+export type Newest = { date: InstrumentDate; value: number; by: readonly string[] | null; /** "since Apr 12, 2001", where it does not start when its period does. */ late: string | null; /** Its two ends have exchange rates of different sources. */ acrossRates: boolean }
 
 /** A company's id is its symbol, and has no kind before it. */
 export const hrefOf = (kind: InstrumentKind, id: string) => (kind === 'company' ? companyHref(id) : instrumentHref(kind, id.split(':')[1] ?? refuse('instrument')))
@@ -137,7 +138,7 @@ export function changesIn(raw: Raw, kind: InstrumentKind) {
   const rows = each((item, where) => {
     const one = object(item, where), figure = oneOf(...Object.keys(PERIODS) as (keyof typeof PERIODS)[])(one.figure, `${where}.figure`)
     oneOf('percent')(object(one.unit, `${where}.unit`).kind, `${where}.unit.kind`)
-    return { id: words(one.instrument, `${where}.instrument`), figure, raw: one, where, newest: orNull((sent, at): Newest => { const read = object(sent, at), date = day(read.date, `${at}.date`), from = maybe(day)(read.from, `${at}.from`); return { date, value: number(read.value, `${at}.value`), by: both(read.sources, `${at}.sources`), late: from && lateStart(PERIODS[figure], from, date) } })(one.newest, `${where}.newest`) }
+    return { id: words(one.instrument, `${where}.instrument`), figure, raw: one, where, newest: orNull((sent, at): Newest => { const read = object(sent, at), date = day(read.date, `${at}.date`), from = maybe(day)(read.from, `${at}.from`); return { date, value: number(read.value, `${at}.value`), by: both(read.sources, `${at}.sources`), late: from && lateStart(PERIODS[figure], from, date), acrossRates: acrossRates(read, at) } })(one.newest, `${where}.newest`) }
   })(raw.rows, 'rows')
   if (!names.length || !rows.length) refuse('rows')
   const dates = rows.flatMap(({ newest }) => (newest ? [newest.date] : [])), often = (date: string) => dates.filter((other) => other === date).length
@@ -145,7 +146,7 @@ export function changesIn(raw: Raw, kind: InstrumentKind) {
 }
 
 /** The row of an instrument with one more of its changes. */
-export const withChange = (row: WorldRow, period: string, newest: Newest | null): WorldRow => ({ ...row, changes: { ...row.changes, [period]: newest?.value ?? null }, ...(newest?.late ? { late: { ...row.late, [period]: newest.late } } : {}) })
+export const withChange = (row: WorldRow, period: string, newest: Newest | null): WorldRow => ({ ...row, changes: { ...row.changes, [period]: newest?.value ?? null }, ...(newest?.late ? { late: { ...row.late, [period]: newest.late } } : {}), ...(newest?.acrossRates ? { acrossRates: [...row.acrossRates ?? [], period] } : {}) })
 
 /* ---------- /related ---------- */
 
@@ -167,7 +168,7 @@ export function peersIn(raw: Raw, own: Raw, { kind, group, shortOf, said, ...cou
     const change = orNull((sent, at) => yearOf(sent, at, counting))(peer.change, `${where}.change`), line = lineOf(peer.line, `${where}.line`), says = change && said?.(change.change, peer, where)
     const connection: Connection | null = !link ? null : {
       key, kind, name, short: shortOf ? shortOf(key) ?? name : undefined, ...(maybe(flag)(head.hasPage, `${where}.instrument.hasPage`) === false ? {} : { href: hrefOf(kind, key) }), group: typeof group === 'string' ? group : group(key), link, ...(line ? { mini: line } : {}), ...(change ? { change: change.change } : {}),
-      basis: [`${link.rows} weeks`, ...(says ? [says] : []), ...(change && until && change.to !== until ? [`to ${formatInstrumentDate(change.to)}`] : []), ...(change?.by ? [counting.naming(change.by)] : [])].join(', '),
+      basis: [`${link.rows} weeks`, ...(says ? [says] : []), ...(change && until && change.to !== until ? [`to ${formatInstrumentDate(change.to)}`] : []), ...(change?.whose ? [change.whose] : [])].join(', '),
     }
     return { name, why, connection }
   })(raw.peers, 'peers')

@@ -1,4 +1,4 @@
-import { expect, test, type Page } from '@playwright/test'
+import { expect, test, type Page } from './fixtures/test'
 
 /** What was expected of an indicator and of a bank's rate, on a backend's answers (e2e/fixtures/instrument-forecasts.mjs). */
 
@@ -100,6 +100,8 @@ test('a survey of the rate is chosen by who and by which dates, on a phone', asy
   expect(await overflow(page)).toBeLessThanOrEqual(0)
   await expect(history.getByRole('combobox', { name: 'Meeting' })).toBeVisible()
   await expect(history).toContainText('Older meetings are left out.')
+  // It opens on the last meeting whose rate is known.
+  await expect(history).toContainText(/What followed: \d\.\d+%, the rate after the meeting of Dec 10, 2026\./)
   await expect(now).toContainText('Meetings held since are left out.')
   await now.getByRole('combobox', { name: 'Forecast' }).selectOption({ label: 'Committee, by year' })
   await expect(now).toContainText('Policy rate, end of the year, edition of Dec 2026')
@@ -134,6 +136,64 @@ test('past paths open on the last edition whose years all ended, and the slider 
   await past.getByText('Table', { exact: true }).click()
   await expect(past.getByRole('row', { name: /^2024 Edition Sep 2023/ })).toBeVisible()
   await expect(past.getByRole('row', { name: /^2027 Newest edition Dec 2026/ })).toBeVisible()
+})
+
+test('past paths by meeting go in steps, and stop at a meeting whose rate is not known', async ({ page }) => {
+  await page.goto('/central-banks/qa-asked/path')
+  const past = panel(page, 'Past paths'), happened = past.locator('[data-happened]')
+  // By year each value is joined to the next, as before.
+  await expect(happened).toHaveCount(1)
+  expect(await happened.getAttribute('d')).toMatch(/^M[^M]*L[^MHV]*$/)
+  await past.getByRole('combobox', { name: 'Forecast' }).selectOption({ label: 'Survey, by meeting' })
+  await expect(happened).toHaveCount(2)
+  for (const line of await happened.all()) expect(await line.getAttribute('d')).toMatch(/^M[\d. ]+(H[\d.]+V[\d.]+)+$/)
+  // Nothing is drawn from the day of the unknown one to the next, and the rate before it holds until that day.
+  const [first, next] = await happened.evaluateAll((lines) => lines.map((line) => { const { x, width } = (line as SVGPathElement).getBBox(); return [x, x + width] }))
+  expect(next[0]).toBeGreaterThan(first[1] + 2)
+  expect(await past.locator('g[class*="expected"][data-order="0"] path').getAttribute('d')).toMatch(/^M[\d. ]+(H[\d.]+V[\d.]+)+$/)
+})
+
+for (const width of [1440, 360]) test(`days after a meeting the rate before it holds until that day, and is not read as the one it left, ${width} wide`, async ({ page }) => {
+  await page.setViewportSize({ width, height: 900 })
+  await page.goto('/central-banks/qa-met/path')
+  const past = panel(page, 'Past paths'), chart = past.getByRole('slider', { name: /^Past paths/ })
+  await expect(chart).toHaveAttribute('aria-valuetext', /^Oct 29, 2026: What followed \d/)
+  await expect(past.locator('svg text').filter({ hasText: 'Dec 10, 2026' })).toHaveCount(1)
+  const [line, divide] = await Promise.all([past.locator('[data-happened]').last(), past.locator('line[class*="divide"]')].map((one) => one.evaluate((drawn) => { const { x, width: wide } = (drawn as SVGGraphicsElement).getBBox(); return x + wide })))
+  expect(Math.abs(line - divide)).toBeLessThan(0.2)
+  await chart.focus()
+  // The first key opens the reading where the chart rests.
+  await page.keyboard.press('ArrowRight')
+  await page.keyboard.press('ArrowRight')
+  await expect(chart).toHaveAttribute('aria-valuetext', /^Dec 10, 2026: What followed Not known, Newest edition \d/)
+  await past.getByText('Table', { exact: true }).click()
+  await expect(past.getByRole('row', { name: /^Oct 29, 2026 What followed/ })).toBeVisible()
+  await expect(past.getByRole('row', { name: /^Dec 10, 2026 What followed Happened Not known/ })).toHaveCount(1)
+  expect(await overflow(page)).toBeLessThanOrEqual(0)
+})
+
+for (const width of [1440, 360]) test(`a pointer on past paths by meeting reads the step under it, ${width} wide`, async ({ page }) => {
+  await page.setViewportSize({ width, height: 900 })
+  await page.goto('/central-banks/qa-asked/path')
+  const past = panel(page, 'Past paths'), chart = past.getByRole('slider', { name: /^Past paths/ }), text = () => chart.getAttribute('aria-valuetext')
+  await past.getByRole('combobox', { name: 'Forecast' }).selectOption({ label: 'Survey, by meeting' })
+  await expect(past.locator('[data-happened]')).toHaveCount(2)
+  await chart.scrollIntoViewIfNeeded()
+  const frame = (await chart.locator('svg').first().boundingBox())!, ends = await past.locator('[data-happened]').evaluateAll((lines) => lines.map((line) => { const { x, width: wide } = (line as SVGPathElement).getBBox(); return [x, x + wide] }))
+  const at = (x: number) => page.mouse.move(frame.x + x, frame.y + frame.height / 2)
+  // Nearer to the unknown meeting than to January it is still the rate of January.
+  await at(ends[0][1] - 6)
+  await expect.poll(text).toMatch(/^Jan 29, 2026: What followed \d/)
+  // From that day to the next one nobody knows the rate, up to its end.
+  for (const x of [ends[0][1] - 3, ends[0][1] + 3, ends[1][0] - 6]) { await at(x); await expect.poll(text, String(x)).toMatch(/^Mar 19, 2026: What followed Not known/) }
+  // On a dot it is that one, on both of its sides, and at the right edge the last date.
+  for (const x of [ends[1][0] - 3, ends[1][0] + 3]) { await at(x); await expect.poll(text, String(x)).toMatch(/^Apr 30, 2026: What followed \d/) }
+  const area = (await chart.locator('svg > rect').last().boundingBox())!
+  await page.mouse.move(area.x + area.width - 1, area.y + area.height / 2)
+  await expect.poll(text).toMatch(/^Dec 10, 2027: Newest edition \d/)
+  // The edition being read lies over what followed, and what followed over the other editions.
+  const order = await chart.locator('svg').first().evaluate((svg) => [...svg.querySelectorAll('path')].flatMap((path) => { const of = path.closest('g[class]')?.getAttribute('class') ?? ''; return path.hasAttribute('data-happened') ? ['happened'] : /past/.test(of) ? ['edition'] : /faint/.test(of) ? ['others'] : /expected/.test(of) ? ['newest'] : [] }))
+  expect(order.filter((one, place) => one !== order[place - 1])).toEqual(['others', 'happened', 'edition', 'newest'])
 })
 
 test('a tab stands where there are forecasts and nowhere else', async ({ page }) => {

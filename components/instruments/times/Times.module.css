@@ -1,0 +1,489 @@
+.table {
+  container: times / inline-size;
+  display: block;
+  min-width: 0;
+}
+
+.said {
+  margin: 0;
+  color: var(--text);
+  font-size: 1.5rem;
+  font-weight: 500;
+  letter-spacing: -0.01em;
+}
+
+.body {
+  display: grid;
+  gap: 1rem;
+  min-width: 0;
+}
+
+.row {
+  position: relative;
+  display: grid;
+  grid-template-columns: 12.5rem minmax(0, 1fr) minmax(0, 1fr) 13.125rem;
+  align-items: center;
+  column-gap: 2.25rem;
+  min-height: 50px;
+  border-top: 1px solid var(--line-soft);
+  color: var(--text);
+  font-size: 0.875rem;
+  line-height: 1.3;
+}
+
+.table[data-table='periods'] .row {
+  grid-template-columns: 15rem 7.125rem minmax(0, 1fr) minmax(0, 0.72fr);
+}
+
+.table[data-table='periods'][data-plain] .row {
+  grid-template-columns: 15rem minmax(0, 1fr) minmax(0, 0.72fr);
+}
+
+/* Two lines, whether a name takes them or not: a font that breaks one moves nothing. */
+.table .row[data-head] {
+  box-sizing: content-box;
+  align-items: end;
+  min-height: 2lh;
+  padding-bottom: 0.5rem;
+  border-top: 0;
+  color: var(--text-small);
+  font-size: 0.8125rem;
+}
+
+.group {
+  margin: 0;
+  padding: 1.25rem 0 0.5rem;
+  color: var(--text);
+  font-size: 0.8125rem;
+  font-weight: 500;
+}
+
+.row[data-head] + [role='rowgroup'] .group {
+  padding-top: 0.25rem;
+}
+
+.name small,
+.back small {
+  display: block;
+  color: var(--text-small);
+  font-size: 0.78125rem;
+}
+
+.number {
+  color: var(--text-body);
+  font-family: var(--font-mono), monospace;
+  text-align: right;
+}
+
+.row[data-head] .number {
+  color: inherit;
+  font-family: inherit;
+}
+
+.row em {
+  display: none;
+  color: var(--text-small);
+  font-family: var(--font-sans), sans-serif;
+  font-style: normal;
+}
+
+/* "1973–74" stays on one line. */
+.years {
+  white-space: nowrap;
+}
+
+/* One bar from the line of zero, and its figure after its end. A column with two sides keeps room for a figure on each that has bars. */
+.track {
+  --figure: 4.25rem;
+  --from-at: var(--from);
+  --long-at: calc(var(--long) * min(76%, 100% - var(--chars, 4) * 0.54rem - 0.6rem));
+  --zero-at: 0%;
+  position: relative;
+  align-self: stretch;
+  min-height: 34px;
+}
+
+.track[data-two-sided] {
+  --left: calc(var(--room-left) * var(--figure));
+  --free: calc(100% - (var(--room-left) + var(--room-right)) * var(--figure));
+  --from-at: calc(var(--left) + var(--from) * var(--free));
+  --long-at: calc(var(--long) * var(--free));
+  --zero-at: calc(var(--left) + var(--zero) * var(--free));
+}
+
+/* Its figures are shorter, and the bars have the room that they leave. */
+.table[data-table='falls'] .track {
+  --figure: calc(var(--chars) * 0.54rem + 0.6rem);
+}
+
+/* As long for one percent as in the column beside it, whose bars go to both sides. */
+.track[data-one-scale] {
+  --long-at: calc(var(--long) * (100% - (var(--room-left) + var(--room-right)) * var(--figure)));
+}
+
+.track::before {
+  position: absolute;
+  inset-block: 0;
+  left: var(--zero-at);
+  border-left: 1px solid var(--line-strong);
+  content: '';
+}
+
+.track i {
+  position: absolute;
+  top: calc(50% - 8px);
+  left: var(--from-at);
+  width: var(--long-at);
+  height: 16px;
+  border-radius: 0 2px 2px 0;
+  background: var(--bar);
+}
+
+.track b {
+  position: absolute;
+  top: calc(50% - 10px);
+  left: calc(var(--from-at) + var(--long-at) + 7px);
+  font-family: var(--font-mono), monospace;
+  font-weight: 500;
+  line-height: 20px;
+  white-space: nowrap;
+}
+
+.track[data-side='left'] i {
+  border-radius: 2px 0 0 2px;
+}
+
+.track[data-side='left'] b {
+  right: calc(100% - var(--from-at) + 7px);
+  left: auto;
+}
+
+.track[data-bar='up'] {
+  --bar: var(--up);
+}
+
+.track[data-bar='down'] {
+  --bar: var(--down);
+}
+
+.track[data-bar='neutral'] {
+  --bar: var(--chapter-measure, var(--accent));
+}
+
+.track[data-bar='shares'] {
+  --bar: color-mix(in srgb, var(--text) 50%, var(--surface));
+}
+
+.track[data-bar='fall'] {
+  --bar: color-mix(in srgb, var(--down) 34%, var(--surface));
+}
+
+.levels {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 7rem));
+}
+
+.levels b {
+  font-family: var(--font-mono), monospace;
+  font-weight: 400;
+}
+
+.missing {
+  min-width: 0;
+}
+
+/* What it did not live through, across the columns of its figures. */
+.none {
+  grid-column: 2 / -1;
+  margin: 0.625rem 0;
+  padding: 0.6875rem 1rem;
+  border: 1px dashed var(--line-strong);
+  border-radius: 6px;
+  color: var(--text-body);
+}
+
+.table[data-table='periods']:not([data-plain]) .none {
+  grid-column: 3 / -1;
+}
+
+.alone {
+  grid-column: 1 / -1;
+  color: var(--text-body);
+}
+
+.table button[aria-expanded] {
+  justify-self: stretch;
+  border-top: 1px solid var(--line-soft);
+  text-align: center;
+}
+
+@container times (max-width: 48rem) {
+  .table .row,
+  .table[data-table='periods'] .row,
+  .table[data-table='periods'][data-plain] .row {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    column-gap: 0.875rem;
+    padding: 0.625rem 0 0.25rem;
+  }
+
+  .table[data-table='periods'] .row,
+  .table[data-table='periods'][data-plain] .row {
+    grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr);
+  }
+
+  .table .row[data-head] {
+    padding: 0 0 0.5rem;
+  }
+
+  .row[data-head] > :first-child,
+  .row[data-head] .number,
+  .row[data-head] .back {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+
+  .name {
+    grid-column: 1 / -1;
+  }
+
+  .name small {
+    display: inline;
+    margin-left: 0.5rem;
+  }
+
+  .row em {
+    display: inline;
+    margin-right: 0.25rem;
+  }
+
+  /* Beside the name of its period, on the first line. */
+  .table:not([data-plain]) .row:not([data-head]):has(.number) .name {
+    grid-column: 1;
+  }
+
+  .row:not([data-head]) .number {
+    font-size: 0.8125rem;
+  }
+
+  .track {
+    --figure: 3.75rem;
+  }
+
+  .table[data-table='falls'] .track {
+    --figure: calc(var(--chars) * 0.49rem + 0.55rem);
+  }
+
+  .track i {
+    height: 14px;
+    top: calc(50% - 7px);
+  }
+
+  .track b {
+    font-size: 0.8125rem;
+  }
+
+  .levels {
+    grid-template-columns: auto auto;
+    align-items: center;
+    justify-content: start;
+    column-gap: 0.375rem;
+    font-size: 0.8125rem;
+  }
+
+  .row[data-head] .levels {
+    visibility: hidden;
+  }
+
+  .back {
+    grid-column: 1 / -1;
+    padding-bottom: 0.5rem;
+    font-size: 0.8125rem;
+  }
+
+  .back:empty {
+    display: none;
+  }
+
+  .back small {
+    display: inline;
+    margin-left: 0.5rem;
+  }
+
+  .table .none,
+  .table[data-table='periods']:not([data-plain]) .none {
+    grid-column: 1 / -1;
+    margin: 0.5rem 0;
+  }
+}
+
+/* On a phone a figure stands over its bar, which then has the whole width of its column. */
+@container times (max-width: 36rem) {
+  /* The words and the figure of a level stay on one line, in any font: a line more in every row is a page that moves. */
+  .table[data-table='periods'] .row:has(.levels) {
+    grid-template-columns: minmax(0, 1fr) 7.5rem;
+  }
+
+  .levels em,
+  .levels b {
+    white-space: nowrap;
+  }
+
+  .track,
+  .table[data-table='falls'] .track {
+    --figure: 0rem;
+    --long-at: calc(var(--long) * 100%);
+    min-height: 2.375rem;
+  }
+
+  .track::before {
+    top: 1.25rem;
+  }
+
+  .track i {
+    top: 1.4375rem;
+    height: 12px;
+  }
+
+  .track b,
+  .track[data-side='left'] b {
+    top: 0;
+    right: auto;
+    left: 0;
+  }
+}
+
+@media (forced-colors: active) {
+  .track i {
+    border: 1px solid CanvasText;
+  }
+}
+
+/* The room of a usual answer of its kind, for one that comes after the page: on a phone, where each row takes two lines
+   and a long list is cut; then with every row; then where the table has its columns side by side. */
+.fallsRoom {
+  min-height: var(--falls-phone);
+}
+
+.returnsRoom {
+  min-height: var(--returns-phone);
+}
+
+/* Here a chart of falls has each in one line already (40rem of its own, FallsChart), and is still cut. */
+@container instrument-page (width > 42.9rem) {
+  .fallsRoom {
+    min-height: var(--falls-short, var(--falls-phone));
+  }
+}
+
+@media (min-width: 768px) {
+  .fallsRoom {
+    min-height: var(--falls-lines);
+  }
+
+  .returnsRoom {
+    min-height: var(--returns-lines);
+  }
+}
+
+/* 48rem of its own, in a page with its margins. */
+@container instrument-page (width > 51.1875rem) {
+  .fallsRoom {
+    min-height: var(--falls-wide);
+  }
+
+  .returnsRoom {
+    min-height: var(--returns-wide);
+  }
+}
+
+/* Six falls, and two times of high inflation. */
+.six {
+  --falls-phone: 58.125rem;
+  --falls-lines: 51.75rem;
+  --falls-wide: 34.5rem;
+  --returns-phone: 45rem;
+  --returns-lines: 43.875rem;
+  --returns-wide: 36.125rem;
+}
+
+/* A coin has lived through two or three. */
+.coin {
+  --falls-phone: 34rem;
+  --falls-lines: 28.625rem;
+  --falls-wide: 22.75rem;
+  --returns-phone: 43.75rem;
+  --returns-lines: 42rem;
+  --returns-wide: 35rem;
+}
+
+/* A commodity has two views and a note, and some have four times of high inflation. */
+.commodity {
+  --falls-phone: 63.625rem;
+  --falls-lines: 57rem;
+  --falls-wide: 39.375rem;
+  --returns-phone: 59rem;
+  --returns-lines: 56.125rem;
+  --returns-wide: 46.25rem;
+}
+
+/* A currency and a country’s yields have longer histories. */
+.long {
+  --falls-phone: 55.875rem;
+  --falls-lines: 63.25rem;
+  --falls-wide: 41.375rem;
+  --returns-phone: 51.75rem;
+  --returns-lines: 50.125rem;
+  --returns-wide: 40.25rem;
+}
+
+/* The shares of an index, twelve falls and a chart of them. */
+.index {
+  --falls-phone: 65.875rem;
+  --falls-short: 45.75rem;
+  --falls-lines: 65.125rem;
+  --falls-wide: 68.875rem;
+  --returns-phone: 57.125rem;
+  --returns-lines: 55rem;
+  --returns-wide: 44.75rem;
+}
+
+/* Those of a country, seven. */
+.country {
+  --falls-phone: 72.75rem;
+  --falls-short: 46.625rem;
+  --falls-lines: 49.5rem;
+  --falls-wide: 53.25rem;
+  --returns-phone: 49.5rem;
+  --returns-lines: 48.125rem;
+  --returns-wide: 39.25rem;
+}
+
+/* A panel with other views. The room is that of the first one, and what stopped the whole page is said once, by its first block. */
+.whole {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+}
+
+.whole:has([data-stopped]) {
+  display: none;
+}
+
+.whole:not(:has([data-first])) :is(.fallsRoom, .returnsRoom) {
+  min-height: 0;
+}
+
+/* What waits is the place itself, not a card in a card. */
+.first [data-instrument-panel='loading'] {
+  min-height: 12rem;
+  padding: 0;
+  border: 0;
+  overflow: visible;
+  background: none;
+}
+
+.first [data-instrument-panel='loading']::before {
+  display: none;
+}

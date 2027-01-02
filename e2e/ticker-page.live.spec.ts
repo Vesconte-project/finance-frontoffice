@@ -1,4 +1,4 @@
-import { expect, test, type Page, type TestInfo } from '@playwright/test'
+import { expect, test, type Page, type TestInfo } from './fixtures/test'
 
 const runLiveTickerQa = process.env.RUN_TICKER_LIVE_QA === '1'
 
@@ -147,12 +147,12 @@ test.describe('live ticker architecture', () => {
   test('ETF with no relationship coverage stays a complete mobile page', async ({ page }, testInfo) => {
     const runtimeWarnings = watchForReactRuntimeWarnings(page)
     await page.setViewportSize({ width: 390, height: 844 })
-    await page.goto('/stocks/QQQ')
+    await page.goto('/funds/QQQ')
     await expect(page.getByText('QQQ', { exact: true }).first()).toBeVisible()
     await expect(page.getByText('ETF', { exact: true }).first()).toBeVisible()
     await expect(page.locator('[data-selected-ticker-node]')).toBeVisible()
-    await expect(page.getByRole('heading', { name: 'Fundamentals', exact: true })).toBeVisible()
-    await expect(page.getByRole('heading', { name: 'Relationships', exact: true })).toBeVisible()
+    await expect(page.getByRole('heading', { name: 'Growth', exact: true })).toBeVisible()
+    await expect(page.getByRole('heading', { name: 'About the fund', exact: true })).toBeVisible()
     await expectNoHorizontalOverflow(page)
     expect(runtimeWarnings).toEqual([])
     await capture(page, testInfo, 'qqq-overview-mobile')

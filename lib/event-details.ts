@@ -10,7 +10,8 @@ import type { EventMarker } from './event-markers'
 import { currencyUnit, normalizeMoneyValue } from './currency'
 import { formatFullDay } from './format-date'
 
-export type EventFact = { label: string; value: string }
+/** `wide`: words, which take the whole row. */
+export type EventFact = { label: string; value: string; wide?: true }
 export type EventDocument = { label: string; url: string }
 export type EventDetail = { facts: EventFact[]; documents: EventDocument[] }
 
@@ -88,6 +89,8 @@ export function eventDetails(events: readonly EventMarker[], context: {
         if (row?.revenueActual != null) facts.push({ label: 'Revenue reported', value: context.compactMoney(row.revenueActual) })
         if (row?.revenueEstimate != null) facts.push({ label: 'Revenue estimate', value: context.compactMoney(row.revenueEstimate) })
         if (row?.revenueSurprisePct != null) facts.push({ label: 'Revenue surprise', value: surprise(row.revenueSurprisePct) })
+        // A filing of the company can give the day alone. Figures of several sources have no one name.
+        if (row?.daySourceName && row.daySourceName !== row.figuresSourceName) facts.push({ label: 'Day from', value: row.daySourceName, wide: true })
       }
     }
     if (event.category === 'dividends') {

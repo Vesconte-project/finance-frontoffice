@@ -1,4 +1,4 @@
-import { expect, test, type Page } from '@playwright/test'
+import { expect, test, type Page } from './fixtures/test'
 import { streamed } from './fixtures/streaming'
 
 /**
@@ -119,6 +119,54 @@ test.describe('phone', () => {
     })
   }
 
+  test('every way back to a tab has the band of that tab: Forward, a second press, two tabs at once, a reload, another page', async ({ page }) => {
+    const path = '/commodities/qa-oil', overview = new RegExp(`${path}$`), economy = new RegExp(`${path}/economy$`)
+    const press = (name: string) => page.locator('[data-ticker-navigation]').getByRole('link', { name, exact: true }).filter({ visible: true }).click()
+    const scrolled = (y: number) => expect.poll(() => page.evaluate(() => Math.round(window.scrollY))).toBe(y)
+    /** Once the tab's first block is there. */
+    const stands = (what: string, places: Awaited<ReturnType<typeof placesOf>>) => expect(async () => { expect(await placesOf(page), what).toEqual(places) }).toPass({ timeout: 5_000 })
+    await page.setViewportSize({ width: 360, height: 844 })
+    await page.goto(path)
+    await page.evaluate(() => { document.documentElement.style.overflowAnchor = document.body.style.overflowAnchor = 'none' })
+    const open = await placesOf(page)
+    await press('Economy')
+    await expect(page).toHaveURL(economy)
+    await scrolled(0)
+    await expect(page.locator('[data-research-chapter]').filter({ visible: true }).first()).toBeVisible()
+    await streamed(page)
+    await still(page)
+    const other = await placesOf(page)
+    expect(other.band).toBeLessThan(open.band)
+    await scrollTo(page, 400)
+    await folded(page)
+    await page.goBack()
+    await expect(page).toHaveURL(overview)
+    await stands('Back', open)
+    await page.goForward()
+    await expect(page).toHaveURL(economy)
+    await scrolled(400)
+    await stands('Forward, down the page', other)
+    await press('Overview')
+    await expect(page).toHaveURL(overview)
+    await stands('a tab that was open before', open)
+    await press('Economy')
+    await press('Overview')
+    await press('Economy')
+    await expect(page).toHaveURL(economy)
+    await stands('the last of three', other)
+    await press('Overview')
+    await expect(page).toHaveURL(overview)
+    await stands('the other again', open)
+    await scrollTo(page, 400)
+    await folded(page)
+    await stands('down the page', open)
+    await page.reload()
+    await stands('a reload', open)
+    await page.goto('/faq')
+    await page.goBack()
+    await stands('from another page', open)
+  })
+
   test('a phone that is turned keeps the room of the band it then has', async ({ page }) => {
     await page.setViewportSize({ width: 360, height: 740 })
     await page.goto('/commodities/qa-oil')
@@ -135,6 +183,32 @@ test.describe('phone', () => {
     await expect(page.locator('html')).not.toHaveClass(/chrome-scrolled/)
     await expect.poll(() => placesOf(page)).toEqual(upright)
   })
+
+  for (const path of ['/countries/qa-north', '/commodities/qa-oil']) {
+    for (const reducedMotion of ['reduce', 'no-preference'] as const) {
+      test(`a phone that is turned and turned back is where it was, ${path}, motion ${reducedMotion}`, async ({ page }) => {
+        await page.emulateMedia({ reducedMotion })
+        await page.setViewportSize({ width: 360, height: 740 })
+        await page.goto(path)
+        await streamed(page)
+        const upright = await placesOf(page)
+        await scrollTo(page, 400)
+        await folded(page)
+        /** Where the page is, once two frames have passed: the browser corrects its place as it draws. */
+        const place = () => page.evaluate(async () => { for (let frame = 0; frame < 2; frame++) await new Promise((next) => requestAnimationFrame(next)); return Math.round(window.scrollY) })
+        for (let turn = 0; turn < 2; turn++) {
+          await page.setViewportSize({ width: 740, height: 360 })
+          await folded(page)
+          await expect.poll(async () => (await placesOf(page)).band).toBeLessThan(upright.band)
+          await place()
+          await page.setViewportSize({ width: 360, height: 740 })
+          await folded(page)
+          await expect.poll(() => placesOf(page)).toEqual(upright)
+          expect(await place()).toBe(400)
+        }
+      })
+    }
+  }
 
   for (const [path, tab, there] of [['/commodities/qa-oil', 'Economy', /\/economy$/], ['/stocks/QAQ', 'Fundamentals', /\/fundamentals$/]] as const) {
     test(`a folded band stays folded in every frame, on Back and as the phone turns, ${path}`, async ({ page }) => {

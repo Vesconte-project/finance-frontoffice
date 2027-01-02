@@ -1,13 +1,7 @@
-import StockAiResearch from '@/components/stocks/StockAiResearch'
-import ResearchFailed from '@/components/stocks/ResearchFailed'
-import { getStockResearchData } from '@/lib/stock-research'
+import CompanyAiResearch from '@/components/instruments/pages/company-ai-research'
+import source from '@/components/instruments/pages/company'
+import { tickerTab } from '@/components/instruments/InstrumentRoute'
 
-export const metadata = { title: 'AI Research' }
-
-export default async function AiResearchPage({ params }: { params: Promise<{ ticker: string }> }) {
-  const { ticker: rawTicker } = await params
-  const ticker = rawTicker.toUpperCase()
-  const data = await getStockResearchData(ticker).catch(() => null)
-  if (!data) return <ResearchFailed ticker={ticker} />
-  return <StockAiResearch data={data} />
-}
+const tab = tickerTab(source, 'ai-research', CompanyAiResearch)
+export const generateMetadata = tab.metadata
+export default tab.Page

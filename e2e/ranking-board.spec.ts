@@ -1,4 +1,5 @@
-import { expect, test, type Page } from '@playwright/test'
+import { expect, test, type Page } from './fixtures/test'
+import { serveSearch } from './fixtures/search'
 
 /*
  * The open ranking board as a Pro reader sees it, on made-up companies (/qa/rankings): browser
@@ -29,9 +30,9 @@ function company(symbol: string) {
 async function openBoard(page: Page, { reader = 'pro', recent = [] as string[], counts = true, outside = {} as Record<string, unknown> } = {}) {
   const cards: string[] = []
   await page.route('**/api/analytics/event', (route) => route.fulfill({ status: 204 }))
-  await page.route('**/api/tickers/index', (route) => route.fulfill({ json: { items: [
+  await serveSearch(page, [
     { id: 'QAH', kind: 'company', name: 'Tamar Shipping' }, { id: 'QZFAR', kind: 'company', name: 'Far Company' },
-  ] } }))
+  ])
   await page.route('**/api/stocks/*/card', (route) => {
     const symbol = decodeURIComponent(route.request().url().split('/').at(-2)!)
     cards.push(symbol)

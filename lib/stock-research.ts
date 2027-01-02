@@ -1,24 +1,23 @@
 import 'server-only'
 
-import { currencyUnit, priceLabel } from '@/lib/currency'
-import { localizeSummary } from '@/lib/display-currency'
-import { writeDay, writeByUnit } from '@/lib/figure-unit'
+import { currencyUnit, priceLabel } from './currency'
+import { localizeSummary } from './display-currency'
+import { writeDay, writeByUnit } from './figure-unit'
 import {
   figureIdentity,
   getTickerFundamentals,
   isGiven,
   type TickerFinancialRow,
   type TickerFundamentals,
-} from '@/lib/finance'
+} from './finance'
 import {
   getTickerPageSummary,
   type LatestFundamentalsRow,
   type TickerPageSummary,
-} from '@/lib/ticker-data'
-import { amountCurrency, currentEmptyReasonText } from '@/lib/statement-reading'
-import { resolveStockAsset, type StockAssetKind } from '@/lib/stock-asset-kind'
+} from './ticker-data'
+import { amountCurrency, currentEmptyReasonText } from './statement-reading'
 
-export type ResearchAssetKind = StockAssetKind
+type ResearchAssetKind = 'equity' | 'fund'
 
 export type ResearchMetric = {
   key: string
@@ -40,7 +39,6 @@ export type ResearchTheme = {
 export type StockResearchData = {
   ticker: string
   name: string
-  kind: ResearchAssetKind
   /**
    * The label of the listing's prices (`priceLabel`), letter for letter (GBp). It is the unit of
    * the reported prices and of nothing else: every company amount carries its own.
@@ -213,19 +211,14 @@ async function summaryIn(ticker: string, displayCurrency: string | null) {
   return { summary, listingCurrency, revenueCurrency, displayCurrency: converted ? displayCurrency : null }
 }
 
-export async function getStockResearchData(tickerRaw: string, displayCurrency: string | null = null): Promise<StockResearchData> {
+/** `kind`: the figures of a fund are grouped as a fund's. */
+export async function getStockResearchData(tickerRaw: string, displayCurrency: string | null = null, kind: ResearchAssetKind = 'equity'): Promise<StockResearchData> {
   const ticker = tickerRaw.trim().toUpperCase()
   const [{ summary, ...currencies }, fundamentals] = await Promise.all([
     summaryIn(ticker, displayCurrency),
     getTickerFundamentals(ticker),
   ])
   const name = summary.quote?.name?.trim() || ticker
-  const kind = resolveStockAsset({
-    assetType: summary.asset?.assetType,
-    ticker,
-    name,
-    latestFundamentals: summary.latestFundamentals,
-  }).kind
   const { profileFacts, identifiers } = splitProfileRows(fundamentals.profile)
   const hasProfileEvidence = Boolean(
     fundamentals.about ||
@@ -237,7 +230,6 @@ export async function getStockResearchData(tickerRaw: string, displayCurrency: s
   return {
     ticker,
     name,
-    kind,
     ...currencies,
     summary,
     fundamentals,
@@ -253,18 +245,16 @@ export async function getStockResearchData(tickerRaw: string, displayCurrency: s
 }
 
 
-export type StockResearchIdentity = Pick<StockResearchData, 'ticker' | 'name' | 'kind' | 'listingCurrency' | 'revenueCurrency' | 'displayCurrency' | 'summary'>
+export type StockResearchIdentity = Pick<StockResearchData, 'ticker' | 'name' | 'listingCurrency' | 'revenueCurrency' | 'displayCurrency' | 'summary'>
 
 export async function getStockResearchIdentity(tickerRaw: string, displayCurrency: string | null = null): Promise<StockResearchIdentity> {
   const ticker = tickerRaw.trim().toUpperCase()
   const { summary, ...currencies } = await summaryIn(ticker, displayCurrency)
   const name = summary.quote?.name?.trim() || ticker
-  const kind = resolveStockAsset({ assetType: summary.asset?.assetType, ticker, name, latestFundamentals: summary.latestFundamentals }).kind
   return {
     ticker,
     summary,
     name,
-    kind,
     ...currencies,
   }
 }

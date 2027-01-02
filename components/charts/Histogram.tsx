@@ -37,8 +37,8 @@ export default function Histogram({ bins, unit, ariaLabel, axisLabel, counted, m
   marker?: { value: number; label: string }
   /** Which side of the marker is coloured in full; all of it by default. */
   side?: 'above' | 'below'
-  /** How many have nothing to measure: "No dividend", 13. */
-  none?: { label: string; count: number }
+  /** How many have nothing to measure: "No dividend", 13. `mark` is the word under them on the axis, "None" without it. */
+  none?: { label: string; mark?: string; count: number }
   height?: string
 }) {
   const [index, setIndex] = useState<number | null>(null)
@@ -121,7 +121,7 @@ export default function Histogram({ bins, unit, ariaLabel, axisLabel, counted, m
                   {none && apart ? (
                     <g data-lit={index === 0 ? 'true' : undefined}>
                       <rect x={apart.left} width={apart.width} y={y(none.count)} height={box.bottom - y(none.count)} rx={1.5} className={styles.bar} data-quiet="true" data-none="" />
-                      <text x={apart.left + apart.width / 2} y={tall - 5} textAnchor="middle" className={temporal.axisLabel}>None</text>
+                      <text x={apart.left + apart.width / 2} y={tall - 5} textAnchor="middle" className={temporal.axisLabel}>{none.mark ?? 'None'}</text>
                     </g>
                   ) : null}
                   <line x1={box.left} x2={box.right} y1={box.bottom} y2={box.bottom} className={styles.base} />

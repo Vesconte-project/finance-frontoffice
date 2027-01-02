@@ -11,7 +11,7 @@ import { capabilityTag, type CapabilityBlock, type CapabilityJob, type Capabilit
 import { aboutTests, catalogueRows, classesGloss, gapText, jobFactCell, learnsText, reportChips, testsText, walkSchedule, type SelectedFeature } from '@/lib/model-lab/composer-board'
 import { UNSERVED_PARTS, boardElement, servedPayload } from '@/lib/model-lab/board-elements'
 import { CALENDAR_DAYS_PER_YEAR } from '@/lib/model-lab/calendar-days'
-import { parseStep } from '@/lib/model-lab/composer-steps'
+import { parseStep, type ComposerStep } from '@/lib/model-lab/composer-steps'
 import type { Plan } from '@/lib/model-lab/contract'
 import type { FamilyHue } from '@/lib/model-lab/frame'
 import { IDEAS } from '@/lib/model-lab/ideas'
@@ -55,8 +55,8 @@ function SubHead({ children, aside, id }: { children: React.ReactNode; aside?: R
  * dataset served as null, names the served reason in the dashed mark; only a platform that sends
  * neither key keeps it in place as Being built (ENG-827, as the Lab home's stamp).
  */
-export function PricesTo({ stamp }: { stamp: DatasetStamp }) {
-  const step = parseStep(useSearchParams().get('step'))
+export function PricesTo({ stamp, first }: { stamp: DatasetStamp; first?: ComposerStep }) {
+  const step = parseStep(useSearchParams().get('step'), first)
   const shown = composerStamp(useResolvedDataset(), stamp)
   const element = `composer-${step}.prices-to`
   // Drawn beside the title, outside the composer's provider: its payload is the stamp it reads.
@@ -967,8 +967,8 @@ function ContextValue({ part, field, subject, width, tip = false, children }: { 
  * served `context` (ENG-367, `thesis-context-view.ts`); a part the backend does not send keeps its
  * place as Being built.
  */
-export function RunContext({ variants, newThesis, context = null, thesisTitle = null }: { variants: number | null; newThesis: boolean; context?: ThesisContext | null; thesisTitle?: string | null }) {
-  const makes = variants !== null ? <span>this run makes <span className="font-mono tabular-nums">{variants}</span>.</span> : <span>this run is priced once stocks are chosen.</span>
+export function RunContext({ variants, newThesis, context = null, thesisTitle = null, counted = true, named = false }: { variants: number | null; newThesis: boolean; context?: ThesisContext | null; thesisTitle?: string | null; /** False: nothing is said of this run's own count, as when none will come. */ counted?: boolean; /** "2 variants", not the number alone. */ named?: boolean }) {
+  const makes = variants !== null ? <span>this run makes <span className="font-mono tabular-nums">{variants}</span>{named ? (variants === 1 ? ' variant' : ' variants') : null}.</span> : <span>this run is priced once stocks are chosen.</span>
   const view = !newThesis && context ? runContextView(context) : null
   // The board names the thesis ("Lands in Recent winners as run 5"): its served title, the statement.
   const title = thesisTitle?.trim() || null
@@ -978,15 +978,15 @@ export function RunContext({ variants, newThesis, context = null, thesisTitle = 
       <li className="flex min-h-[22px] flex-wrap items-center gap-x-1.5 gap-y-1">
         <Info />
         {newThesis ? (
-          <span>This thesis is new; {makes}</span>
+          counted ? <span>This thesis is new; {makes}</span> : <span>This thesis is new.</span>
         ) : (
           <>
             <span>This thesis has tried</span>
             <span className="inline-flex items-center gap-1">
               <ContextValue part={view?.tried ?? NOT_SENT} field="context.tried" subject="Variants tried before" width={96}>{view?.tried.kind === 'value' ? view.tried.value : null}</ContextValue>
-              {view?.tried.kind === 'value' ? `${view.tried.value === 1 ? 'variant' : 'variants'};` : ';'}
+              {view?.tried.kind === 'value' ? `${view.tried.value === 1 ? 'variant' : 'variants'}${counted ? ';' : '.'}` : counted ? ';' : '.'}
             </span>
-            {makes}
+            {counted ? makes : null}
           </>
         )}
       </li>

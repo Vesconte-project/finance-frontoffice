@@ -1,8 +1,8 @@
 'use client'
 
-import { Suspense, use, useOptimistic, useState, useTransition, type ReactNode } from 'react'
+import { Suspense, use, useState, type ReactNode } from 'react'
 import Link from 'next/link'
-import { useRouter, useSearchParams } from 'next/navigation'
+import { useSearchParams } from 'next/navigation'
 import ScatterPath from '@/components/charts/ScatterPath'
 import Answered from '@/components/instruments/Answered'
 import ChangesTables, { ChangesGroup, ChangesNames } from '@/components/instruments/ChangesTables'
@@ -13,27 +13,25 @@ import styles from '@/components/instruments/country/Country.module.css'
 import InstrumentPanel from '@/components/instruments/InstrumentPanel'
 import { buttonClass } from '@/components/ui/Button'
 import StatePrompt from '@/components/ui/StatePrompt'
+import { useAddressTurn } from '@/hooks/useAddressTurn'
 import { everyOption } from '@/lib/choice'
 import type { Answer } from '@/lib/instruments/answer'
-import { countriesHref, COUNTRIES_MONEY, FIGURES, FIGURE_KEYS, type CountriesAsked, type CountriesMarket, type CountriesPair, type CountriesTable, type FigureKey } from '@/lib/instruments/countries'
+import { countriesAsked, countriesHref, COUNTRIES_MONEY, FIGURES, FIGURE_KEYS, type CountriesAsked, type CountriesMarket, type CountriesPair, type CountriesTable, type FigureKey } from '@/lib/instruments/countries'
 import type { CountrySet } from '@/lib/instruments/country'
 import { placeOf, REGIONS } from '@/lib/instruments/country-places'
 import { formatInstrumentDate, listed } from '@/lib/instruments/format'
 import { moneyWords } from '@/lib/instruments/money-words'
+import { acrossRows } from '@/lib/instruments/rate-sources'
 
 /** The blocks of the page of all countries that have figures. What each asks for is in the address, and is asked of the server; the one drawn stays until it comes. */
 
 type At = { page: string; first: Promise<Answer<unknown>>; waiting: ReactNode }
 
-/** Asks for the page again with some of its address changed. What was chosen shows at once. */
-function useAsked(now: CountriesAsked): [shown: CountriesAsked, busy: boolean, ask: (next: Partial<CountriesAsked>) => void] {
-  const router = useRouter(), params = useSearchParams()
-  const [busy, start] = useTransition(), [shown, show] = useOptimistic(now)
-  return [shown, busy, (next) => start(() => {
-    const whole = { ...shown, ...next }
-    show(whole)
-    router.replace(countriesHref(whole, params?.toString()), { scroll: false })
-  })]
+const askedIn = (query: string) => countriesAsked(Object.fromEntries(new URLSearchParams(query)))
+/** Asks for the page again with some of its address changed. What was chosen shows at once, in the address or on its way to it. */
+function useAsked(now: CountriesAsked): [shown: CountriesAsked, ask: (next: Partial<CountriesAsked>) => void] {
+  const [wanted, ask] = useAddressTurn()
+  return [wanted ? askedIn(new URL(wanted).search) : now, (next) => ask((query) => countriesHref({ ...askedIn(query), ...next }, query))]
 }
 
 /** Which two figures the dots stand on. Until it is known which the backend has, the lists keep their place closed: no option comes or goes in an open one. */
@@ -44,7 +42,7 @@ function KnownLists({ asked, figures }: { asked: CountriesAsked; figures: Promis
   return <PairLists asked={asked} figures={use(figures)} />
 }
 function PairLists({ asked, figures, waits }: { asked: CountriesAsked; /** The chosen ones are always there. */ figures: readonly FigureKey[]; waits?: boolean }) {
-  const [{ x, y }, , ask] = useAsked(asked)
+  const [{ x, y }, ask] = useAsked(asked)
   const but = (other: FigureKey) => FIGURE_KEYS.filter((key) => key !== other && (figures.includes(key) || key === x || key === y)).map((key) => ({ key, label: FIGURES[key].label }))
   return (
     <ChoiceRow>
@@ -70,8 +68,8 @@ type Market = Promise<Answer<CountriesMarket | null>>
 
 /** The reader's money has no rate to any market's. */
 function NoRate({ money, asked }: { money: string; asked: CountriesAsked }) {
-  const params = useSearchParams()
-  return <StatePrompt id="currency.rate.none" params={{ name: moneyWords(money) }} actions={(copy) => <Link prefetch={false} href={countriesHref({ ...asked, money: COUNTRIES_MONEY }, params?.toString())} className={buttonClass({ variant: 'primary', size: 'sm' })} data-analytics-id="countries_in_dollars">{copy.primary}</Link>} />
+  const params = useSearchParams(), [, ask] = useAsked(asked)
+  return <StatePrompt id="currency.rate.none" params={{ name: moneyWords(money) }} actions={(copy) => <Link prefetch={false} href={countriesHref({ ...asked, money: COUNTRIES_MONEY }, params?.toString())} onNavigate={(event) => { event.preventDefault(); ask({ money: COUNTRIES_MONEY }) }} className={buttonClass({ variant: 'primary', size: 'sm' })} data-analytics-id="countries_in_dollars">{copy.primary}</Link>} />
 }
 
 /** Every market on the map, coloured by its change. One the map has no place for is named under it. */
@@ -94,8 +92,9 @@ const inRegion = (region: string) => ({ key }: { key: string }) => region === 'A
 function MarketTables({ view, asked, choice }: { view: CountriesMarket; asked: CountriesAsked; choice: ReactNode }) {
   const [region, setRegion] = useState('All'), here = inRegion(region)
   const groups = view.groups.map((group) => ({ ...group, rows: group.rows.filter(here) })).filter(({ rows }) => rows.length), none = view.none.filter(here)
+  const across = acrossRows(view.periods, groups.flatMap(({ rows }) => rows))
   return (
-    <InstrumentPanel note={view.missing ? undefined : `Changes in ${moneyWords(view.money)}, to ${formatInstrumentDate(view.date!)}.`}>
+    <InstrumentPanel note={view.missing ? undefined : [`Changes in ${moneyWords(view.money)}, to ${formatInstrumentDate(view.date!)}.`, across].filter(Boolean).join(' ')}>
       <ChoiceRow>
         {choice}
         {view.missing ? null : <ChoiceControl listed label="Region" options={everyOption(REGIONS)} value={region} onChange={setRegion} />}
@@ -111,7 +110,7 @@ function MarketTables({ view, asked, choice }: { view: CountriesMarket; asked: C
 }
 
 export function TableBlock({ table, asked, page, first, waiting }: At & { table: Promise<Answer<CountriesTable | CountriesMarket | null>>; asked: CountriesAsked }) {
-  const [{ set }, busy, ask] = useAsked(asked), choose = (next: CountrySet) => ask({ set: next })
+  const [{ set }, ask] = useAsked(asked), busy = set !== asked.set, choose = (next: CountrySet) => ask({ set: next })
   return (
     <Answered answer={table} name="All countries" ticker="Countries" page={page} first={first} limit="instrument" minHeight="40rem">
       {(view) => {

@@ -1,5 +1,7 @@
-import { expect, test, type Page } from '@playwright/test'
+import { expect, test, type Page } from './fixtures/test'
 import { fixtureId } from '../lib/model-lab/fixtures/random'
+import { testedDay } from './fixtures/run-day'
+import { inOwnWorld } from './fixtures/own-world'
 
 /*
  * The Model Lab home unit on its synthetic fixtures: the Lab frame, /lab and
@@ -10,12 +12,12 @@ import { fixtureId } from '../lib/model-lab/fixtures/random'
 
 /**
  * Sets the fixture state cookie the way the States switcher writes it, for this test's origin, in
- * this spec's own fixture world (`world=home`): other specs' writes never change its counts.
+ * the test's own fixture world: what another test writes never changes its counts.
  */
 async function preview(page: Page, state: string) {
   // Cookies do not carry a port: this reaches the app on whichever local port the run uses.
   const url = new URL(process.env.PLAYWRIGHT_BASE_URL?.trim() || 'http://localhost:3100').origin
-  const cookies = [{ name: 'model_lab_preview', value: encodeURIComponent(`${state ? `${state};` : ''}world=home`), url }]
+  const cookies = [{ name: 'model_lab_preview', value: encodeURIComponent(inOwnWorld(state)), url }]
   await page.context().addCookies(cookies)
 }
 
@@ -211,7 +213,7 @@ test.describe('the home', () => {
     await expect(page.locator('[data-band]')).toHaveCount(0)
     const row = list.locator('a[href^="/lab/theses/"]').filter({ hasText: 'Cheap, profitable' }).first()
     await expect(row.locator('[data-family]')).toHaveAttribute('data-family', 'value')
-    await expect(row.locator('[data-latest-run] time')).toHaveText(/^[A-Z][a-z]{2} \d{1,2}$/)
+    await expect(row.locator('[data-latest-run] time')).toHaveText(new RegExp(`^${await testedDay(page, (await row.getAttribute('href'))!)}$`))
     await expect(row.locator('[data-latest-run] [data-return]')).toHaveText(/[+−]\d+\.\d%/)
     await expect(row.locator('[data-kept]')).toHaveText('1 kept')
     // No check counts, no lede; one shared footnote at the foot.

@@ -1,0 +1,7 @@
+export { RegionsChapter } from '@/components/instruments/blocks/country-regions'
+export { AveragePriceBlock, HomePricesChapter, HomesAndIncomesBlock, LoanRatesBlock, LoansAgreedBlock, LoanTypesBlock, CommercialPricesBlock } from '@/components/instruments/blocks/country-property'
+export { CountryLineBlock, OtherCountriesChapter } from '@/components/instruments/blocks/country-figures'
+export { PropertyCompaniesBlock } from '@/components/instruments/blocks/property-companies'
+export { BuyingChapter, LettingChapter } from '@/components/instruments/homes/HomeChapters'
+export { HomeChoices } from '@/components/instruments/homes/HomeChoices'
+export { Here } from './here'

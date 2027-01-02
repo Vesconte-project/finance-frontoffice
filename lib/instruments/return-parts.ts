@@ -2,6 +2,7 @@ import type { Answer } from './answer'
 import type { CountryMarket } from './countries'
 import type { Dividends, MarketStudy } from './markets'
 import { oneOfMoney } from './money-words'
+import { ACROSS_RATES_ALONE } from './rate-sources'
 import type { InstrumentDate, RankedRow } from './view'
 
 /** Where the return of a market came from. `return-parts-reader.ts` reads it; every word about it is here. The parts multiply, so they are never drawn as if they added up. */
@@ -21,6 +22,8 @@ export type ReturnPeriod = {
   inPrice: boolean
   /** What the exchange rate did. Null where there is none in it, or nobody has worked it out: `unsaid` then says why. */
   currency: number | null
+  /** Its two ends have exchange rates of different sources. */
+  acrossRates?: true
   /** The parts that are not worked out, with the reason. They are said, never left out. */
   unsaid: { dividends?: string; currency?: string }
 }
@@ -62,3 +65,7 @@ export function partScale(periods: readonly ReturnPeriod[]): { min: number; max:
 }
 /** Said where there are two parts or more. */
 export const MULTIPLIED = 'The parts multiply, so they do not add up to the total.'
+/** What is said under the parts of a period. */
+export const partNotes = (period: ReturnPeriod): readonly string[] => [
+  ...([period.price, period.dividends, period.currency].filter((value) => value !== null).length > 1 ? [MULTIPLIED] : []), ...(period.acrossRates && period.currency !== null ? [ACROSS_RATES_ALONE] : []),
+]

@@ -1,4 +1,5 @@
-import { expect, test, type Page } from '@playwright/test'
+import { expect, test, type Page } from './fixtures/test'
+import { serveSearch } from './fixtures/search'
 import { BOARD_VIEWPORTS, auditBoardElements, requiredAt, type BoardPage, type FoundElement } from '../lib/model-lab/board-elements'
 import { fixtureId } from '../lib/model-lab/fixtures/random'
 import { streamed } from './fixtures/streaming'
@@ -16,7 +17,7 @@ const SET_ID = fixtureId('results:set-1')
 const SET = `/lab/runs/${SET_ID}`
 
 test.beforeEach(async ({ page }) => {
-  await page.route('**/api/tickers/index', (route) => route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ items: [] }) }))
+  await serveSearch(page, [])
   await page.route('**/api/analytics/event', (route) => route.fulfill({ status: 204 }))
 })
 

@@ -12,18 +12,19 @@
  *   history. Past the reader's plan the window shows made-up bars, blurred, behind the
  *   PromptPanel; the locked part of the strip is dimmed.
  */
-import { useEffect, useId, useOptimistic, useRef, useState, useSyncExternalStore, useTransition, type CSSProperties, type Dispatch, type FocusEvent, type KeyboardEvent, type PointerEvent, type SetStateAction } from 'react'
+import { useEffect, useId, useRef, useState, useSyncExternalStore, type CSSProperties, type Dispatch, type FocusEvent, type KeyboardEvent, type PointerEvent, type SetStateAction } from 'react'
 import Link from 'next/link'
-import { usePathname, useRouter, useSearchParams } from 'next/navigation'
 import ChartFrame, { ChartLabel, ChartPlot } from '@/components/stocks/research/ChartFrame'
 import { buttonClass } from '@/components/ui/Button'
 import SegmentedControl from '@/components/ui/SegmentedControl'
 import StatePrompt from '@/components/ui/StatePrompt'
+import { useAskedParams } from '@/hooks/useAskedParams'
 import { labelPosition, type PlotBox } from '@/lib/chart-labels'
 import { formatChartMoney } from '@/lib/currency'
 import { formatGrowth } from '@/lib/revenue-growth'
 import { derivedWords, lockedPreviewHeights, quarterAxis, quarterChange, quarterSlots, QUARTERS_PARAM, windowRange, type QuarterPoint, type QuarterSlot, type YearRow } from '@/lib/statement-period'
 import styles from './PeriodCharts.module.css'
+import { companyHref } from '@/lib/instruments/href'
 
 
 const QUARTERS = ['Q1', 'Q2', 'Q3', 'Q4'] as const
@@ -53,33 +54,20 @@ export type QuarterAvailability = 'yes' | 'none' | 'unknown'
  * The page's period: one control, in the page bar. "Years only" when the company files no
  * quarters; nothing at all when the quarterly read failed (that is not "no quarters").
  * The control moves at once; the page follows when the server answers. The address is
- * replaced, not pushed, as the ticker page's currency choice (`?currency=`, a `<Link replace>`)
- * and the Lab's filters do: Back leaves the page rather than stepping through its views.
+ * replaced, not pushed, as the ticker page's currency choice (`?currency=`) and the Lab's
+ * filters do, and takes turns with them: Back leaves the page rather than stepping through its views.
  */
 export function PeriodControl({ quarterly, available }: { quarterly: boolean; available: QuarterAvailability }) {
-  const router = useRouter()
-  const pathname = usePathname()
-  const search = useSearchParams()
-  const [, startTransition] = useTransition()
-  const [shown, setShown] = useOptimistic(quarterly)
+  const [chosen, ask] = useAskedParams(), asked = chosen('period')
   if (available === 'unknown') return null
   if (available === 'none') return <span className={styles.mark} data-period-switch="none">Years only</span>
   return (
     <SegmentedControl
       options={['Years', 'Quarters'] as const}
-      value={shown ? 'Quarters' : 'Years'}
+      value={(asked === undefined ? quarterly : asked === QUARTERS_PARAM) ? 'Quarters' : 'Years'}
       ariaLabel="Statement periods for the whole page"
       analyticsId="ticker_fundamentals_period"
-      onChange={(next) => {
-        const params = new URLSearchParams(search.toString())
-        if (next === 'Quarters') params.set('period', QUARTERS_PARAM)
-        else params.delete('period')
-        const query = params.toString()
-        startTransition(() => {
-          setShown(next === 'Quarters')
-          router.replace(query ? `${pathname}?${query}` : pathname, { scroll: false })
-        })
-      }}
+      onChange={(next) => ask({ period: next === 'Quarters' ? QUARTERS_PARAM : null })}
     />
   )
 }
@@ -156,7 +144,8 @@ function SplitPlot({ rows, all, box, variant, currency, active, setActive, patte
           })}
           {rows.map((row, index) => (index === last || (last - index) % labelEvery === 0) ? (
             <ChartLabel key={`a-${row.year}`} box={box} x={g.centre(index)} y={g.axisY} tone="muted">
-              {row.total === null ? (variant === 'wide' ? `${row.year} so far` : yy(row.year)) : variant === 'wide' ? String(row.year) : yy(row.year)}
+              {variant === 'wide' ? row.year : yy(row.year)}
+              {variant === 'wide' && row.total === null ? <span className={styles.soFar} data-many={rows.length > 8 || undefined}> so far</span> : null}
             </ChartLabel>
           ) : null)}
           {active && activeIndex >= 0 ? (() => {
@@ -409,7 +398,7 @@ function FakeBars({ count }: { count: number }) {
 }
 
 function LockPrompt({ lock, ticker }: { lock: QuarterLock; ticker: string }) {
-  const back = encodeURIComponent(`/stocks/${ticker}/fundamentals?period=${QUARTERS_PARAM}`)
+  const back = encodeURIComponent(`${companyHref(ticker, 'fundamentals')}?period=${QUARTERS_PARAM}`)
   return (
     <StatePrompt
       id={lock.kind === 'free' ? 'statements.quarters.locked.free' : 'statements.quarters.locked.signed-out'}

@@ -1,4 +1,4 @@
-import { expect, test } from '@playwright/test'
+import { expect, test } from './fixtures/test'
 import { TEST, openQuestion, openQuestionState } from './support/question'
 
 const PART = `/lab/runs/${TEST.apart}#part-final-test`

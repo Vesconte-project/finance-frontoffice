@@ -1,0 +1,103 @@
+.start {
+  flex: 0 1 auto;
+  min-height: 0;
+  padding-bottom: 14px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+
+.start section {
+  padding: 18px 18px 0;
+}
+
+.start h3 {
+  margin: 0 0 8px;
+  color: var(--text-muted);
+  font-family: inherit;
+  font-size: 13px;
+  font-weight: 400;
+  line-height: 1.5;
+  letter-spacing: 0;
+}
+
+.band {
+  display: none;
+}
+
+/* The column of a page that made room for it, with height to spare. */
+@media (min-width: 75rem) {
+  @container assistant (min-height: 40rem) {
+    .band {
+      display: block;
+    }
+  }
+}
+
+.step h3 {
+  margin: 2px 0 8px;
+  color: var(--text);
+  font-size: 21px;
+  font-weight: 500;
+  line-height: 1.25;
+  letter-spacing: -0.01em;
+}
+
+.step p {
+  color: var(--text-muted);
+}
+
+.wide {
+  width: 100%;
+  min-height: 48px;
+  margin-top: 20px;
+}
+
+.pills {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.pills li {
+  max-width: 100%;
+}
+
+.pill {
+  position: relative;
+  display: inline-flex;
+  gap: 8px;
+  align-items: center;
+  max-width: 100%;
+  padding: 8px 14px;
+  border: 1px solid var(--line);
+  border-radius: 20px;
+  background: var(--surface);
+  color: var(--text);
+  font-size: 14.5px;
+  line-height: 1.35;
+  text-align: start;
+  cursor: pointer;
+}
+
+/* A finger's area reaches into the gap between the rows. */
+.pill::after {
+  position: absolute;
+  inset: -4px 0;
+  content: '';
+}
+
+.pill svg {
+  flex: none;
+  color: var(--text-muted);
+}
+
+/* A finger leaves no hover behind. */
+@media (hover: hover) {
+  .pill:hover {
+    border-color: var(--line-strong);
+    background: var(--surface-soft);
+  }
+}
